@@ -175,6 +175,7 @@ unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAN
   --project ROOT uninstall --verify
   projects --installed | projects --discover | health [--check]
   --project ROOT install --update     upgrade a local bridge and keep its edition
+  --project ROOT install --register [--from OLD_ROOT]   record an existing local package
     --codex copies the distribution and registers the skill. Outside a project it only sets up Codex.
     --replace explicitly switches a closed project's existing local bridge.
 Use --project before the command. Prefix a numeric-looking string with str:.
@@ -196,7 +197,7 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                 return discovery::scan(project);
             }
             if installed {
-                return lifecycle::list();
+                return lifecycle::list_for(project);
             }
             return Ok(bridge::projects());
         }
@@ -207,8 +208,11 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                     if a.iter().any(|s| s == "--global") && project.is_some() {
                         return Err(usage("--global cannot target a project"));
                     }
-                    if project.is_none() && a.iter().any(|s| s == "--update") {
-                        return Err(usage("Use --project ROOT install --update"));
+                    if project.is_none()
+                        && a.iter()
+                            .any(|s| matches!(s.as_str(), "--update" | "--register"))
+                    {
+                        return Err(usage("Use --project ROOT for updates and registration"));
                     }
                     install::run(root.as_deref(), a)
                 }

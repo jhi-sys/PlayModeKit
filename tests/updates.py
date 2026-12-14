@@ -225,3 +225,54 @@ with tempfile.TemporaryDirectory(prefix="UnityPilot update ") as temp:
     print(
         "PASS explicit selection, open editor, stale review, Full/Standard upgrade and exact BOM/CRLF restore"
     )
+
+    def preview():
+        return run("uninstall", "--global", "--dry-run", exe=PROBE)
+
+    # A manually copied file: entry is still a real reference. A separate
+    # portable package must not pin this machine's user installation.
+    assert preview()["canRemove"]
+    permit = preview()["planId"]
+    existing = w / "Copied folder"
+    home_pkg = user / "versions" / (VERSION + "-standard") / REL
+    manifest = project(existing, "file:" + home_pkg.as_posix())
+    original = manifest.read_bytes()
+    hubfile = w / "roaming/UnityHub/projects-v1.json"
+    write(hubfile, {"data": [{"path": str(existing)}, {"path": str(a)}]})
+    assert not scan(existing)["projects"][0]["managed"]
+    assert preview()["blockedBy"] == [existing.as_posix()]
+    run("uninstall", "--global", "--confirm", permit, exe=PROBE, error="conflict")
+    assert cli.exists() and manifest.read_bytes() == original
+    registered = run("install", "--edition", "standard", "--replace", root=existing)
+    assert registered["registered"] and not registered["manifestChanged"]
+    assert (
+        scan(existing)["projects"][0]["managed"] and manifest.read_bytes() == original
+    )
+    moved = w / "Renamed project"
+    existing.rename(moved)
+    assert scan(moved)["projects"][0]["movedFrom"] == existing.as_posix()
+    movedfile = moved / "Packages/manifest.json"
+    movedfile.write_bytes(original + b" ")
+    run("install", "--register", "--from", existing, root=moved, error="conflict")
+    movedfile.write_bytes(original)
+    transfer = run("install", "--register", "--from", existing, root=moved)
+    assert transfer["movedFrom"] == existing.as_posix()
+    assert scan(moved)["projects"][0]["managed"] and movedfile.read_bytes() == original
+    assert preview()["blockedBy"] == [moved.as_posix()]
+    run("install", "--register", error="usage")
+    run("install", "--register", "--update", root=moved, error="usage")
+    print(
+        "PASS shared package references, stale global plan, record-only adoption and explicit move"
+    )
+    corrupt = w / "local/UnityPilot/managed/projects/invalid.json"
+    write(corrupt, {})
+    assert scan()["warnings"][0]["state"] == "invalid_record"
+    assert not scan(moved)["warnings"] and scan(moved)["projects"][0]["managed"]
+    assert corrupt.as_posix() in preview()["blockedBy"]
+    corrupt.write_text("{")
+    assert scan()["warnings"] and len(scan()["projects"]) >= 2
+    assert run("projects", "--installed", root=moved)[0]["state"] == "registered"
+    assert not preview()["canRemove"]
+    print(
+        "PASS corrupt records isolated for discovery and retained as blockers for shared removal"
+    )

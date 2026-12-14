@@ -207,9 +207,30 @@ impl Ui {
         let ver = &row["version"];
         let s = text(&row["state"]);
         if s == "external" {
-            return (self.t("Unity에서 관리", "Unity managed").into(), Dim);
+            let origin = match (text(&row["source"]), text(&row["upmSource"])) {
+                ("embedded", _) => "Embedded",
+                (_, "git") => "Git",
+                _ => "UPM",
+            };
+            let version = if row["runningVersion"].is_string() {
+                format!(
+                    "{} {}",
+                    kind(&row["runningEdition"]),
+                    text(&row["runningVersion"])
+                )
+            } else if ver.is_string() {
+                text(ver).to_owned()
+            } else if let Some(pin) = row["requestedVersion"].as_str() {
+                format!("#{pin}")
+            } else {
+                self.t("Unity 관리", "Unity managed").into()
+            };
+            return (format!("{origin}  {version}"), Iris);
         }
-        if matches!(s, "broken" | "unresolved" | "interrupted" | "changed") {
+        if matches!(
+            s,
+            "broken" | "unresolved" | "interrupted" | "changed" | "invalid_record"
+        ) {
             return (self.t("경로 확인", "Check path").into(), Rose);
         }
         if s == "unknown" {
@@ -405,9 +426,40 @@ impl Ui {
         Ok(())
     }
 
+    fn register(&self, root: &Path, p: &Value) -> Result<()> {
+        let mut args = vec!["install", "--register", "--expect", text(&p["revision"])];
+        let (label, review) = if let Some(old) = p["movedFrom"].as_str() {
+            args.extend(["--from", old]);
+            (
+                self.t("설치 기록 이전", "Transfer record"),
+                format!("{old}\n→ {}", root.display()),
+            )
+        } else {
+            (
+                self.t("관리 목록에 등록", "Register existing package"),
+                root.display().to_string(),
+            )
+        };
+        let msg = format!(
+            "{review}\n{} {}\n\n{}",
+            kind(&p["edition"]),
+            text(&p["version"]),
+            self.t(
+                "설치 기록만 저장합니다. 프로젝트 파일과 원본 백업은 유지합니다.",
+                "Only save the installation record. Keep project files and existing backups."
+            )
+        );
+        if self.yes(label, &msg, label) {
+            call(&self.cli, Some(root), &args)?;
+            self.show(self.t("설치 기록을 저장했습니다.", "Installation record saved."));
+        }
+        Ok(())
+    }
+
     fn project(&self, root: &Path, exe: &Path, bundle: Option<&Bundle>) -> Result<()> {
         enum Action {
             Setup,
+            Register,
             Install,
             Update,
             Restore,
@@ -478,8 +530,14 @@ impl Ui {
                     | "changed"
                     | "unresolved"
                     | "interrupted"
+                    | "invalid_record"
             );
-            let instruction = if blocked {
+            let instruction = if state == "external" {
+                self.t(
+                    "패키지 변경은 Unity Package Manager에서 진행하세요.",
+                    "Manage this package in Unity Package Manager.",
+                )
+            } else if blocked {
                 self.t(
                     "경로나 버전을 Unity에서 확인하세요. 자동 변경은 중단했습니다.",
                     "Review the package source and version in Unity. Changes are disabled.",
@@ -534,7 +592,19 @@ impl Ui {
                     Mint,
                 );
             }
-            if ready && local && !blocked {
+            if ready && local && !blocked && closed && p["managed"] != true {
+                add(
+                    Register,
+                    if p["movedFrom"].is_string() {
+                        self.t("이전 경로에서 기록 이전", "Transfer previous record")
+                    } else {
+                        self.t("기존 설치 등록", "Register existing package")
+                    },
+                    "",
+                    Iris,
+                );
+            }
+            if ready && (local || state == "external") {
                 if closed {
                     add(
                         Open,
@@ -608,6 +678,7 @@ impl Ui {
                 Setup => self.setup(exe, bundle, sys).map(|_| ()),
                 Update => self.install_project(root, p, sys, true),
                 Install => self.install_project(root, p, sys, false),
+                Register => self.register(root, p),
                 Restore => self.uninstall(root, true),
                 Remove => self.uninstall(root, false),
                 Verify => self.verify_removal(root),
@@ -714,6 +785,12 @@ impl Ui {
             };
             let mut s = Screen::new(title);
             self.status(&mut s, sys, false);
+            if let Some(problems) = inventory["warnings"].as_array().filter(|v| !v.is_empty()) {
+                s.row(
+                    Row::new(self.t("설치 기록 확인 필요", "Review installation records"))
+                        .tag(format!("{}  ·  W", problems.len()), Rose),
+                );
+            }
             let setup = Row::new(if needs_setup {
                 self.t("글로벌 업데이트 · 설정", "Update user setup")
             } else {
@@ -812,6 +889,32 @@ impl Ui {
                 Key::Char('/') => {
                     searching = true;
                     cur = Cursor::default();
+                    continue;
+                }
+                Key::Char('w' | 'W')
+                    if inventory["warnings"]
+                        .as_array()
+                        .is_some_and(|v| !v.is_empty()) =>
+                {
+                    let warnings = inventory["warnings"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|item| {
+                            item["file"]
+                                .as_str()
+                                .or_else(|| item["error"]["message"].as_str())
+                                .unwrap_or("-")
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    self.show(&format!(
+                        "{}\n\n{warnings}",
+                        self.t(
+                            "기록을 확인한 뒤 R로 새로고침하세요.",
+                            "Review these files, then refresh with R."
+                        )
+                    ));
                     continue;
                 }
                 Key::Char('r' | 'R') => {

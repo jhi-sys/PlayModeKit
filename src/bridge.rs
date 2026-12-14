@@ -105,6 +105,9 @@ fn agent() -> Agent {
         .build()
         .into()
 }
+pub fn known_paths() -> impl Iterator<Item = PathBuf> {
+    instances().into_iter().map(|t| t.path)
+}
 pub fn projects() -> Value {
     projects_for(None)
 }
@@ -183,8 +186,7 @@ pub fn health(project: Option<&Path>, timeout: u64, check: bool) -> Res<Value> {
                 return Err(json!({"code":"busy","message":"Editor is not ready","details":info}));
             }
             if info["local"]["bridge"] == "present"
-                && (info["local"]["bridgeVersion"] != info["bridgeVersion"]
-                    || info["local"]["edition"] != info["edition"])
+                && discovery::package_mismatch(&info["local"], &info)
             {
                 return Err(err(
                     "incompatible",

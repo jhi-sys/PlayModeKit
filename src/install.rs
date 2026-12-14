@@ -82,6 +82,28 @@ pub fn inspect(root: &Path) -> Value {
         let Some(path) = local_package(root, uri) else {
             result["source"] = json!("upm");
             result["bridge"] = json!("managed_by_upm");
+            // A Git revision is a request, not proof of the installed version.
+            // Do not echo arbitrary repository URLs or embedded credentials.
+            let git = uri.contains(".git") || uri.starts_with("git+");
+            result["upmSource"] = json!(if git { "git" } else { "registry" });
+            let pin = if git {
+                uri.rsplit_once('#')
+                    .map(|(_, tag)| tag.trim_start_matches('v'))
+            } else {
+                Some(uri)
+            };
+            result["requestedVersion"] = json!(pin.filter(|v| semver::Version::parse(v).is_ok()));
+            if let Ok(lock) = read_json(&root.join("Packages/packages-lock.json")) {
+                let entry = &lock["dependencies"][PACKAGE];
+                if entry["version"] == uri
+                    && entry["source"] == "git"
+                    && let Some(commit) = entry["hash"].as_str()
+                    && commit.len() == 40
+                    && commit.bytes().all(|b| b.is_ascii_hexdigit())
+                {
+                    result["resolvedCommit"] = json!(commit);
+                }
+            }
             return result;
         };
         result["source"] = json!("local");
@@ -225,12 +247,19 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
         return Err(usage("--shortcut requires --global"));
     }
     let update = flag(&mut a, "--update");
+    let register = flag(&mut a, "--register");
+    let from = take(&mut a, "--from")?;
     let expected = take(&mut a, "--expect")?;
     let replace = flag(&mut a, "--replace");
     let custom = take(&mut a, "--package")?;
     let mut selected = take(&mut a, "--edition")?;
     end(&a)?;
-    if (update
+    if (register && update) || (from.is_some() && !register) {
+        return Err(usage(
+            "Use --project ROOT install --register [--from OLD_ROOT]",
+        ));
+    }
+    if ((update || register)
         && (project.is_none()
             || user
             || codex
@@ -284,6 +313,9 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
                     "The manifest or package changed. Refresh the project and review the new version.",
                 ));
             }
+        }
+        if register {
+            return lifecycle::register(p, from.as_deref());
         }
         if update {
             p.closed()?;
@@ -394,6 +426,9 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
         return Ok(result);
     };
     let changed = p.uri.as_ref() != Some(&uri);
+    if !changed && replace && !deploy && p.record["uri"] != uri {
+        return lifecycle::register(&p, None);
+    }
     if changed {
         let mut record = json!({"version":VERSION,"edition":kind,"previous":p.uri,"installedAt":stamp().to_string()});
         if let Some(old) = p.uri.as_deref().and_then(|u| local_package(&p.root, u))

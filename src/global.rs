@@ -379,15 +379,7 @@ pub fn remove(confirm: Option<String>) -> Res<Value> {
     };
     let v = data()?;
     let root = home()?;
-    let mut blockers = vec![];
-    for row in lifecycle::list()?.as_array().unwrap() {
-        if !matches!(
-            row["state"].as_str(),
-            Some("unlinked" | "removed_pending" | "removed_verified")
-        ) {
-            blockers.push(row["path"].clone());
-        }
-    }
+    let mut blockers = discovery::removal_blockers(&v)?;
     let mut files = vec![];
     let mut keep = vec![];
     let mut inspect = |p: PathBuf, expected: &Value| -> Res<()> {
@@ -464,6 +456,11 @@ pub fn remove(confirm: Option<String>) -> Res<Value> {
                 ),
             ));
         }
+    }
+    if !discovery::removal_blockers(&v)?.is_empty() {
+        return Err(conflict(
+            "Project references changed. Review shared removal again.",
+        ));
     }
     let mut dirs = std::collections::BTreeSet::new();
     for (p, sig) in &files {

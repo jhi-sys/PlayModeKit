@@ -135,13 +135,25 @@ fn include<'a>(
     Some(row)
 }
 
-fn hub(rows: &mut Candidates) {
+fn hints(rows: &mut Candidates) -> Res<()> {
+    if let Some(root) = bridge::local_project() {
+        include(rows, &root, "cwd");
+    }
+    let menu = lifecycle::state()?.join("menu.json");
+    let settings = lifecycle::load(&menu, json!({}))?;
+    if let Some(recent) = settings["recent"].as_array() {
+        for path in recent.iter().filter_map(Value::as_str).take(32) {
+            include(rows, Path::new(path), "recent");
+        }
+    }
     let Some(roaming) = env::var_os("APPDATA") else {
-        return;
+        return Ok(());
     };
-    let Ok(v) = read_json(&PathBuf::from(roaming).join("UnityHub/projects-v1.json")) else {
-        return;
-    };
+    let file = PathBuf::from(roaming).join("UnityHub/projects-v1.json");
+    if !file.try_exists().map_err(ioerr)? {
+        return Ok(());
+    }
+    let v = read_json(&file)?;
     if let Some(entries) = v["data"].as_object() {
         for (key, val) in entries {
             let path = val["path"].as_str().unwrap_or(key);
@@ -152,30 +164,110 @@ fn hub(rows: &mut Candidates) {
             include(rows, Path::new(path), "hub");
         }
     }
+    Ok(())
+}
+
+// Discovery is a hint for reads. Shared uninstall has stricter rules. Rebuild
+// dependencies from manifests on both preview and confirmation, without
+// connecting to Editors or treating an unregistered folder as owned.
+pub fn removal_blockers(inventory: &Value) -> Res<Vec<Value>> {
+    use std::collections::BTreeSet;
+    let mut rows = Candidates::new();
+    let mut blocked = BTreeSet::new();
+    for row in lifecycle::list()?.as_array().unwrap() {
+        if row["state"] == "invalid_record" {
+            blocked.insert(
+                row["file"]
+                    .as_str()
+                    .unwrap_or("Invalid project record")
+                    .to_owned(),
+            );
+        } else if let Some(p) = row["path"].as_str() {
+            if matches!(
+                row["state"].as_str(),
+                Some("unresolved" | "interrupted" | "resolution_pending")
+            ) {
+                blocked.insert(p.to_owned());
+            }
+            include(&mut rows, Path::new(p), "managed");
+        }
+    }
+    hints(&mut rows)?;
+    for path in bridge::known_paths() {
+        include(&mut rows, &path, "editor");
+    }
+    let root = global::home()?;
+    let owned = inventory["files"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|name| {
+            name.starts_with("versions/") && name.ends_with(&format!("/{REL}/package.json"))
+        })
+        .map(|name| {
+            display(
+                &root
+                    .join(name)
+                    .parent()
+                    .unwrap()
+                    .canonicalize()
+                    .unwrap_or_else(|_| root.join(name).parent().unwrap().to_path_buf()),
+            )
+            .to_lowercase()
+        })
+        .collect::<BTreeSet<_>>();
+    for row in rows.into_values() {
+        let path = &row.path;
+        let Ok(data) = read_json(&path.join("Packages/manifest.json")) else {
+            blocked.insert(display(path));
+            continue;
+        };
+        let Some(deps) = data["dependencies"].as_object() else {
+            blocked.insert(display(path));
+            continue;
+        };
+        let Some(uri) = deps.get(PACKAGE) else {
+            continue;
+        };
+        let Some(uri) = uri.as_str() else {
+            blocked.insert(display(path));
+            continue;
+        };
+        if let Some(pkg) = install::local_package(path, uri) {
+            let pkg = pkg.canonicalize().unwrap_or(pkg);
+            if owned.contains(&display(&pkg).to_lowercase()) {
+                blocked.insert(display(path));
+            }
+        }
+    }
+    Ok(blocked.into_iter().map(Value::String).collect())
+}
+
+pub fn package_mismatch(disk: &Value, live: &Value) -> bool {
+    ["bridgeVersion","edition"].iter().any(|k|matches!(
+        (disk[*k].as_str(),live[*k].as_str()),(Some(a),Some(b)) if !a.is_empty() && !b.is_empty() && a!=b
+    ))
 }
 
 pub fn scan(explicit: Option<&Path>) -> Res<Value> {
     let system = environment()?;
     let mut rows = Candidates::new();
-    for reg in lifecycle::list()?.as_array().unwrap() {
+    let mut warnings = Vec::new();
+    for reg in lifecycle::list_for(explicit)?.as_array().unwrap() {
+        if reg["state"] == "invalid_record" {
+            warnings.push(reg.clone());
+            continue;
+        }
         if let Some(p) = reg["path"].as_str()
             && let Some(row) = include(&mut rows, Path::new(p), "managed")
         {
             row.record = reg.clone();
         }
     }
-    if explicit.is_none() {
-        hub(&mut rows);
-        if let Some(root) = bridge::local_project() {
-            include(&mut rows, &root, "cwd");
-        }
-        if let Ok(settings) = lifecycle::load(&lifecycle::state()?.join("menu.json"), json!({}))
-            && let Some(recent) = settings["recent"].as_array()
-        {
-            for path in recent.iter().filter_map(Value::as_str).take(32) {
-                include(&mut rows, Path::new(path), "recent");
-            }
-        }
+    if explicit.is_none()
+        && let Err(problem) = hints(&mut rows)
+    {
+        warnings.push(json!({"state":"discovery_warning","error":problem}));
     }
     for running in bridge::projects_for(explicit).as_array().unwrap() {
         if let Some(p) = running["path"].as_str()
@@ -189,6 +281,11 @@ pub fn scan(explicit: Option<&Path>) -> Res<Value> {
         let key = display(root).to_lowercase();
         include(&mut rows, root, "selected").ok_or_else(|| usage("Select a Unity project root"))?;
         rows.retain(|k, _| *k == key);
+        if !warnings.is_empty()
+            && let Some(row) = rows.get_mut(&key)
+        {
+            row.record = warnings[0].clone();
+        }
     }
     let mut projects = Vec::new();
     for Candidate {
@@ -206,12 +303,11 @@ pub fn scan(explicit: Option<&Path>) -> Res<Value> {
         let open =
             path.join("Temp/UnityLockfile").try_exists().unwrap_or(true) || live["online"] == true;
         let unregistered = local && record["state"] != "registered";
-        let mismatch = live["online"] == true
-            && ((live["bridgeVersion"].is_string()
-                && live["bridgeVersion"] != info["bridgeVersion"])
-                || (live["edition"].is_string() && live["edition"] != info["edition"]));
+        let mismatch = live["online"] == true && package_mismatch(&info, &live);
         let upgrade = local && target == Some(VERSION) && newer(VERSION, version);
         let issue = match info["source"].as_str() {
+            _ if record["state"] == "invalid_record" => "invalid_record",
+            _ if record["state"] == "unresolved" => "unresolved",
             Some("embedded" | "upm") => "external",
             _ if info["bridge"] == "broken_path" || info["bridge"] == "manifest_unavailable" => {
                 "broken"
@@ -233,6 +329,8 @@ pub fn scan(explicit: Option<&Path>) -> Res<Value> {
         projects.push(json!({
             "path":display(&path),"origins":origins,"state":issue,"managed":record["state"]=="registered",
             "version":info["bridgeVersion"],"edition":info["edition"],"source":info["source"],
+            "movedFrom":if unregistered && explicit.is_some(){lifecycle::moved_from(&path,&info)}else{None},
+            "requestedVersion":info["requestedVersion"],"resolvedCommit":info["resolvedCommit"],"upmSource":info["upmSource"],
             "targetVersion":target,"updateAvailable":upgrade,"open":open,"online":live["online"]==true,
             "runningVersion":live["bridgeVersion"],"runningEdition":live["edition"],"pid":live["pid"],
             "mismatch":mismatch,"revision":install::review(&info),"lastCheckUnixMs":record["lastCheckUnixMs"],
@@ -240,12 +338,26 @@ pub fn scan(explicit: Option<&Path>) -> Res<Value> {
             "previousEdition":prior.as_ref().map(|v|&v["previousEdition"])
         }));
     }
-    Ok(json!({"system":system,"projects":projects}))
+    Ok(json!({"system":system,"projects":projects,"warnings":warnings}))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compare_only_observed_package_fields() {
+        let live = json!({"edition":"standard","bridgeVersion":"1.4.0"});
+        assert!(!package_mismatch(
+            &json!({"source":"upm","requestedVersion":"1.3.0"}),
+            &live
+        ));
+        assert!(!package_mismatch(
+            &json!({"source":"local","edition":"standard"}),
+            &live
+        ));
+        assert!(package_mismatch(&json!({"bridgeVersion":"1.3.0"}), &live));
+        assert!(package_mismatch(&json!({"edition":"full"}), &live));
+    }
     #[test]
     fn compares_releases_without_guessing() {
         assert!(newer("1.10.1", "1.9.9"));

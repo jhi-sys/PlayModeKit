@@ -223,7 +223,16 @@ impl Project {
                     .to_owned(),
             ),
         };
-        let mut record = load(&receipt(root)?, json!({}))?;
+        let file = receipt(root)?;
+        let mut record = load(&file, json!({}))?;
+        if file.try_exists().map_err(ioerr)?
+            && (record["path"] != display(root)
+                || (record.get("uri").is_none() && record.get("pending").is_none()))
+        {
+            return Err(conflict(
+                "Invalid receipt. Review the saved project record before changing this project.",
+            ));
+        }
         if let Some(tx) = record.get("pending") {
             let current = hash(&raw);
             if tx["after"] == current {
@@ -307,6 +316,7 @@ impl Project {
                 && write_atomic(&file, &self.raw).is_ok()
             {
                 tx.as_object_mut().unwrap().remove("pending");
+                tx["uri"] = json!(self.uri);
                 let _ = save(&receipt, &tx);
                 return Err(error);
             }
@@ -318,65 +328,221 @@ impl Project {
         Ok(backup)
     }
 }
+// Matching a missing path is only a proposal. A copy and a move can
+// have identical manifests. Only the explicit --from operation retires a record.
+fn matches_move(old: &Value, p: &Project, info: &Value) -> bool {
+    old.get("pending").is_none()
+        && old["uri"] == json!(p.uri)
+        && old["after"] == p.revision()
+        && old["version"] == info["bridgeVersion"]
+        && old["edition"] == info["edition"]
+        && old["external"] != true
+}
+pub fn moved_from(root: &Path, info: &Value) -> Option<String> {
+    let p = Project::open(root).ok()?;
+    if !p.record["path"].is_null() {
+        return None;
+    }
+    let mut previous = None;
+    let dir = state().ok()?.join("projects");
+    guard(&dir).ok()?;
+    for entry in fs::read_dir(dir).ok()?.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|e| e != "json") || guard(&path).is_err() {
+            continue;
+        }
+        let Ok(rec) = read_json(&path) else { continue };
+        let Some(old) = rec["path"].as_str().map(Path::new) else {
+            continue;
+        };
+        if old.is_absolute()
+            && receipt(old).ok()? == path
+            && matches_move(&rec, &p, info)
+            && old.try_exists().ok() == Some(false)
+        {
+            if previous.is_some() {
+                return None;
+            }
+            previous = Some(display(old));
+        }
+    }
+    previous
+}
+
+pub fn register(p: &Project, from: Option<&str>) -> Res<Value> {
+    p.closed()?;
+    let info = install::inspect(&p.root);
+    if info["source"] != "local"
+        || info["bridge"] != "present"
+        || info["bridgeVersion"]
+            .as_str()
+            .is_none_or(|v| semver::Version::parse(v).is_err())
+        || info["revision"] != p.revision()
+        || p.uri.is_none()
+    {
+        return Err(conflict(
+            "Registration requires a known local bridge with an unchanged manifest.",
+        ));
+    }
+    let current = receipt(&p.root)?;
+    let mut rec = json!({"path":display(&p.root),"uri":p.uri,"after":p.revision(),
+        "version":info["bridgeVersion"],"edition":info["edition"],"installedAt":install::stamp().to_string()});
+    let mut archive = None;
+    if let Some(previous) = from {
+        let old = Path::new(previous);
+        if !old.is_absolute()
+            || old.try_exists().map_err(ioerr)?
+            || display(old).eq_ignore_ascii_case(&display(&p.root))
+        {
+            return Err(conflict(
+                "The original folder must be absent before transferring its record.",
+            ));
+        }
+        let old_file = receipt(old)?;
+        let saved = load(&old_file, json!({}))?;
+        if saved["path"] != display(old)
+            || !matches_move(&saved, p, &info)
+            || (!p.record.is_null()
+                && p.record["path"].is_string()
+                && p.record["movedFrom"] != display(old))
+        {
+            return Err(conflict(
+                "Previous path, package or manifest does not match the reviewed project.",
+            ));
+        }
+        for key in [
+            "previous",
+            "previousVersion",
+            "previousEdition",
+            "before",
+            "installedAt",
+        ] {
+            if let Some(value) = saved.get(key) {
+                rec[key] = value.clone();
+            }
+        }
+        rec["movedFrom"] = json!(display(old));
+        let retired =
+            state()?
+                .join("moved")
+                .join(format!("{}-{}.json", key(old), install::stamp()));
+        guard(&retired)?;
+        fs::create_dir_all(retired.parent().unwrap()).map_err(ioerr)?;
+        archive = Some((old_file, retired));
+    } else if p.record["uri"] == rec["uri"]
+        && p.record["version"] == rec["version"]
+        && p.record["edition"] == rec["edition"]
+    {
+        return Ok(
+            json!({"registered":true,"installed":true,"changed":false,"manifestChanged":false,"edition":rec["edition"],"version":rec["version"]}),
+        );
+    }
+    p.closed()?;
+    if fs::read(manifest(&p.root)).map_err(ioerr)? != p.raw
+        || install::review(&info) != install::review(&install::inspect(&p.root))
+    {
+        return Err(conflict("Project changed during registration."));
+    }
+    save(&current, &rec)?;
+    if let Some((old_file, retired)) = archive {
+        fs::rename(old_file, retired).map_err(ioerr)?;
+    }
+    Ok(
+        json!({"registered":true,"installed":true,"changed":true,"manifestChanged":false,
+       "scope":"project","edition":rec["edition"],"version":rec["version"],"movedFrom":rec["movedFrom"]}),
+    )
+}
+
+fn describe(path: &Path) -> Res<Option<Value>> {
+    guard(path)?;
+    let mut record = read_json(path)?;
+    if record.get("pending").is_some()
+        && let Some(root) = record["path"].as_str()
+        && let Ok(p) = Project::open(Path::new(root))
+    {
+        if p.record["path"].is_null() {
+            return Ok(None);
+        }
+        record = p.record;
+    }
+    let root = Path::new(
+        record["path"]
+            .as_str()
+            .ok_or_else(|| conflict("Invalid project receipt"))?,
+    );
+    if !root.is_absolute()
+        || receipt(root)? != path
+        || (record.get("uri").is_none() && record.get("pending").is_none())
+    {
+        return Err(conflict("Invalid project receipt identity"));
+    }
+    let actual = read_json(&manifest(root)).ok();
+    let mut state = if record.get("pending").is_some() {
+        "interrupted"
+    } else if actual.is_none() {
+        "unresolved"
+    } else if root.join(REL).exists() {
+        "external"
+    } else if actual.as_ref().unwrap()["dependencies"][PACKAGE] != record["uri"] {
+        "changed"
+    } else if record["uri"].is_null() {
+        "removed_pending"
+    } else {
+        "registered"
+    };
+    if state == "removed_pending"
+        && let Ok(lock) = read_json(&root.join("Packages/packages-lock.json"))
+    {
+        state = if lock["dependencies"].get(PACKAGE).is_some() {
+            "resolution_pending"
+        } else {
+            let proof = &record["verification"];
+            if proof.is_object()
+                && fs::read(manifest(root)).is_ok_and(|b| proof["manifest"] == hash(b))
+                && fs::read(root.join("Packages/packages-lock.json"))
+                    .is_ok_and(|b| proof["lock"] == hash(b))
+            {
+                "removed_verified"
+            } else {
+                "unlinked"
+            }
+        };
+    }
+    Ok(Some(
+        json!({"path":record["path"],"state":state,"lastCheckUnixMs":record["lastCheckUnixMs"],"version":record["version"],"edition":record["edition"],"local":install::diagnose(Some(root))}),
+    ))
+}
 pub fn list() -> Res<Value> {
-    let mut rows = vec![];
+    list_for(None)
+}
+pub fn list_for(root: Option<&Path>) -> Res<Value> {
     let dir = state()?.join("projects");
     guard(&dir)?;
-    if dir.try_exists().map_err(ioerr)? {
-        for entry in fs::read_dir(dir).map_err(ioerr)? {
-            let path = entry.map_err(ioerr)?.path();
-            if path.extension().is_none_or(|s| s != "json") {
-                continue;
+    let paths = if let Some(root) = root {
+        let path = receipt(root)?;
+        if !path.try_exists().map_err(ioerr)? {
+            return Ok(json!([]));
+        }
+        vec![path]
+    } else if dir.try_exists().map_err(ioerr)? {
+        fs::read_dir(&dir)
+            .map_err(ioerr)?
+            .map(|e| e.map(|e| e.path()).map_err(ioerr))
+            .collect::<Res<Vec<_>>>()?
+    } else {
+        return Ok(json!([]));
+    };
+    let mut rows = Vec::new();
+    for path in paths {
+        if path.extension().is_none_or(|s| s != "json") {
+            continue;
+        }
+        match describe(&path) {
+            Ok(Some(row)) => rows.push(row),
+            Ok(None) => (),
+            Err(e) => {
+                rows.push(json!({"state":"invalid_record","file":display(&path),"error":e["code"]}))
             }
-            guard(&path)?;
-            let mut record = read_json(&path)?;
-            if record.get("pending").is_some()
-                && let Some(root) = record["path"].as_str()
-                && let Ok(p) = Project::open(Path::new(root))
-            {
-                if p.record["path"].is_null() {
-                    continue;
-                }
-                record = p.record;
-            }
-            let root = Path::new(
-                record["path"]
-                    .as_str()
-                    .ok_or_else(|| conflict("Invalid project receipt"))?,
-            );
-            let actual = read_json(&manifest(root)).ok();
-            let mut state = if record.get("pending").is_some() {
-                "interrupted"
-            } else if actual.is_none() {
-                "unresolved"
-            } else if root.join(REL).exists() {
-                "external"
-            } else if actual.as_ref().unwrap()["dependencies"][PACKAGE] != record["uri"] {
-                "changed"
-            } else if record["uri"].is_null() {
-                "removed_pending"
-            } else {
-                "registered"
-            };
-            if state == "removed_pending"
-                && let Ok(lock) = read_json(&root.join("Packages/packages-lock.json"))
-            {
-                state = if lock["dependencies"].get(PACKAGE).is_some() {
-                    "resolution_pending"
-                } else {
-                    let proof = &record["verification"];
-                    if proof.is_object()
-                        && fs::read(manifest(root)).is_ok_and(|b| proof["manifest"] == hash(b))
-                        && fs::read(root.join("Packages/packages-lock.json"))
-                            .is_ok_and(|b| proof["lock"] == hash(b))
-                    {
-                        "removed_verified"
-                    } else {
-                        "unlinked"
-                    }
-                };
-            }
-            rows.push(json!({"path":record["path"],"state":state,"lastCheckUnixMs":record["lastCheckUnixMs"],"version":record["version"],"edition":record["edition"],"local":install::diagnose(Some(root))}));
         }
     }
     Ok(Value::Array(rows))
