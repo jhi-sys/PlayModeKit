@@ -1,0 +1,7 @@
+{
+  "operations":[
+    {"tool":"gameobject_create","args":{"name":"Unit{i}","primitive":"Cube"},
+      "repeat":100, "grid":{"columns":10,"spacing":2},
+      "components":{"Rigidbody":{"m_Mass":2}}}
+  ]
+}

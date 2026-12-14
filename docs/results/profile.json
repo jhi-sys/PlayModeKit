@@ -1,0 +1,84 @@
+{
+  "launchMs": {
+    "unitypilot.exe": {
+      "median": 6.247,
+      "p95": 7.124
+    },
+    "isuzu-unity-cli.EXE": {
+      "median": 13.331,
+      "p95": 15.103
+    }
+  },
+  "windows": [
+    {
+      "watching": false,
+      "cpuFrameMs": 1.185,
+      "gcAllocatedBytes": 7957,
+      "gcAllocations": 193,
+      "mainThreadMs": 0.301
+    },
+    {
+      "watching": true,
+      "cpuFrameMs": 1.213,
+      "gcAllocatedBytes": 8025,
+      "gcAllocations": 196,
+      "mainThreadMs": 0.315
+    },
+    {
+      "watching": true,
+      "cpuFrameMs": 1.23,
+      "gcAllocatedBytes": 8025,
+      "gcAllocations": 196,
+      "mainThreadMs": 0.318
+    },
+    {
+      "watching": false,
+      "cpuFrameMs": 1.2,
+      "gcAllocatedBytes": 7957,
+      "gcAllocations": 193,
+      "mainThreadMs": 0.301
+    },
+    {
+      "watching": false,
+      "cpuFrameMs": 1.187,
+      "gcAllocatedBytes": 7957,
+      "gcAllocations": 193,
+      "mainThreadMs": 0.298
+    },
+    {
+      "watching": true,
+      "cpuFrameMs": 1.147,
+      "gcAllocatedBytes": 8025,
+      "gcAllocations": 196,
+      "mainThreadMs": 0.297
+    },
+    {
+      "watching": true,
+      "cpuFrameMs": 1.146,
+      "gcAllocatedBytes": 8025,
+      "gcAllocations": 196,
+      "mainThreadMs": 0.298
+    },
+    {
+      "watching": false,
+      "cpuFrameMs": 1.144,
+      "gcAllocatedBytes": 7957,
+      "gcAllocations": 193,
+      "mainThreadMs": 0.289
+    }
+  ],
+  "windowMedians": {
+    "False": {
+      "mainThreadMs": 0.2995,
+      "gcAllocatedBytes": 7957.0,
+      "cpuFrameMs": 1.186,
+      "gcAllocations": 193.0
+    },
+    "True": {
+      "mainThreadMs": 0.3065,
+      "gcAllocatedBytes": 8025.0,
+      "cpuFrameMs": 1.1800000000000002,
+      "gcAllocations": 196.0
+    }
+  }
+}

@@ -1,0 +1,110 @@
+# UnityPilot CLI 사용 가이드
+
+[한국어 README](../README.md) · [English](../README.en.md)
+
+Codex CLI에서 Unity 프로젝트를 편집하고 실제 게임 동작을 검증하는 Windows x64 도구입니다. Rust CLI와 Unity C# 패키지를 함께 사용합니다. Unity를 열지 않고도 파일 참조를 조사할 수 있습니다.
+
+## 설치
+
+1. 배포 ZIP을 계속 사용할 위치에 풉니다. 일반적인 작업에는 기본판을 사용하세요. 임의의 C# 스니펫이나 JSON `script` 정의가 필요할 때만 Roslyn을 포함한 Full을 선택합니다. 두 버전의 패키지 이름은 같습니다.
+2. **열려 있는 프로젝트**에서는 Unity Package Manager의 **Install package from disk**로 배포 폴더의 [package.json](../Packages/dev.unitypilot.bridge/package.json)을 선택합니다. **닫힌 프로젝트**에서는 다음 명령으로 로컬 패키지 경로를 등록할 수 있습니다.
+3. Codex 스킬 설치 명령은 사용자 스킬 디렉터리에 실행 파일 경로를 기록합니다. 새 Codex 세션에서 `$unitypilot`을 사용할 수 있습니다. PATH나 MCP 설정을 변경하지 않습니다.
+
+```powershell
+# 배포 폴더에서 실행
+$u = (Resolve-Path .\unitypilot.exe).Path
+& $u --project 'D:\Game' install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-CodexSkill.ps1
+& $u projects
+```
+
+`install`은 프로젝트의 `Packages/manifest.json`을 변경하기 전에 같은 폴더에 `manifest.json.unitypilot.bak`을 만듭니다. 기존 백업이나 다른 UnityPilot 패키지를 덮어쓰지 않습니다. 절대 경로를 등록하므로 팀 저장소에는 해당 로컬 경로를 그대로 커밋하지 마세요. 공유 프로젝트에는 패키지 디렉터리를 프로젝트의 `Packages/dev.unitypilot.bridge`에 넣는 방식도 가능합니다. 제거할 때는 Package Manager에서 UnityPilot만 제거합니다. 설치 후 다른 의존성이 바뀌었다면 전체 백업을 덮어쓰지 마세요.
+
+- 소스 체크아웃은 `dist/UnityPilot-win-x64`와 `dist/UnityPilot-Full-win-x64`가 배포 폴더입니다. [빌드와 검증 기록](verification.md)을 참고하세요.
+- Windows x64와 Unity 6000.6.10f1에서 검증했습니다. 패키지의 선언된 최저 버전은 Unity 2022.3입니다. 다른 버전과 운영체제는 실측 범위 밖입니다.
+- Unity에서 Newtonsoft JSON을 UPM 의존성으로 해석합니다. 테스트, uGUI, Timeline, Recorder는 해당 Unity 패키지가 있어야 활성화됩니다.
+- 이전 UnityMCP와 설치 경로, 패키지명, 어셈블리, 네임스페이스, 상태 폴더와 기본 포트 범위를 분리했습니다. 기존 UnityMCP 프로젝트에 자동으로 연결하지 않습니다. 원본 CLI를 설치할 필요가 없습니다.
+
+## Codex에서 사용
+
+> $unitypilot으로 현재 프로젝트의 플레이어 이동을 검증해 줘. 컴파일, 에러 로그, 이동 전후 위치를 확인하고 실패하면 화면과 스택을 남겨 줘.
+
+작업 폴더가 Unity 프로젝트 안이면 경로를 자동 선택합니다. 여러 에디터가 열려 있고 프로젝트 밖이라면 전역 옵션 `--project`로 경로를 지정합니다. 현재 프로젝트가 닫혔을 때 다른 프로젝트로 전환하지 않습니다.
+
+```powershell
+& $u --project 'D:\Game' status
+# 아래 명령은 의도한 Unity 프로젝트 루트에서 실행
+& $u verify
+& $u verify --test edit --filter 'Inventory'
+& $u verify --no-compile --test play --filter 'Movement'
+& $u logs --type 'error,warning' --stack-trace --limit 10
+& $u query --name Player
+& $u inspect --object-path /Player
+& $u call inspect_read --object-path /Player --component-type Rigidbody --property-path m_Mass
+& $u capture --view game
+& $u tools prefab
+& $u tools prefab_instantiate
+```
+
+`verify`는 실제 컴파일 종료 시점이 갱신될 때까지 기다리고 전체 콘솔의 기존 오류도 실패로 처리합니다. 테스트가 0건이거나 결과가 미확정이면 통과시키지 않습니다. `verify --no-compile`은 컴파일을 요청하지 않습니다. 복잡한 인자는 UTF-8 파일로 작성해 `call TOOL --args-file FILE`로 넘기세요. 표준 입력은 파일명 대신 `-`를 사용합니다. Windows PowerShell에서는 한글을 파일로 전달하는 편이 안전합니다.
+
+## 런타임 검증
+
+```powershell
+$base = Split-Path $u
+& $u --timeout 60 --out run.json run "$base\examples\smoke.json" --capture-on-fail Temp/fail.png
+& $u watch --seconds 10 --stream
+& $u events --after 0 --limit 20
+& $u call render_profile_frame --frames 120
+& $u player 'D:\Build\Game.exe' "$base\examples\smoke.json" --headless --stream
+& $u tail 'D:\Logs\Player.log' --lines 50
+```
+
+| 명령 | 세션 동작 |
+|---|---|
+| `run PLAN` | Edit Mode에서 시작합니다. 씬 로드 전부터 로그를 수집하고 검증 후 직접 시작한 플레이만 종료합니다. `--keep`은 플레이를 유지합니다. |
+| `watch [PLAN]` | 이미 실행 중이며 정지하지 않은 Play Mode에 연결합니다. 연결 이전 로그는 `logs`로 확인합니다. |
+| `events`, `report`, `cancel` | 현재 도메인의 기록, 결과 조회와 감시 취소에 사용합니다. `cancel`은 플레이 자체를 종료하지 않습니다. |
+| `play --paused`, `step --count 30`, `resume`, `stop` | 프레임을 직접 진행해 관찰합니다. 실시간 감시와 구분하세요. |
+| `player EXE PLAN` | 자체 관찰기가 들어 있는 Windows Development Build를 시작합니다. 결과와 Player.log 경로를 반환하고 제한 시간이 지나면 직접 실행한 자식 프로세스를 종료합니다. |
+| `tail FILE` | 기존 로그 끝부분을 최대 1 MiB 범위에서 읽습니다. |
+
+[시나리오 작성법](runtime.md) · [Codex용 요약](../skills/unitypilot/references/runtime.md)
+
+`smoke.json`은 짧은 시간 동안 수집된 오류만 검사합니다. 나머지 런타임 예제의 PilotTarget, PilotButton과 입력 이벤트는 테스트용입니다. 게임에 맞는 대상과 조건으로 바꿔야 합니다. `--stream`은 실시간 이벤트 묶음과 마지막 결과를 NDJSON으로 출력합니다. `--out`은 마지막 결과만 저장합니다.
+
+## 일괄 편집
+
+```powershell
+& $u apply "$base\examples\grid.json" --dry-run
+& $u apply "$base\examples\grid.json"
+& $u batch "$base\examples\batch.json"
+```
+
+[grid.json](../examples/grid.json)은 실제로 큐브 100개를 만들고 Rigidbody 질량을 지정합니다. 편집할 씬에서만 실행하세요.
+
+- `apply`는 한 번의 Editor 요청과 Undo 그룹으로 처리합니다. 선택 사항인 최상위 `scene`은 활성 씬 경로가 일치할 때만 실행하게 합니다. `operations`의 각 행은 `tool`, `args`를 받습니다. `repeat`는 1~1000이며 문자열 인자의 `{i}`는 0부터 시작하는 번호입니다. 생성 시 `grid`는 XZ 평면 배치, `components`는 컴포넌트별 초기 속성입니다. 컴포넌트를 합쳐 최대 2000개입니다.
+- 허용 작업은 `gameobject_create`, `gameobject_duplicate`, `gameobject_reparent`, `gameobject_set_transform`, `gameobject_set_active`, `gameobject_add_component`, 씬 대상 `inspect_write`입니다.
+- `--dry-run`은 구조, 허용 도구와 인자 이름만 검사합니다. 실제 대상과 타입은 실행 시 확인합니다. 실패하면 현재 Undo 그룹을 되돌립니다. 사용자 스크립트가 수행한 파일 쓰기 같은 부수 효과는 되돌릴 수 없습니다. 저장은 별도 `call scene_save`로 수행합니다.
+- `batch`는 한 프로세스와 재사용 가능한 연결에서 최대 500개 도구를 순차 호출합니다. 실패 시 앞서 완료된 작업을 반환하며 자동으로 되돌리지 않습니다. 긴 작업의 ID가 남았을 때는 `job ID --wait`로 추적합니다.
+
+## 오프라인 분석
+
+```powershell
+& $u graph summary
+& $u graph find Hero
+& $u graph refs Assets/Prefabs/Hero.prefab
+& $u graph deps Assets/Scenes/Main.unity
+& $u graph missing --limit 30
+```
+
+`Assets` 아래의 경로, 메타 GUID와 대표적인 Unity 텍스트 에셋의 직접 참조를 읽습니다. 캐시는 `Library/UnityPilot/graph-v1.json`에 저장되며 파일 크기와 수정 시간이 같은 항목은 재사용합니다. 필요하면 `--rebuild`를 추가합니다. `missing`은 후보 목록입니다. 패키지, 바이너리 직렬화, 런타임 로딩, 동적 참조는 판정 범위 밖입니다. 자동 삭제에는 사용하지 마세요.
+
+## 출력과 운영
+
+- 기본 출력은 UTF-8 JSON 한 줄입니다. 성공은 `ok: true`와 `result`, 실패는 `ok: false`와 `error`입니다. 종료 코드 0은 성공, 1은 검증 또는 작업 실패, 2는 입력 오류, 3은 연결 또는 선택 실패, 4는 시간 제한입니다.
+- 전역 옵션은 명령 앞에 둡니다. `--budget` 기본값은 16384바이트입니다. 큰 결과는 임시 파일에 기록하고 경로와 미리보기를 전달합니다. `--out FILE`은 지정한 파일을 덮어씁니다. 스트리밍 이벤트에는 이 크기 제한이 적용되지 않습니다.
+- `--timeout`의 기본값은 120초입니다. 플레이 정리에는 최대 30초를 추가로 사용합니다. 연결이 끊긴 쓰기 요청은 자동 재전송하지 않습니다. 프로세스를 강제 종료한 경우 `status`, `report`로 남은 상태를 확인하세요.
+- Unity의 **Tools → UnityPilot** 메뉴에서 로컬 브리지와 시작 시 실행 설정을 관리합니다. 에디터의 루프백 HTTP 서버는 기본 28200~28999 범위를 사용합니다. `%LOCALAPPDATA%\UnityPilot`의 토큰과 인스턴스 파일은 자격 증명입니다. 공유하지 마세요. 로컬 프로젝트와 도구 정의를 신뢰할 수 있을 때만 사용하세요.
+- [에디터 도구](upstream/tools.md) · [입력 기능](upstream/input-tools.md) · [JSON 도구 정의](upstream/defined-tools.md) 문서는 원본 참고용입니다. 실제 사용 가능한 스키마는 `tools NAME`으로 확인합니다. Full에서 C# 스니펫은 `call execute_code --file snippet.cs`로 실행합니다.
+- [출처와 변경 사항](../NOTICE.md) · [MIT 라이선스](../LICENSE) · [Rust 의존성 고지](../THIRD_PARTY.md)

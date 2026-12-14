@@ -1,0 +1,1 @@
+{"operations":[{"tool":"gameobject_create","args":{"name":"RevertMe"}},{"tool":"gameobject_add_component","args":{"object_path":"/RevertMe","component_type":"MissingPilotComponent"}}]}

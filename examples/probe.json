@@ -1,0 +1,12 @@
+{
+  "warmupFrames":2, "seconds": 1.5, "history": 128,
+  "watch": {"count":"/PilotTarget:PilotTarget:count","x":"/PilotTarget:Transform:position.x"},
+  "always": [{"expect":"count","op":">=","value":0}],
+  "steps": [
+    {"record":"x","as":"initial"},
+    {"send":"advance"},
+    {"event":"moved","within":0.5},
+    {"expect":"x","op":">=","value":{"from":"initial","add":2},"within":0.5},
+    {"expect":"count","value":1,"within":0.5}
+  ]
+}

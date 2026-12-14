@@ -1,0 +1,50 @@
+{
+  "checks": [
+    "fixture selected",
+    "catalog",
+    "variant",
+    "scene",
+    "compile + EditMode",
+    "PlayMode across reload",
+    "empty selection",
+    "scene restored",
+    "GUID reverse refs",
+    "incremental cache",
+    "batch",
+    "preflight",
+    "dry run untouched",
+    "undo failure",
+    "grid and mass",
+    "play paused",
+    "stepping",
+    "watch preserves existing play",
+    "cursor",
+    "streamed run",
+    "actions, event, assertions, log grouping",
+    "uGUI",
+    "reject invalid plan",
+    "early fail and pause",
+    "worker exception evidence",
+    "owned session cleanup",
+    "player assembly gate development=True",
+    "streamed player",
+    "development player live",
+    "development player error",
+    "player assembly gate development=False"
+  ],
+  "bench": {
+    "versionMs": {
+      "n": 30,
+      "median": 6.684,
+      "p95": 8.683
+    },
+    "statusMs": {
+      "n": 30,
+      "median": 9.601,
+      "p95": 10.581
+    },
+    "gridMs": 134.143
+  },
+  "version": "6000.6.10f1",
+  "cliBytes": 703488
+}

@@ -1,0 +1,342 @@
+use crate::*;
+use std::{
+    thread::sleep,
+    time::{Duration, Instant},
+};
+use ureq::{Agent, config::Config};
+
+#[derive(Clone)]
+struct Target {
+    path: PathBuf,
+    name: String,
+    port: u16,
+    token: String,
+    pid: u64,
+}
+
+fn identity(p: &Path) -> String {
+    let s = p
+        .canonicalize()
+        .unwrap_or_else(|_| p.to_owned())
+        .to_string_lossy()
+        .replace('\\', "/");
+    let s = s.trim_start_matches("//?/").trim_end_matches('/');
+    if cfg!(windows) {
+        s.to_lowercase()
+    } else {
+        s.to_owned()
+    }
+}
+pub fn local_project() -> Option<PathBuf> {
+    env::current_dir()
+        .ok()?
+        .ancestors()
+        .find(|p| p.join("ProjectSettings/ProjectVersion.txt").is_file())
+        .map(Path::to_owned)
+}
+fn instances() -> Vec<Target> {
+    let dir = if cfg!(windows) {
+        env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else {
+        env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|s| PathBuf::from(s).join(".local/share")))
+    };
+    let Some(dir) = dir else { return vec![] };
+    let Ok(files) = fs::read_dir(dir.join("UnityPilot/instances")) else {
+        return vec![];
+    };
+    files
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            if p.extension()? != "json" {
+                return None;
+            }
+            let d = read_json(&p).ok()?;
+            let path = PathBuf::from(d["projectPath"].as_str()?);
+            let token = d["token"].as_str()?;
+            if !path.is_absolute()
+                || token.len() < 16
+                || !token.bytes().all(|b| b.is_ascii_graphic())
+            {
+                return None;
+            }
+            Some(Target {
+                path: if path.ends_with("Assets") {
+                    path.parent()?.to_owned()
+                } else {
+                    path
+                },
+                name: d["projectName"].as_str()?.to_string(),
+                port: d["port"].as_u64()?.try_into().ok()?,
+                token: token.into(),
+                pid: d["pid"].as_u64()?,
+            })
+        })
+        .collect()
+}
+fn select(targets: Vec<Target>, path: Option<&Path>) -> Res<Target> {
+    let candidates: Vec<_> = targets
+        .into_iter()
+        .filter(|t| path.is_none_or(|p| identity(&t.path) == identity(p)))
+        .collect();
+    match candidates.len() {
+        1 => Ok(candidates.into_iter().next().unwrap()),
+        0 => Err(err(
+            "offline",
+            format!(
+                "No UnityPilot Editor for {}. Open the project with dev.unitypilot.bridge installed; run unitypilot projects.",
+                path.map_or_else(|| "this selection".into(), |p| p.display().to_string())
+            ),
+        )),
+        _ => Err(err(
+            "ambiguous",
+            "Multiple Editors. Use --project <absolute path>.",
+        )),
+    }
+}
+fn agent() -> Agent {
+    Config::builder()
+        .proxy(None)
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .timeout_global(Some(Duration::from_secs(15)))
+        .build()
+        .into()
+}
+pub fn projects() -> Value {
+    let a = agent();
+    Value::Array(
+        instances()
+            .into_iter()
+            .map(|t| {
+                let ok = request(&a, &t, "/health", None, Duration::from_millis(700)).is_ok();
+                json!({"name":t.name,"path":t.path,"pid":t.pid,"online":ok})
+            })
+            .collect(),
+    )
+}
+fn request(a: &Agent, t: &Target, path: &str, body: Option<&Value>, left: Duration) -> Res<Value> {
+    let url = format!("http://127.0.0.1:{}{}", t.port, path);
+    let auth = format!("Bearer {}", t.token);
+    let timeout = Some(left.min(Duration::from_secs(15)));
+    let res = match body {
+        Some(obj) => a
+            .post(url)
+            .header("Authorization", auth)
+            .header("Content-Type", "application/json")
+            .config()
+            .timeout_global(timeout)
+            .build()
+            .send(obj.to_string()),
+        None => a
+            .get(url)
+            .header("Authorization", auth)
+            .config()
+            .timeout_global(timeout)
+            .build()
+            .call(),
+    };
+    let mut response = res.map_err(|e| {
+        err(
+            "transport",
+            format!(
+                "Editor request failed ({e}). A write might have run; inspect before retrying."
+            ),
+        )
+    })?;
+    let code = response.status().as_u16();
+    let bytes = response
+        .body_mut()
+        .with_config()
+        .limit(64 * 1024 * 1024)
+        .read_to_vec()
+        .map_err(|e| err("transport", e.to_string()))?;
+    if code == 401 {
+        return Err(err(
+            "auth",
+            "Editor authentication changed; reselect the project.",
+        ));
+    }
+    let mut v: Value = serde_json::from_slice(&bytes).map_err(|_| {
+        err(
+            "transport",
+            format!("Missing JSON response (HTTP {code}) during Editor reload or disconnect."),
+        )
+    })?;
+    if !(200..300).contains(&code) || v["status"] == "error" {
+        return Err(if v["error"].is_object() {
+            v["error"].take()
+        } else {
+            err("http", format!("Editor returned HTTP {code}"))
+        });
+    }
+    if v.get("result").is_some() {
+        let mut result = v["result"].take();
+        if result.is_object() {
+            for key in ["next", "truncated"] {
+                if let Some(x) = v.get(key) {
+                    result[key] = x.clone();
+                }
+            }
+        }
+        Ok(result)
+    } else {
+        Ok(v)
+    }
+}
+
+pub struct Client {
+    agent: Agent,
+    t: Target,
+    end: Instant,
+}
+pub fn name(s: &str) -> Res<()> {
+    if !(1..=80).contains(&s.len())
+        || !s
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Err(err("usage", "Invalid tool or job id"));
+    }
+    Ok(())
+}
+impl Client {
+    pub fn new(project: Option<&Path>, seconds: u64) -> Res<Self> {
+        let t = select(instances(), project.or(local_project().as_deref()))?;
+        Ok(Self {
+            agent: agent(),
+            t,
+            end: Instant::now() + Duration::from_secs(seconds),
+        })
+    }
+    pub fn root(&self) -> &Path {
+        &self.t.path
+    }
+    pub fn renew(&mut self, seconds: u64) {
+        self.end = Instant::now() + Duration::from_secs(seconds);
+    }
+    pub fn wait(&self, ms: u64) -> Res<()> {
+        let left = self.end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(err(
+                "timeout",
+                "Timed out. Work may still be running. Inspect status before retrying.",
+            ));
+        }
+        sleep(left.min(Duration::from_millis(ms)));
+        Ok(())
+    }
+    fn send(&mut self, path: &str, body: Option<&Value>, read: bool) -> Res<Value> {
+        let start = Instant::now();
+        loop {
+            let left = self.end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(err("timeout", "Deadline exceeded; inspect Editor state."));
+            }
+            match request(&self.agent, &self.t, path, body, left) {
+                Err(e)
+                    if read
+                        && matches!(
+                            e["code"].as_str(),
+                            Some("transport" | "auth" | "server_stopped")
+                        )
+                        && start.elapsed() < Duration::from_secs(40) =>
+                {
+                    self.wait(180)?;
+                    if let Ok(t) = select(instances(), Some(&self.t.path)) {
+                        if t.pid != self.t.pid {
+                            return Err(err(
+                                "restarted",
+                                "Editor process changed during this operation.",
+                            ));
+                        }
+                        self.t = t;
+                    }
+                }
+                x => return x,
+            }
+        }
+    }
+    pub fn get(&mut self, path: &str) -> Res<Value> {
+        self.send(path, None, true)
+    }
+    pub fn read(&mut self, tool: &str, args: Value) -> Res<Value> {
+        name(tool)?;
+        self.send(&format!("/tools/{tool}"), Some(&args), true)
+    }
+    pub fn job(&mut self, id: &str, follow: bool) -> Res<Value> {
+        name(id)?;
+        let path = format!("/jobs/{id}");
+        loop {
+            let mut v = self.get(&path).map_err(|mut e| {
+                e["jobId"] = json!(id);
+                e
+            })?;
+            if !follow {
+                return Ok(v);
+            }
+            match v["status"].as_str() {
+                Some("running" | "pending") => self.wait(150).map_err(|mut e| {
+                    e["jobId"] = json!(id);
+                    e
+                })?,
+                Some("completed") => return Ok(v["result"].take()),
+                _ => return Err(json!({"code":"job_failed","jobId":id,"details":v})),
+            }
+        }
+    }
+    pub fn call(&mut self, tool: &str, args: Value) -> Res<Value> {
+        name(tool)?;
+        if !args.is_object() {
+            return Err(err("usage", "Tool input must be a JSON object"));
+        }
+        let mut v = self.send(&format!("/tools/{tool}"), Some(&args), false)?;
+        if v["state"] == "running"
+            && let Some(id) = v["jobId"].as_str()
+        {
+            v = self.job(id, true)?;
+        }
+        if matches!(tool, "play_mode_play" | "play_mode_stop") && v["deferred"] == true {
+            let play = tool == "play_mode_play";
+            loop {
+                self.wait(100)?;
+                let s = self.read("play_mode_status", json!({}))?;
+                if !s["refused"].is_null() && s["pending"].is_null() {
+                    return Err(json!({"code":"play_refused","details":s}));
+                }
+                if s["isPlaying"] == play
+                    && s["pending"].is_null()
+                    && (!play || args["paused"] != true || s["isPaused"] == true)
+                {
+                    return Ok(s);
+                }
+            }
+        }
+        if (!v["error"].is_null() && v["error"] != false && v["error"] != "")
+            || v["success"] == false
+            || v["succeeded"] == false && tool == "build_player"
+        {
+            return Err(json!({"code":"tool_error","tool":tool,"details":v}));
+        }
+        Ok(v)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn never_fallback_to_other_project() {
+        let t = Target {
+            path: env::current_dir().unwrap(),
+            name: "x".into(),
+            port: 123,
+            token: String::new(),
+            pid: 0,
+        };
+        assert!(select(vec![t.clone(), t.clone()], None).is_err());
+        assert!(select(vec![t], Some(Path::new("other"))).is_err());
+        assert!(name("../job").is_err());
+    }
+}

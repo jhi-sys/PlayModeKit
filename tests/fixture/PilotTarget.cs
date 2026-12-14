@@ -1,0 +1,22 @@
+using UnityEngine;
+public class PilotTarget : MonoBehaviour
+{
+    public int count;
+#pragma warning disable UAC0009 // Mirrors the test package assembly constraint.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    void OnEnable() { UnityPilot.Observer.Input += OnInput; }
+    void OnDisable() { UnityPilot.Observer.Input -= OnInput; }
+    void OnInput(string action)
+    {
+        if (action == "advance")
+        {
+            transform.position += Vector3.right * 2;
+            count++;
+            UnityPilot.Observer.Mark("moved");
+            for (int i = 0; i < 3; ++i) Debug.Log("pilot fixture");
+        }
+        else if (action == "error") Debug.LogError("pilot intentional failure");
+        else if (action == "thread") System.Threading.Tasks.Task.Run(() => Debug.LogError("pilot worker failure"));
+    }
+#endif
+}

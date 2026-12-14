@@ -1,0 +1,403 @@
+mod bridge;
+mod graph;
+mod player;
+mod workflow;
+use bridge::Client;
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+type Res<T> = Result<T, Value>;
+fn err(code: &str, message: impl AsRef<str>) -> Value {
+    json!({"code":code,"message":message.as_ref()})
+}
+fn ioerr(e: io::Error) -> Value {
+    err("io", e.to_string())
+}
+fn read_json(p: &Path) -> Res<Value> {
+    let bytes = if p == Path::new("-") {
+        let mut buf = Vec::new();
+        io::stdin()
+            .take(8 * 1024 * 1024 + 1)
+            .read_to_end(&mut buf)
+            .map_err(ioerr)?;
+        buf
+    } else {
+        fs::read(p).map_err(|e| err("io", format!("{}: {e}", p.display())))?
+    };
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(err("usage", "Input exceeds 8 MiB"));
+    }
+    serde_json::from_slice(bytes.strip_prefix(&[239, 187, 191]).unwrap_or(&bytes))
+        .map_err(|e| err("usage", format!("{}: {e}", p.display())))
+}
+fn usage(msg: &str) -> Value {
+    err("usage", msg)
+}
+fn take(a: &mut Vec<String>, key: &str) -> Res<Option<String>> {
+    if let Some(i) = a.iter().position(|v| v == key) {
+        a.remove(i);
+        if i == a.len() || a[i].starts_with("--") {
+            return Err(usage(&format!("Value needed after {key}")));
+        }
+        Ok(Some(a.remove(i)))
+    } else {
+        Ok(None)
+    }
+}
+fn flag(a: &mut Vec<String>, key: &str) -> bool {
+    if let Some(i) = a.iter().position(|v| v == key) {
+        a.remove(i);
+        true
+    } else {
+        false
+    }
+}
+fn next(a: &mut Vec<String>, what: &str) -> Res<String> {
+    if a.is_empty() || a[0].starts_with("--") {
+        Err(usage(&format!("Expected {what}")))
+    } else {
+        Ok(a.remove(0))
+    }
+}
+fn end(a: &[String]) -> Res<()> {
+    if a.is_empty() {
+        Ok(())
+    } else {
+        Err(usage(&format!("Unexpected argument: {}", a[0])))
+    }
+}
+fn integer(s: &str, lo: u64, hi: u64) -> Res<u64> {
+    s.parse::<u64>()
+        .ok()
+        .filter(|n| *n >= lo && *n <= hi)
+        .ok_or_else(|| usage(&format!("Expected integer {lo}..{hi}, got {s}")))
+}
+fn scalar(s: &str) -> Value {
+    if let Some(s) = s.strip_prefix("str:") {
+        return json!(s);
+    }
+    serde_json::from_str(s).unwrap_or_else(|_| json!(s))
+}
+fn args(mut a: Vec<String>) -> Res<Value> {
+    let mut v = if let Some(f) = take(&mut a, "--args-file")? {
+        read_json(Path::new(&f))?
+    } else {
+        json!({})
+    };
+    if !v.is_object() {
+        return Err(usage("Input must be an object"));
+    }
+    while !a.is_empty() {
+        let k = a.remove(0);
+        let raw = k
+            .strip_prefix("--")
+            .ok_or_else(|| usage("Use --key value, --args-file path or --args-file -"))?;
+        let (raw, s) = if let Some((k, s)) = raw.split_once('=') {
+            (k, s.to_owned())
+        } else if a.is_empty() || a[0].starts_with("--") {
+            (raw, "true".into())
+        } else {
+            (raw, a.remove(0))
+        };
+        if raw.is_empty() {
+            return Err(usage("Empty argument name"));
+        }
+        let (key, prop) = raw
+            .split_once('.')
+            .map_or((raw, None), |(x, y)| (x, Some(y)));
+        let key = key.replace('-', "_");
+        let mut x = scalar(&s);
+        if matches!(key.as_str(), "position" | "scale" | "rotation")
+            && s.contains(',')
+            && x.is_string()
+        {
+            let nums: Vec<_> = s.split(',').map(|n| scalar(n.trim())).collect();
+            if nums.len() == 3 && nums.iter().all(Value::is_number) {
+                x = json!({"x":nums[0],"y":nums[1],"z":nums[2]});
+            } else if nums.len() == 2 && nums.iter().all(Value::is_number) {
+                x = json!(nums);
+            }
+        }
+        if let Some(prop) = prop {
+            if v[&key].is_null() {
+                v[&key] = json!({})
+            }
+            if !v[&key].is_object() {
+                return Err(usage("Expected object"));
+            }
+            v[&key][prop] = x;
+        } else if let Some(old) = v.get_mut(&key) {
+            if let Some(list) = old.as_array_mut() {
+                list.push(x)
+            } else {
+                *old = json!([old, x]);
+            }
+        } else if matches!(
+            key.as_str(),
+            "paths" | "animators" | "object_paths" | "markers"
+        ) && !x.is_array()
+        {
+            v[&key] = json!([x]);
+        } else {
+            v[&key] = x;
+        }
+    }
+    Ok(v)
+}
+
+const HELP: &str = r#"UnityPilot 1.0 - compact JSON for Codex + Unity
+unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
+  projects | status | health | tools [NAME or keyword] | job ID [--wait]
+  call TOOL [--key VALUE ... | --args-file FILE|-]    --values.m_Mass 2
+  query [--name TEXT --limit 20] | inspect --object-path /Player
+  logs [--type error,warning --limit 20 --stack-trace] | capture --view game
+  play [--paused] | stop | pause | resume | step [--count N --paths PATH --changes]
+  verify [--no-compile] [--test edit|play] [--filter REGEX]
+  apply PLAN.json [--dry-run] | batch CALLS.json
+  run PLAN.json [--keep] [--stream] [--capture-on-fail PATH]   start play, verify, clean up
+  watch [PLAN.json] [--seconds N] [--stream]      already playing, NDJSON stream
+  events [--after N] [--limit N] | report | cancel
+  player EXE PLAN.json [--headless] [--stream] | tail Player.log [--lines N]
+  graph [summary|find TEXT|refs ASSET|deps ASSET|missing] [--limit 30] [--rebuild]
+  install [--package DIR]     add local bridge to a closed project's manifest
+Use --project before the command. Prefix a numeric-looking string with str:.
+Exit 0 success, 1 validation/tool failure, 2 usage, 3 offline, 4 timeout."#;
+
+fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
+    let cmd = next(&mut a, "command")?;
+    let project = opts.project.as_deref();
+    match cmd.as_str() {
+        "projects" => {
+            end(&a)?;
+            return Ok(bridge::projects());
+        }
+        "graph" | "install" => {
+            let p = opts
+                .project
+                .clone()
+                .or_else(bridge::local_project)
+                .ok_or_else(|| usage("Pass --project ROOT"))?;
+            return if cmd == "install" {
+                graph::install(&p, a)
+            } else {
+                graph::run(&p, a)
+            };
+        }
+        "player" | "tail" => return player::run(&cmd, a, opts.timeout),
+        _ => {}
+    }
+    let mut c = Client::new(project, opts.timeout)?;
+    match cmd.as_str() {
+        "health" => {
+            end(&a)?;
+            c.get("/health")
+        }
+        "job" => {
+            let id = next(&mut a, "job id")?;
+            let wait = flag(&mut a, "--wait");
+            end(&a)?;
+            c.job(&id, wait)
+        }
+        "tools" => {
+            let q = if a.is_empty() {
+                String::new()
+            } else {
+                next(&mut a, "tool name")?
+            };
+            end(&a)?;
+            let catalog = c.get("/tools")?;
+            let items = catalog["tools"]
+                .as_array()
+                .ok_or_else(|| err("protocol", "No tool catalog"))?;
+            if let Some(x) = items.iter().find(|x| x["name"] == q) {
+                return Ok(x.clone());
+            }
+            let matches: Vec<_> = items
+                .iter()
+                .filter_map(|x| x["name"].as_str())
+                .filter(|n| n.contains(&q))
+                .collect();
+            Ok(json!({"matches":matches,"errors":catalog["discoveryErrors"]}))
+        }
+        "run" | "watch" | "verify" | "batch" | "apply" => workflow::run(&mut c, &cmd, a),
+        "events" | "report" | "cancel" => {
+            let mut v = args(a)?;
+            v["action"] = json!(cmd);
+            c.call("pilot_monitor", v)
+        }
+        _ => {
+            let tool = match cmd.as_str() {
+                "call" => next(&mut a, "tool name")?,
+                "status" => "play_mode_status".into(),
+                "play" => "play_mode_play".into(),
+                "stop" => "play_mode_stop".into(),
+                "pause" => "play_mode_pause".into(),
+                "resume" => "play_mode_unpause".into(),
+                "step" => "play_mode_step".into(),
+                "logs" => "console_read_logs".into(),
+                "capture" => "capture_screenshot".into(),
+                "query" => "scene_browse_hierarchy".into(),
+                "inspect" => "inspect_list".into(),
+                _ => return Err(usage("Unknown command; see unitypilot --help")),
+            };
+            let mut v = args(a)?;
+            if (cmd == "logs" || cmd == "query") && v.get("limit").is_none() {
+                v["limit"] = json!(20)
+            }
+            if cmd == "logs" && v.get("type").is_none() {
+                v["type"] = json!("error,warning")
+            }
+            if tool == "execute_code"
+                && let Some(file) = v.as_object_mut().and_then(|o| o.remove("file"))
+            {
+                if v.get("code").is_some() || v.get("code_base64").is_some() {
+                    return Err(usage("Choose --file or --code"));
+                }
+                let text =
+                    fs::read_to_string(file.as_str().ok_or_else(|| usage("Expected --file path"))?)
+                        .map_err(ioerr)?;
+                v["code"] = json!(text.trim_start_matches('\u{feff}'));
+            }
+            if tool == "capture_screenshot" && v.get("save_path").is_none() {
+                let name = format!(
+                    "capture-{}-{}.png",
+                    std::process::id(),
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_nanos()
+                );
+                v["save_path"] = json!(c.root().join("Temp/UnityPilot").join(name));
+            }
+            c.call(&tool, v)
+        }
+    }
+}
+struct Options {
+    project: Option<PathBuf>,
+    timeout: u64,
+    out: Option<PathBuf>,
+    budget: usize,
+}
+fn execute(opts: &mut Options, mut a: Vec<String>) -> Res<Value> {
+    while a.first().is_some_and(|s| s.starts_with("--")) {
+        let k = a.remove(0);
+        let value = next(&mut a, "option value")?;
+        match k.as_str() {
+            "--project" => opts.project = Some(PathBuf::from(value).canonicalize().map_err(ioerr)?),
+            "--timeout" => opts.timeout = integer(&value, 1, 86400)?,
+            "--out" => opts.out = Some(PathBuf::from(value)),
+            "--budget" => opts.budget = integer(&value, 512, 67108864)? as usize,
+            _ => return Err(usage("Unknown global option. See --help")),
+        }
+    }
+    run(opts, a)
+}
+fn emit(v: &Value) -> Res<()> {
+    writeln!(io::stdout().lock(), "{v}").map_err(ioerr)
+}
+fn main() -> ExitCode {
+    let a: Vec<_> = env::args().skip(1).collect();
+    match a.first().map(String::as_str) {
+        None | Some("--help" | "help" | "-h") => {
+            println!("{HELP}");
+            return ExitCode::SUCCESS;
+        }
+        Some("--version" | "-V") => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        _ => (),
+    }
+    let mut opts = Options {
+        project: None,
+        timeout: 120,
+        out: None,
+        budget: 16384,
+    };
+    let (result, code) = match execute(&mut opts, a) {
+        Ok(v) => (json!({"ok":true,"result":v}), 0),
+        Err(e) => {
+            let code = match e["code"].as_str() {
+                Some("usage" | "invalid_params") => 2,
+                Some("offline" | "ambiguous" | "transport" | "auth") => 3,
+                Some("timeout") => 4,
+                _ => 1,
+            };
+            (json!({"ok":false,"error":e}), code)
+        }
+    };
+    let line = result.to_string();
+    if let Some(f) = &opts.out
+        && let Err(e) = fs::write(f, &line)
+    {
+        let _ = emit(&json!({"ok":false,"error":ioerr(e),"operationExit":code}));
+        return ExitCode::FAILURE;
+    }
+    let output = if line.len() <= opts.budget {
+        result
+    } else {
+        let mut p = opts.out;
+        if p.is_none() {
+            let f = std::env::temp_dir().join(format!(
+                "unitypilot-{}-{}.json",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos()
+            ));
+            if fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&f)
+                .and_then(|mut h| h.write_all(line.as_bytes()))
+                .is_ok()
+            {
+                p = Some(f)
+            }
+        }
+        let mut n = opts.budget.saturating_sub(400) / 2;
+        while !line.is_char_boundary(n) {
+            n -= 1
+        }
+        let mut preview = json!({"ok":code==0,"code":result["error"]["code"],"bytes":line.len(),"file":p,"truncated":true,"preview":&line[..n]});
+        if preview.to_string().len() > opts.budget {
+            preview["preview"] = Value::Null;
+        }
+        if preview["file"].is_null() {
+            let _ = emit(
+                &json!({"ok":false,"operationExit":code,"error":{"code":"io","message":"Cannot store the full result. Inspect before retrying."}}),
+            );
+            return ExitCode::FAILURE;
+        }
+        preview
+    };
+    if emit(&output).is_err() {
+        return ExitCode::FAILURE;
+    }
+    ExitCode::from(code)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn inputs() {
+        let v = args(
+            "--name str:001 --paths a --paths b --position 1,2,3 --values.m_Mass 5 --changes"
+                .split_whitespace()
+                .map(String::from)
+                .collect(),
+        )
+        .unwrap();
+        assert_eq!(
+            v,
+            json!({"name":"001","paths":["a","b"],"position":{"x":1,"y":2,"z":3},"values":{"m_Mass":5},"changes":true})
+        );
+        assert!(args(vec!["--x".into(), "1".into(), "--x.y".into()]).is_err());
+    }
+}

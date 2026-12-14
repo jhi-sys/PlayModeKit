@@ -1,0 +1,1 @@
+{"warmupFrames":2, "seconds":2,"watch":{"pressed":"/Canvas/Go:PilotButton:pressed"},"steps":[{"wait":0.35},{"click":"/Canvas/Go"},{"expect":"pressed","value":true,"within":1}]}

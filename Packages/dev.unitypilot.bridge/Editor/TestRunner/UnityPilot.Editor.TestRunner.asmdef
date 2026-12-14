@@ -1,0 +1,31 @@
+{
+    "name": "UnityPilot.Editor.TestRunner",
+    "rootNamespace": "",
+    "references": [
+        "UnityPilot.Editor",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "Newtonsoft.Json"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Newtonsoft.Json.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_MCP_TEST_FRAMEWORK"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.test-framework",
+            "expression": "1.0.0",
+            "define": "UNITY_MCP_TEST_FRAMEWORK"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -1,0 +1,5 @@
+{
+  "name":"UnityPilot.Runtime",
+  "overrideReferences":true, "precompiledReferences":["Newtonsoft.Json.dll"],
+  "defineConstraints":["UNITY_EDITOR || DEVELOPMENT_BUILD"]
+}
