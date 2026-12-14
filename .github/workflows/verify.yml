@@ -33,5 +33,5 @@ jobs:
       - run: python tests/install.py
       - run: python tests/updates.py
       - run: python tests/lifecycle.py
-      - run: python -m pip install --only-binary=:all: pywinpty==3.1.2
+      - run: 'python -m pip install --only-binary=:all: pywinpty==3.1.2'
       - run: python tests/terminal.py
