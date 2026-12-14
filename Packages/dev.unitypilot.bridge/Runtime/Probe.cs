@@ -95,7 +95,6 @@ namespace UnityPilot
                 v = m is FieldInfo field ? field.GetValue(v) : ((PropertyInfo)m).GetValue(v);
             }
             if (v is Enum) v = v.ToString();
-            if (v is string s && s.Length > 512) v = s.Substring(0, 512);
             if ((v is float f && !float.IsFinite(f)) || (v is double d && !double.IsFinite(d)))
                 throw new InvalidOperationException("Non-finite value at " + path);
             var changed = !Ready || !Equals(v, Last);

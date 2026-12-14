@@ -17,7 +17,7 @@ namespace UnityPilot
 #if !UNITY_EDITOR
         private static string output;
         private static StreamWriter eventFile;
-        private static long sent;
+        private static long sent, streamLost;
         private static double nextSend;
 #endif
         private static bool completed;
@@ -52,6 +52,9 @@ namespace UnityPilot
             Input = null;
 #if !UNITY_EDITOR
             output = null;
+            sent = streamLost = 0;
+            nextSend = 0;
+            eventFile = null;
 #endif
             completed = false;
         }
@@ -115,6 +118,7 @@ namespace UnityPilot
                         var delta = active.Log.Events(sent,4096);
                         if (eventFile.BaseStream.Position > 64L*1024*1024) throw new IOException("64 MiB event stream limit");
                         eventFile.WriteLine(delta.ToString(Formatting.None));
+                        streamLost += (long)delta["lost"];
                         sent = active.Log.Cursor;
                     }
                 }
@@ -132,7 +136,15 @@ namespace UnityPilot
 #if UNITY_EDITOR
             if (active.PauseOnFail && !(bool)active.Report["passed"]) EditorApplication.isPaused = true;
 #else
-            if (output != null) SaveAndExit(active.Report);
+            if (output != null)
+            {
+                if (eventFile != null)
+                {
+                    active.Report["evidence"]["streamLost"] = streamLost;
+                    active.Report["evidence"]["streamComplete"] = streamLost == 0 && active.Report["streamError"] == null;
+                }
+                SaveAndExit(active.Report);
+            }
 #endif
         }
 #if !UNITY_EDITOR
@@ -169,10 +181,16 @@ namespace UnityPilot
             if (action == "cancel")
             {
                 var raw = SessionState.GetString(Key, "");
-                if (raw.Length > 0 && (session == null || (string)JObject.Parse(raw)["id"] == session))
+                string id = raw.Length == 0 ? null : (string)JObject.Parse(raw)["id"];
+                if (id != null && (session == null || id == session))
                     SessionState.EraseString(Key);
-                if (session == null || active?.Id == session) active?.Finish("Cancelled");
-                return new JObject { ["cancelled"] = true };
+                else if (Recording && (session == null || active.Id == session))
+                {
+                    id = active.Id;
+                    active.Finish("Cancelled");
+                }
+                else id = null;
+                return new JObject { ["cancelled"] = id != null, ["id"] = id };
             }
             if (active == null || (session != null && active.Id != session)) throw new ArgumentException("No matching session. Play stopped, reloaded or was never armed.");
             if (action == "report" && !active.Running) return active.Report;

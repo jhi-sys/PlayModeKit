@@ -372,6 +372,15 @@ impl Client {
     pub fn get(&mut self, path: &str) -> Res<Value> {
         self.send(path, None, true)
     }
+    pub fn read_batch(&mut self, calls: &[Value]) -> Res<Value> {
+        let mut reply = self.send("/read-batch", Some(&json!({"calls":calls})), false)?;
+        if reply["state"] == "running"
+            && let Some(id) = reply["jobId"].as_str()
+        {
+            reply = self.job(id, true)?;
+        }
+        Ok(reply)
+    }
     pub fn read(&mut self, tool: &str, args: Value) -> Res<Value> {
         name(tool)?;
         self.send(&format!("/tools/{tool}"), Some(&args), true)

@@ -2,8 +2,12 @@ using UnityEngine;
 public class PilotTarget : MonoBehaviour
 {
     public int count;
+    public long bag=9007199254740993L;
+    public string longText = new string('a',512)+"tail";
 #pragma warning disable UAC0009 // Mirrors the test package assembly constraint.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public int tick;
+    void Update() { tick++; }
     void OnEnable() { UnityPilot.Observer.Input += OnInput; }
     void OnDisable() { UnityPilot.Observer.Input -= OnInput; }
     void OnInput(string action)
@@ -19,6 +23,11 @@ public class PilotTarget : MonoBehaviour
         {
             UnityPilot.Observer.Mark("moved", "first");
             UnityPilot.Observer.Mark("moved", "second");
+        }
+        else if (action == "late")
+        {
+            System.Threading.Thread.Sleep(75);
+            UnityPilot.Observer.Mark("moved");
         }
         else if (action == "overflow")
         {

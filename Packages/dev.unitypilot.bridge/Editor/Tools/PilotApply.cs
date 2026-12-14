@@ -129,6 +129,34 @@ namespace UnityPilot.Editor.Tools
             }
         }
 
+        // Guards are checked together on the main thread before any Undo or mutation.
+        private static void CheckExpected(JToken expected)
+        {
+            if (expected == null) return;
+            if (!(expected is JArray rows) || rows.Count < 1 || rows.Count > 128)
+                throw Bad("expect requires 1..128 serialized property checks");
+            foreach (var item in rows)
+            {
+                if (!(item is JObject row)) throw Bad("Expected an object in expect");
+                Only(row, "object_path", "component_type", "component_index", "property_path", "value");
+                string path = (string)row["object_path"], property = (string)row["property_path"];
+                if (string.IsNullOrWhiteSpace(path) || !path.StartsWith("/") || string.IsNullOrWhiteSpace(property)
+                    || !(row["value"] is JValue) || (row["component_index"] != null && row["component_index"].Type != JTokenType.Integer))
+                    throw Bad("expect needs absolute object_path, property_path and a scalar value");
+                var go = ObjectResolve.Object(path, null);
+                if (EditorUtility.IsPersistent(go)) throw Bad("Only scene objects are allowed");
+                var target = InspectorAccess.ResolveTarget(go, (string)row["component_type"],
+                    (int?)row["component_index"] ?? 0, new[] { property });
+                using var serialized = new SerializedObject(target);
+                var prop = SerializedPropertyPath.Find(serialized, property, out var error);
+                if (prop == null) throw Bad(error);
+                var actual = SerializedValues.Describe(prop)["value"];
+                if (!(actual is JValue)) throw Bad("Expected a scalar property at " + property);
+                if (!JToken.DeepEquals(actual, row["value"]))
+                    throw new McpToolException("conflict", $"Property changed at {path} / {property}. Read it again.", 409);
+            }
+        }
+
         [McpTool("pilot_apply","Preflight and apply scene edits in one Undo group. No asset writes or saves. Dry checks bindings and existing targets, reporting deferred checks.")]
         public static JObject Apply([McpArg("plan","operations with tool, args and optional repeat, grid, components")] JObject plan,
             [McpArg("dry","Validate without applying scene changes")] bool dry = false)
@@ -136,7 +164,7 @@ namespace UnityPilot.Editor.Tools
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
                 throw new McpToolException("conflict","apply requires stable Edit Mode",409);
             if (plan == null) throw Bad("Supply a plan");
-            Only(plan, "operations", "scene");
+            Only(plan, "operations", "scene", "expect");
             var scene = SceneManager.GetActiveScene().path;
             if (plan["scene"] != null && (string)plan["scene"] != scene)
                 throw new McpToolException("conflict","Active scene has changed: " + scene,409);
@@ -187,6 +215,7 @@ namespace UnityPilot.Editor.Tools
                     ["x"] = (i % columns) * spacing, ["y"] = 0, ["z"] = (i / columns) * spacing };
                 return a;
             }
+            CheckExpected(plan["expect"]);
             if (dry)
             {
                 var preview = new Preview();

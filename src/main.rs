@@ -5,6 +5,7 @@ mod global;
 mod graph;
 mod install;
 mod lifecycle;
+mod output;
 mod player;
 mod team;
 mod workflow;
@@ -155,7 +156,7 @@ fn args(mut a: Vec<String>) -> Res<Value> {
     Ok(v)
 }
 
-const HELP: &str = r#"PlayModeKit 1.4 - compact JSON for Codex + Unity
+const HELP: &str = r#"PlayModeKit 1.5 - compact JSON for Codex + Unity
 playmodekit [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   projects | status | health | tools [NAME or keyword] | job ID [--wait]
   call TOOL [--key VALUE ... | --args-file FILE|-]    --values.m_Mass 2
@@ -166,8 +167,9 @@ playmodekit [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMA
   apply PLAN.json [--dry-run] | batch CALLS.json
   run PLAN.json [--keep] [--stream] [--capture-on-fail PATH]   start play, verify, clean up
   watch [PLAN.json] [--seconds N] [--stream]      already playing, NDJSON stream
-  events [--after N] [--limit N] | report | cancel
+  events [--after N] [--limit N] | report | cancel [--session ID]
   player EXE PLAN.json [--headless] [--stream] | tail Player.log [--lines N]
+  --strict-evidence on run, watch or player streams events and fails on delivery loss.
   graph [summary|find TEXT|refs ASSET|deps ASSET|missing] [--limit 30] [--rebuild]
   install [--global] [--codex] [--shortcut] [--replace] [--package DIR | --edition standard|full]
   uninstall --global (--dry-run | --confirm PLAN_ID)
@@ -337,20 +339,26 @@ fn defaults(cmd: &str, v: &mut Value) {
 struct Options {
     project: Option<PathBuf>,
     timeout: u64,
-    out: Option<PathBuf>,
+    out: Option<output::Output>,
     budget: usize,
 }
 fn execute(opts: &mut Options, mut a: Vec<String>) -> Res<Value> {
+    let mut destination = None;
     while a.first().is_some_and(|s| s.starts_with("--")) {
         let k = a.remove(0);
         let value = next(&mut a, "option value")?;
         match k.as_str() {
             "--project" => opts.project = Some(PathBuf::from(value).canonicalize().map_err(ioerr)?),
             "--timeout" => opts.timeout = integer(&value, 1, 86400)?,
-            "--out" => opts.out = Some(PathBuf::from(value)),
+            "--out" => destination = Some(PathBuf::from(value)),
             "--budget" => opts.budget = integer(&value, 512, 67108864)? as usize,
             _ => return Err(usage("Unknown global option. See --help")),
         }
+    }
+    if let Some(path) = destination {
+        opts.out=Some(output::Output::reserve(path).map_err(|e| {
+            json!({"code":"io","stage":"output_preflight","operationStarted":false,"message":e.to_string()})
+        })?);
     }
     run(opts, a)
 }
@@ -405,16 +413,18 @@ fn main() -> ExitCode {
         }
     };
     let line = result.to_string();
-    if let Some(f) = &opts.out
-        && let Err(e) = fs::write(f, &line)
+    if let Some(f) = &mut opts.out
+        && let Err(e) = f.commit(line.as_bytes())
     {
-        let _ = emit(&json!({"ok":false,"error":ioerr(e),"operationExit":code}));
+        let _ = emit(
+            &json!({"ok":false,"error":ioerr(e),"operationExit":code,"stage":"output_delivery","retry":"inspect_before_retry","summary":output::summary(&result)}),
+        );
         return ExitCode::FAILURE;
     }
     let output = if line.len() <= opts.budget {
         result
     } else {
-        let mut p = opts.out;
+        let mut p = opts.out.as_ref().map(|out| out.path.clone());
         if p.is_none() {
             let f = std::env::temp_dir().join(format!(
                 "playmodekit-{}-{}.json",
@@ -434,21 +444,13 @@ fn main() -> ExitCode {
                 p = Some(f)
             }
         }
-        let mut n = opts.budget.saturating_sub(400) / 2;
-        while !line.is_char_boundary(n) {
-            n -= 1
-        }
-        let mut preview = json!({"ok":code==0,"code":result["error"]["code"],"bytes":line.len(),"file":p,"truncated":true,"preview":&line[..n]});
-        if preview.to_string().len() > opts.budget {
-            preview["preview"] = Value::Null;
-        }
-        if preview["file"].is_null() {
+        let Some(path) = p else {
             let _ = emit(
-                &json!({"ok":false,"operationExit":code,"error":{"code":"io","message":"Cannot store the full result. Inspect before retrying."}}),
+                &json!({"ok":false,"operationExit":code,"stage":"output_delivery","retry":"inspect_before_retry","summary":output::summary(&result),"error":{"code":"io","message":"Cannot store the full result. Inspect before retrying."}}),
             );
             return ExitCode::FAILURE;
-        }
-        preview
+        };
+        output::preview(&result, &line, &path, opts.budget)
     };
     if emit(&output).is_err() {
         return ExitCode::FAILURE;

@@ -23,7 +23,8 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
         end(&a)?;
         return tail(Path::new(&p), integer(&n, 1, 5000)? as usize);
     }
-    let stream = flag(&mut a, "--stream");
+    let strict = flag(&mut a, "--strict-evidence");
+    let stream = flag(&mut a, "--stream") || strict;
     let headless = flag(&mut a, "--headless");
     let exe = PathBuf::from(next(&mut a, "Player executable")?)
         .canonicalize()
@@ -101,8 +102,9 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
     if stream && event_path.exists() {
         drain(&event_path, &mut offset)?;
     }
-    let report =
+    let mut report =
         read_json(&report).unwrap_or_else(|e| json!({"missingReport":e,"tail":tail(&log,15).ok()}));
+    workflow::require_evidence(&mut report, strict);
     let pass = status.success() && report["passed"] == true;
     let result = json!({"report":report,"exit":status.code(),"log":log});
     if pass {

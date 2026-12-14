@@ -22,6 +22,12 @@ namespace UnityPilot
         private int step, samples, frameCount;
         private string reason;
         private int? failedStep;
+        private JObject failedGuard;
+        private static int Integer(JToken x, int fallback, int min, int max)
+        {
+            if (x != null && x.Type != JTokenType.Integer) throw new ArgumentException("Expected an integer at " + x.Path);
+            return (int)Number(x, fallback, min, max);
+        }
         public readonly Journal Log;
         public readonly string Id;
         public readonly bool PauseOnFail;
@@ -50,7 +56,7 @@ namespace UnityPilot
         {
             Id = id;
             Keys(plan,"watch","steps","always","seconds","warmupFrames","sampleHz","failOn","pauseOnFail","history","maxP95Ms","minFps");
-            warmup = (int)Number(plan["warmupFrames"], 0, 0, 600);
+            warmup = Integer(plan["warmupFrames"], 0, 0, 600);
             duration = Number(plan["seconds"], 5, 0.01);
             double rate = Number(plan["sampleHz"], 0, 0, 1000);
             sampleInterval = rate > 0 ? 1.0 / rate : 0;
@@ -60,7 +66,7 @@ namespace UnityPilot
             PauseOnFail = (bool?)plan["pauseOnFail"] ?? false;
             failOn = (string)plan["failOn"] ?? "error";
             if (failOn != "error" && failOn != "warning" && failOn != "none") throw new ArgumentException("failOn: error, warning or none");
-            Log = new Journal((int)Number(plan["history"], 512, 24, 4096));
+            Log = new Journal(Integer(plan["history"], 512, 24, 4096));
             var watch = plan["watch"] ?? new JObject();
             if (!(watch is JObject obj) || obj.Count > 32) throw new ArgumentException("watch expects up to 32 named probes");
             foreach (var p in obj.Properties())
@@ -104,8 +110,13 @@ namespace UnityPilot
                     if (g["event"].Type != JTokenType.String || string.IsNullOrWhiteSpace((string)g["event"]))
                         throw new ArgumentException("Expected event name");
                 }
-                else if (g["send"] != null) { Keys(g,"send"); }
-                else if (g["click"] != null) { Keys(g,"click"); }
+                else if (g["send"] != null || g["click"] != null)
+                {
+                    var key = g["send"] == null ? "click" : "send";
+                    Keys(g, key);
+                    if (g[key].Type != JTokenType.String || string.IsNullOrWhiteSpace((string)g[key]))
+                        throw new ArgumentException("Expected a non-empty string for " + key);
+                }
                 else throw new ArgumentException("Unknown step");
                 Number(g["within"],duration);
             }
@@ -115,7 +126,19 @@ namespace UnityPilot
         {
             Log.Record("event", name, value);
         }
-        private static bool Numeric(object a) => a is float or double or int or long or uint or byte or short or sbyte or ushort or ulong or decimal;
+        private static bool Numeric(object value) => value is float or double or int or long or uint or byte
+            or short or sbyte or ushort or ulong or decimal or System.Numerics.BigInteger;
+        private static decimal Exact(object value) => value is System.Numerics.BigInteger big
+            ? (decimal)big : Convert.ToDecimal(value);
+        private static double Real(object value)
+        {
+            if (value is double || value is float) return Convert.ToDouble(value);
+            decimal n = Exact(value);
+            if (n < -9007199254740991m || n > 9007199254740991m)
+                throw new ArgumentException("Cannot mix a large integer with a floating point value");
+            return (double)n;
+        }
+
         private bool Check(JObject rule)
         {
             var probe = probes[(string)rule["expect"]];
@@ -126,32 +149,39 @@ namespace UnityPilot
             if (rule["value"] is JObject reference)
             {
                 wanted = recorded[(string)reference["from"]];
-                if (reference["add"] != null)
+                if (reference["add"] is JValue offset)
                 {
                     if (!Numeric(wanted)) throw new ArgumentException("add requires a number");
-                    wanted = Convert.ToDouble(wanted) + (double)reference["add"];
+                    if (wanted is float or double || offset.Type == JTokenType.Float)
+                        wanted = Real(wanted) + Real(offset.Value);
+                    else wanted = Exact(wanted) + Exact(offset.Value);
                 }
             }
             else wanted = ((JValue)rule["value"]).Value;
             if (Numeric(actual) && Numeric(wanted))
             {
-                var a = Convert.ToDouble(actual);
-                var b = Convert.ToDouble(wanted);
-                return op switch { "==" => a == b, "!=" => a != b, ">" => a > b, "<" => a < b, ">=" => a >= b, _ => a <= b };
+                int cmp = actual is float or double || wanted is float or double
+                    ? Real(actual).CompareTo(Real(wanted)) : Exact(actual).CompareTo(Exact(wanted));
+                return op switch { "==" => cmp == 0, "!=" => cmp != 0, ">" => cmp > 0,
+                    "<" => cmp < 0, ">=" => cmp >= 0, _ => cmp <= 0 };
             }
             if (op != "==" && op != "!=") throw new ArgumentException("Order requires two numbers");
+            if (actual != null && wanted != null && actual.GetType() != wanted.GetType())
+                throw new ArgumentException("Different types in comparison for " + rule["expect"]);
             return op == "==" ? Equals(actual, wanted) : !Equals(actual, wanted);
         }
         private bool Advance(JObject s, double now)
         {
-            var elapsed = now - stepStart;
-            if (s["wait"] != null) return elapsed >= (double)s["wait"];
+            if (s["wait"] != null) return Math.Min(now, duration) - stepStart >= (double)s["wait"];
             // Include synchronous callbacks in the action, never a stale event before it.
             if (s["send"] != null || s["click"] != null) eventCursor = Log.Cursor;
             if (s["send"] != null) { Observer.Send((string)s["send"]); return true; }
             if (s["click"] != null) { Observer.Click((string)s["click"]); return true; }
-            if (elapsed > ((double?)s["within"] ?? duration)) throw new Exception($"Step {step} deadline missed");
-            if (s["event"] != null) return Log.ConsumeEvent((string)s["event"], ref eventCursor);
+            double deadline = Math.Min(duration, stepStart + ((double?)s["within"] ?? duration));
+            if (s["event"] != null && Log.ConsumeEvent((string)s["event"], ref eventCursor, clockStart + deadline))
+                return true;
+            if (now > deadline) throw new Exception($"Step {step} deadline missed");
+            if (s["event"] != null) return false;
             if (s["expect"] != null) return Check(s);
             var p = probes[(string)s["record"]];
             if (!p.Ready) return false;
@@ -186,18 +216,25 @@ namespace UnityPilot
             lastTime = now;
             try
             {
-                if (now >= next || now >= duration)
+                bool sample = now >= next || now >= duration;
+                if (sample)
                 {
                     next = now + sampleInterval;
                     samples++;
                     foreach (var pair in probes)
                         if (pair.Value.Sample()) Log.Record("change", pair.Key, pair.Value.Last);
                     foreach (var g in guards)
-                        if (!Check(g)) { Finish("Invariant failed: " + g.ToString(Newtonsoft.Json.Formatting.None)); return; }
-                    if (step < steps.Length && now <= duration)
+                        if (!Check(g)) { failedGuard = g; Finish("Invariant failed: " + g["expect"]); return; }
+                }
+                // Only event timestamps and waits can prove a condition between samples.
+                if (step < steps.Length)
+                {
+                    var current = steps[step];
+                    bool timed = current["event"] != null || current["wait"] != null;
+                    if (timed || (sample && now <= duration))
                     {
                         failedStep = step;
-                        if (Advance(steps[step], now))
+                        if (Advance(current, now))
                         {
                             passedSteps.Add(new JObject { ["index"] = step, ["frame"] = Time.frameCount, ["t"] = Math.Round(now, 5) });
                             step++;
@@ -225,12 +262,15 @@ namespace UnityPilot
             Array.Sort(sorted);
             double p95 = sorted.Length > 0 ? sorted[(int)Math.Ceiling(sorted.Length * 0.95) - 1] : 0;
             double fps = sumMs > 0 ? 1000 * frameCount / sumMs : 0;
+            double p99 = sorted.Length > 0 ? sorted[(int)Math.Ceiling(sorted.Length * 0.99) - 1] : 0;
             if (reason == null && (minFps > fps || (maxP95 > 0 && (p95 > maxP95 || sorted.Length == 0)))) reason = "Performance budget exceeded";
             var values = new JObject();
+            var clipped = new JObject();
             foreach (var p in probes)
             {
                 if (!p.Value.Ready) reason ??= p.Value.Issue ?? "Unresolved probe " + p.Key;
-                values[p.Key] = p.Value.Ready ? new JValue(p.Value.Last) : new JObject { ["error"] = p.Value.Issue };
+                if (p.Value.Ready && p.Value.Last is string text && text.Length > 512) clipped[p.Key] = text.Length;
+                values[p.Key] = p.Value.Ready ? new JValue(Journal.Export(p.Value.Last)) : new JObject { ["error"] = p.Value.Issue };
             }
             Report = new JObject {
                 ["id"] = Id, ["passed"] = reason == null, ["reason"] = reason, ["elapsed"] = Math.Round(Log.Seconds, 5),
@@ -241,8 +281,12 @@ namespace UnityPilot
                     ? "scenario" : "observation",
                 ["stepCount"] = steps.Length, ["guardCount"] = guards.Length,
                 ["performance"] = new JObject { ["intervals"] = frameCount, ["fps"] = Math.Round(fps, 2),
-                    ["worstMs"] = Math.Round(worstMs, 3), ["p95Ms"] = Math.Round(p95, 3), ["window"] = sorted.Length },
-                ["journal"] = Log.Summary()
+                    ["worstMs"] = Math.Round(worstMs, 3), ["p95Ms"] = Math.Round(p95, 3), ["p99Ms"] = Math.Round(p99, 3), ["window"] = sorted.Length },
+                ["journal"] = Log.Summary(), ["valueLengths"] = clipped, ["failedGuard"] = failedGuard,
+                ["evidence"] = new JObject {
+                    ["streamLost"] = JValue.CreateNull(), ["streamComplete"] = JValue.CreateNull(),
+                    ["droppedLogs"] = Log.Dropped, ["historyOverwritten"] = Math.Max(0, Log.Cursor - (long)Log.Capacity)
+                }
             };
         }
     }

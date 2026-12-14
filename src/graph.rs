@@ -1,8 +1,8 @@
 use super::*;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader};
-use walkdir::WalkDir;
 
 pub(crate) fn display(p: &Path) -> String {
     p.to_string_lossy()
@@ -55,8 +55,7 @@ fn lines(p: &Path, mut fun: impl FnMut(&str)) -> io::Result<bool> {
     }
     Ok(true)
 }
-fn stamps(p: &Path) -> io::Result<[u64; 2]> {
-    let metadata = p.metadata()?;
+fn stamps(metadata: &fs::Metadata) -> io::Result<[u64; 2]> {
     Ok([
         metadata.len(),
         metadata
@@ -88,6 +87,10 @@ fn node(asset: &Path, meta: &Path, stamp: [u64; 4]) -> io::Result<Node> {
                 extract(s, &mut n.deps)
             }
         })?;
+    }
+    // Directories have no serialized asset body, even when named e.g. Set.prefab.
+    if stamp[0] == u64::MAX {
+        return Ok(n);
     }
     let ext = asset
         .extension()
@@ -138,37 +141,82 @@ fn scan(root: &Path, rebuild: bool) -> Res<(Index, usize, bool)> {
     };
     let mut nodes = Index::new();
     let mut updated = 0;
-    for entry in WalkDir::new(base)
-        .min_depth(1)
-        .into_iter()
-        .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'))
-    {
-        let entry = entry.map_err(|e| err("walk", e.to_string()))?;
-        if entry.path().extension().is_some_and(|s| s == "meta") || entry.file_type().is_symlink() {
-            continue;
+    // Windows supplies attributes with each directory entry. Pair the asset
+    // and meta in this directory instead of reopening both paths per query.
+    let mut pending = vec![base];
+    while let Some(folder) = pending.pop() {
+        let mut assets = Vec::new();
+        let mut metas = HashMap::new();
+        for entry in fs::read_dir(&folder).map_err(ioerr)? {
+            let entry = entry.map_err(ioerr)?;
+            let name = entry.file_name();
+            if name.to_string_lossy().starts_with('.')
+                || entry.file_type().map_err(ioerr)?.is_symlink()
+            {
+                continue;
+            }
+            let metadata = entry.metadata().map_err(ioerr)?;
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt;
+                if metadata.file_attributes() & 0x400 != 0 {
+                    continue;
+                }
+            }
+            // Directory mtime can lag the creation of a child on Windows.
+            // Children are walked independently and only the .meta describes this node.
+            let stamp = if metadata.is_dir() {
+                [u64::MAX, 0]
+            } else {
+                stamps(&metadata).map_err(ioerr)?
+            };
+            let path = entry.path();
+            if metadata.is_dir() {
+                pending.push(path.clone());
+            } else if path
+                .extension()
+                .is_some_and(|s| s == "meta" || (cfg!(windows) && s.eq_ignore_ascii_case("meta")))
+            {
+                if let Some(stem) = path.file_stem() {
+                    metas.insert(stem.to_os_string(), (path, stamp));
+                }
+                continue;
+            }
+            assets.push((name, path, stamp));
         }
-        let p = entry.path();
-        let key = display(
-            p.strip_prefix(root)
-                .map_err(|_| usage("Asset outside project"))?,
-        );
-        let mut meta = p.as_os_str().to_owned();
-        meta.push(".meta");
-        let meta = PathBuf::from(meta);
-        let [size, mtime] = stamps(p).map_err(ioerr)?;
-        let [ms, mt] = match stamps(&meta) {
-            Ok(m) => m,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => [0, 0],
-            Err(e) => return Err(ioerr(e)),
-        };
-        let stamp = [size, mtime, ms, mt];
-        let n = if let Some(n) = old.remove(&key).filter(|n| n.stamp == stamp) {
-            n
-        } else {
-            updated += 1;
-            node(p, &meta, stamp).map_err(|e| err("io", format!("{key}: {e}")))?
-        };
-        nodes.insert(key, n);
+        for (name, path, [size, mtime]) in assets {
+            let p = path.as_path();
+            let key = display(
+                p.strip_prefix(root)
+                    .map_err(|_| usage("Asset outside project"))?,
+            );
+            let (meta, [ms, mt]) = if let Some(pair) = metas.remove(&name) {
+                pair
+            } else {
+                let mut m = p.as_os_str().to_owned();
+                m.push(".meta");
+                let meta = PathBuf::from(m);
+                // NTFS often matches a differently cased file stem.
+                #[cfg(windows)]
+                let stamp = match fs::symlink_metadata(&meta) {
+                    Ok(m) if m.is_file() => stamps(&m).map_err(ioerr)?,
+                    Ok(_) => [0, 0],
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => [0, 0],
+                    Err(e) => return Err(ioerr(e)),
+                };
+                #[cfg(not(windows))]
+                let stamp = [0, 0];
+                (meta, stamp)
+            };
+            let stamp = [size, mtime, ms, mt];
+            let n = if let Some(n) = old.remove(&key).filter(|n| n.stamp == stamp) {
+                n
+            } else {
+                updated += 1;
+                node(p, &meta, stamp).map_err(|e| err("io", format!("{key}: {e}")))?
+            };
+            nodes.insert(key, n);
+        }
     }
     let cached = (updated == 0 && old.is_empty() && cache.exists() && !rebuild)
         || fs::create_dir_all(&dir)
@@ -281,6 +329,26 @@ mod tests {
             1
         );
         assert_eq!(scan(&root, false).unwrap().1, 0);
+        let sub = p.join("한글");
+        fs::create_dir(&sub).unwrap();
+        fs::write(
+            sub.join("nested.prefab"),
+            "guid: 0123456789abcdef0123456789abcdef",
+        )
+        .unwrap();
+        let refs = || run(&root, vec!["refs".into(), "Assets/a.cs".into()]).unwrap();
+        assert_eq!(refs()["total"], 2);
+        assert_eq!(refs()["updated"], 0);
+        fs::rename(sub.join("nested.prefab"), sub.join("renamed.prefab")).unwrap();
+        assert!(
+            refs()["items"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("Assets/한글/renamed.prefab"))
+        );
+        fs::remove_file(sub.join("renamed.prefab")).unwrap();
+        fs::remove_dir(sub).unwrap();
+        assert_eq!(refs()["total"], 1);
         fs::remove_file(p.join("a.cs")).unwrap();
         assert_eq!(run(&root, vec!["missing".into()]).unwrap()["total"], 1);
         for file in [

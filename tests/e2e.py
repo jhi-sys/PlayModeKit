@@ -7,6 +7,7 @@ os.chdir(ROOT)
 parser=argparse.ArgumentParser()
 parser.add_argument("--unity",type=Path,help="Start a fresh 6000.6.10f1 fixture with this Editor")
 parser.add_argument("--tag",default="",help="Optional suffix for a fresh fixture directory")
+parser.add_argument("--soak-seconds",type=int,default=0,help="Add optional profiler and strict-stream checks on a fresh fixture")
 parser.add_argument("--full",action="store_true")
 parser.add_argument("--builds",action="store_true")
 parser.add_argument("--cli",default=ROOT/"target/release/playmodekit.exe",type=Path)
@@ -57,6 +58,55 @@ def prepare():
         time.sleep(1)
     if proc.poll() is None:proc.terminate()
     raise RuntimeError(f"Editor unavailable. See {artifacts}/unity.log")
+def editing_regressions():
+    a={"object_path":"/PilotTarget","component_type":"PilotTarget","property_path":"count"}
+    calls=[{"tool":"inspect_read","args":a} for _ in range(65)]
+    reads=invoke("batch","-",data=calls)
+    check(len(reads)==65 and all(r["property"]["value"]==0 for r in reads),"bounded reads preserve order across slices")
+    calls[35]={"tool":"inspect_read","args":dict(a,property_path="missing")}
+    failure=invoke("batch","-",data=calls,expected=1)
+    check(failure["failedIndex"]==35 and len(failure["completed"])==35,"batch stops at exact failure")
+    create={"tool":"gameobject_create","args":{"name":"MustNotExist"}}
+    path=artifacts/"not-created"/"answer.json"
+    err=invoke("--out",path,"apply","-",data={"operations":[create]},expected=1)
+    check(err["operationStarted"] is False and invoke("query","--name","MustNotExist")["total"]==0,"output preflight prevents mutation")
+    plan={"expect":[dict(a,value=0)],"operations":[create]}
+    check(invoke("apply","-","--dry-run",data=plan)["planned"]==1,"guarded preview")
+    def set_value(n):
+        invoke("apply","-",data={"operations":[{"tool":"inspect_write","args":dict(a,value=n)}]})
+    set_value(17)
+    check(invoke("apply","-",data=plan,expected=1)["code"]=="conflict" and
+          invoke("query","--name","MustNotExist")["total"]==0,"intervening edit blocked before first mutation")
+    set_value(0)
+
+def runtime_regressions():
+    def watch(steps,exit=0,**params):
+        plan={"seconds":0.32,"steps":steps,**params}
+        r=invoke("watch","-",data=plan,expected=exit)
+        return r["report"] if exit==1 else r
+    s=invoke("call","pilot_monitor","--args-file","-",data={"action":"start","plan":{"seconds":6}})["id"]
+    check(invoke("cancel","--session","other")["cancelled"] is False and invoke("report","--session",s)["running"],"wrong cancellation id leaves monitor alive")
+    check(invoke("cancel","--session",s)["id"]==s and not invoke("cancel","--session",s)["cancelled"],"cancel confirms only live session")
+    event={"event":"moved","within":0.05}
+    check(watch([{"send":"twice"},event,event],sampleHz=5)["passed"],"same-frame events accepted under low sample rate")
+    check("deadline" in watch([{"send":"late"},event],1,sampleHz=5)["reason"],"late event rejected even when already recorded")
+    check(watch([{"wait":0.32}])["passed"],"wait exactly at duration")
+    for invalid in ({"send":""},{"click":" "}):
+        check(watch([invalid],2)["code"]=="invalid_params","reject empty "+next(iter(invalid)))
+    check(watch([],2,history=24.5)["code"]=="invalid_params","strict integer inputs")
+    fields={"big":"/PilotTarget:PilotTarget:bag","text":"/PilotTarget:PilotTarget:longText"}
+    check(not watch([{"expect":"big","value":9007199254740992,"within":0.04}],1,watch=fields)["passed"],"exact large integer mismatch")
+    check(watch([{"expect":"big","value":9007199254740993},{"record":"big","as":"n"},
+                 {"expect":"big","op":"<","value":{"from":"n","add":1}}],watch=fields)["passed"],"integer record and addition")
+    check(not watch([{"expect":"big","op":"!=","value":"123"}],1,watch=fields)["passed"],"reject mixed type comparison")
+    text=watch([{"expect":"text","value":"a"*512,"within":0.04}],1,watch=fields)
+    check(text["valueLengths"]["text"]==516 and len(text["values"]["text"])==512,"compare original and clip only exported string")
+    plan={"seconds":0.25,"history":24,"steps":[{"send":"overflow"}]}
+    r=invoke("watch","-","--stream",data=plan)
+    check(r["passed"] and r["evidence"]["streamLost"]==16 and not r["evidence"]["streamComplete"],"separate scenario and evidence verdicts")
+    r=invoke("watch","-","--strict-evidence",data=plan,expected=1)["report"]
+    check(not r["passed"] and r["evidence"]["streamLost"]==16,"strict stream loss fails")
+
 def benchmark():
     def times(cmd):
         samples=[]
@@ -110,6 +160,7 @@ def suite():
     check("sinceExpired" in invoke("query","--since","expired"),"expired snapshot explicit")
     check(invoke("query","--name","Unit99")["total"]==0,"dry run untouched")
     check(invoke("apply","examples/rollback.json",expected=1)["code"]=="apply_failed" and invoke("query","--name","RevertMe")["total"]==0,"undo failure")
+    editing_regressions()
     bench=benchmark()
     t=time.perf_counter()
     grid=invoke("apply","examples/grid.json")
@@ -121,6 +172,7 @@ def suite():
     check(invoke("play","--paused")["isPaused"],"play paused")
     check(invoke("step","--count","3","--changes","--paths","@scene:/PilotTarget/Transform/position")["steppedFrames"]==3,"stepping")
     invoke("resume")
+    runtime_regressions()
     check(invoke("watch","examples/probe.json")["values"]["count"]==1 and invoke("status")["isPlaying"],"watch preserves existing play")
     check(len(invoke("events","--after","3","--limit","2")["events"])==2,"cursor")
     invoke("stop")
@@ -160,8 +212,14 @@ def suite():
     (artifacts/"results.json").write_text(json.dumps(result,indent=2))
     print("PASS",len(passed),bench)
 if __name__=="__main__":
+    if args.soak_seconds and (not args.unity or not 1<=args.soak_seconds<=3600):
+        raise SystemExit("Use --soak-seconds 1..3600 with --unity")
     proc=prepare() if args.unity else None
-    try: suite()
+    try:
+        suite()
+        if args.soak_seconds:
+            from pressure import measure
+            measure(invoke,cli,project,artifacts,args.soak_seconds)
     finally:
         if proc:
             try:invoke("call","fixture_quit")

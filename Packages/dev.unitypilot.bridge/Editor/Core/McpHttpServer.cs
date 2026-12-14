@@ -33,7 +33,7 @@ namespace UnityPilot.Editor.Core
         /// answer for an assembly that is not loaded from a package, and CI checks that it too
         /// stays in step.
         /// </remarks>
-        private const string FallbackVersion = "1.4.0";
+        private const string FallbackVersion = "1.5.0";
 
         internal static string ProtocolVersion
         {
@@ -595,6 +595,9 @@ namespace UnityPilot.Editor.Core
 
                 switch (path)
                 {
+                    case "/read-batch" when method == "POST":
+                        this.HandleReadBatch(request, response);
+                        break;
                     case "/health":
                         this.HandleHealth(response);
                         break;
@@ -786,6 +789,60 @@ namespace UnityPilot.Editor.Core
             }
 
             this.WriteEnvelope(response, 200, payload);
+        }
+
+        // A single bounded dispatcher slice for built-in synchronous reads only.
+        // Never infer safety from user-defined tools or their names alone.
+        private void HandleReadBatch(HttpListenerRequest request, HttpListenerResponse response)
+        {
+            if (!this.TryReadJsonBody(request, response, out var body)) return;
+            if (!(body["calls"] is JArray calls) || calls.Count < 1 || calls.Count > 32)
+            {
+                this.WriteEnvelope(response, 400, null, errorCode: "invalid_params", errorMessage: "Expected 1..32 reads");
+                return;
+            }
+            var catalog = this.GetToolCatalog(false);
+            var item = this.dispatcher.Submit(() =>
+            {
+                var rows = new JArray();
+                var result = new JObject { ["rows"] = rows };
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                foreach (var row in calls)
+                {
+                    try
+                    {
+                        var name = (string)row["tool"];
+                        var owner = name == "play_mode_status" ? typeof(UnityPilot.Editor.Tools.PlayModeTools)
+                            : name == "inspect_read" ? typeof(UnityPilot.Editor.Tools.InspectorTools) : null;
+                        if (owner == null || !catalog.TryGet(name, out var tool) || tool.Method?.DeclaringType != owner
+                            || tool.Idempotency != McpIdempotency.Safe || tool.Destructive || !tool.MainThread)
+                            throw new McpToolException("invalid_params", "Unsupported read");
+                        var args = row["args"] as JObject ?? new JObject();
+                        if (args["asset_path"] != null) throw new McpToolException("invalid_params", "Scene reads only");
+                        var data = ToolInvoker.Invoke(tool, args);
+                        if (data["error"] != null && data["error"].Type != JTokenType.Null || (bool?)data["success"] == false)
+                        {
+                            result["failure"] = new JObject { ["code"]="tool_error", ["tool"]=name, ["details"]=data };
+                            break;
+                        }
+                        rows.Add(data);
+                    }
+                    catch (Exception ex)
+                    {
+                        result["failure"] = new JObject {
+                            ["code"] = (ex as McpToolException)?.Code ?? "tool_error",
+                            ["message"] = ex.GetBaseException().Message
+                        };
+                        break;
+                    }
+                    if (elapsed.Elapsed.TotalMilliseconds >= 3) break;
+                }
+                return result;
+            });
+            if (!item.Wait(SyncWaitMs))
+                this.WriteEnvelope(response, 202, this.RunningEnvelope("read_batch", this.jobs.Track(item, "read_batch")));
+            else if (item.Error != null) this.WriteError(response, item.Error);
+            else this.WriteEnvelope(response, 200, item.Result);
         }
 
         /// <summary>
