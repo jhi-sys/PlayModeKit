@@ -69,7 +69,8 @@ def benchmark():
 def suite():
     fixture=project/"Assets/Editor/PilotFixtureTools.cs"
     if fixture.read_bytes()!=Path("tests/fixture/Editor/PilotFixtureTools.cs").read_bytes():raise RuntimeError("Unexpected project")
-    health=invoke("health")
+    health=invoke("health","--check")
+    check(health["verified"] and health["roundTripMs"]>=0,"authenticated editor round trip")
     check(health["compatible"] and not health["playing"] and not health["compiling"] and health["ready"] and health["edition"]==("full" if args.full else "standard"),"live version and edition")
     if args.unity:
         dependency=json.loads((project/"Packages/manifest.json").read_bytes())["dependencies"]["dev.unitypilot.bridge"]

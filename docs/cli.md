@@ -6,34 +6,66 @@ Codex CLI에서 Unity 프로젝트를 편집하고 실제 게임 동작을 검�
 
 ## 설치
 
-개인 프로젝트에서 사용하는 권장 방법입니다. ZIP을 풀고 대상 프로젝트를 닫은 다음 배포 폴더의 PowerShell에서 실행합니다. `--project`는 항상 명령 앞에 둡니다.
+처음 설치할 때는 [README의 설치 도우미](../README.md#빠른-시작)를 권장합니다. Windows x64 터미널에서 실행한 `unitypilot.exe`는 인자가 없으면 관리 화면을 엽니다. 파이프와 비대화형 실행에서는 도움말을 출력하고 종료합니다. 자동화할 때는 명령을 명시하세요.
+
+### 사용자 설치와 프로젝트 등록
 
 ```powershell
+# Setup이 있는 폴더에서 한 번만 실행합니다.
+.\UnityPilot-Setup.exe --check-bundle
+.\UnityPilot-Setup.exe --install-global --codex
+$u = "$env:LOCALAPPDATA\Programs\UnityPilot\unitypilot.exe"
 $project = 'D:\Game'
-.\unitypilot.exe --project $project install --codex
+# 닫힌 프로젝트마다 반복합니다.
+& $u --project $project install --edition standard
+& $u projects --installed
+# Unity를 연 뒤 실행합니다.
+& $u projects
+& $u --project $project health --check
 ```
 
-- `--codex`는 배포 폴더의 CLI, 패키지, 예제, 문서, 스킬을 `%LOCALAPPDATA%\Programs\UnityPilot\1.1.0-standard` 또는 `1.1.0-full`에 설치합니다. 내용이 다른 같은 버전이 있으면 번호를 붙여 기존 설치본을 보존합니다. 같은 배포본을 다시 실행하면 동일한 복사본을 재사용합니다.
-- 스킬은 `$env:CODEX_HOME\skills\unitypilot` 또는 `$HOME\.codex\skills\unitypilot`에 설치합니다. 설치 표식이 없는 사용자 스킬은 보존합니다. CLI 경로와 스킬은 한 사용자 환경에서 공유하며, 브리지 버전은 각 프로젝트에서 선택합니다.
-- 프로젝트 폴더 밖에서 프로젝트를 지정하지 않고 `install --codex`를 실행하면 사용자 환경만 설정합니다. Unity 프로젝트 안에서는 해당 프로젝트가 선택됩니다. `scope`와 `manifestChanged`로 작업 범위를 확인하세요.
-- `install`만 실행하면 현재 배포 폴더의 패키지 경로를 연결합니다. 개발 중에는 `install --package DIR`로 패키지 폴더를 지정할 수 있습니다. 이 두 방식은 원본 폴더를 유지해야 합니다. 포터블 스킬 등록에는 `.\Install-CodexSkill.ps1`을 사용합니다.
-- 열린 프로젝트에서 패키지를 교체해야 할 때는 Unity를 닫거나 Package Manager에서 직접 변경합니다. 동일한 경로에 이미 연결돼 있으면 다시 쓰지 않습니다. 설치 직후에는 Unity를 열고 `health`를 실행합니다.
+- `--install-global`은 두 에디션을 사용자 폴더에 설치합니다. `--codex`는 `CODEX_HOME` 또는 기본 `%USERPROFILE%\.codex`의 스킬을 등록합니다. 바로가기는 대화형 화면에서 선택합니다. `install --global`은 작업 폴더가 Unity 프로젝트여도 프로젝트를 수정하지 않습니다.
+- ZIP에서는 `.\unitypilot.exe install --global --codex --shortcut`으로 해당 에디션과 바로가기를 설치합니다. 기존 `.\unitypilot.exe --project $project install --codex`도 지원합니다. 기존 사용자 스킬을 수정했다면 덮어쓰지 않습니다. 스킬 등록을 해제한 상태로 설치하거나 수정본을 따로 보관하세요.
+- ZIP에서 `.\unitypilot.exe --project $project install`만 실행하면 압축을 푼 경로를 직접 연결합니다. `--package DIR`로 같은 버전의 패키지를 지정할 수도 있습니다. 원본 폴더를 이동하면 연결이 끊어집니다. `.\Install-CodexSkill.ps1`은 포터블 스킬 등록용입니다.
+- 이미 같은 경로로 연결되었다면 manifest를 다시 쓰지 않습니다. 프로젝트 안팎 어디에서 실행하든 `--project`를 명령 앞에 두면 대상이 고정됩니다.
 
 ### 업데이트와 복구
 
-새 ZIP을 풀고 전환할 로컬 프로젝트를 닫은 뒤 실행합니다.
+새 Setup에서 **사용자 설치 · 업데이트 · 복구**를 실행한 뒤 바꿀 프로젝트만 닫아 전환합니다. 다른 프로젝트가 사용 중인 버전 폴더는 유지합니다.
 
 ```powershell
-.\unitypilot.exe --project $project install --codex --replace
+& $u --project $project install --edition full --replace
 ```
 
-`--replace`는 기존 로컬 `file:` 의존성만 교체합니다. Git, 레지스트리, 내장 패키지는 Unity에서 직접 관리하세요. 로컬 설치가 프로젝트에 절대 경로를 기록하므로 공유 프로젝트에는 [README의 고정 Git URL](../README.md#빠른-시작)을 권장합니다. Full은 ZIP으로 배포합니다.
+`--replace`는 기존 로컬 `file:` 경로를 전환할 때 사용합니다. Git, 레지스트리, 내장 패키지는 Unity에서 직접 관리하세요. 로컬 경로가 저장되는 `Packages/manifest.json`을 팀에 공유하기 전 [기본판 Git 버전 고정](../README.md#빠른-시작)을 검토하세요.
 
-변경 전 원본은 매번 `Library/UnityPilot/backups`에 별도 저장됩니다. Unity의 Library를 지우면 백업도 사라집니다. 연결을 되돌리려면 다른 의존성을 유지한 채 UnityPilot 항목만 원래 값으로 복구하세요. Unity에서 제거하려면 Package Manager에서 해당 패키지를 제거합니다. 설치본을 참조 중인 프로젝트나 사용자 스킬이 있는 동안 설치 폴더는 유지하세요.
+### 제거와 복원
+
+프로젝트를 저장하고 닫으세요. 미리보기의 대상과 `remove`, `references`를 검토한 뒤 다음 명령을 따로 실행합니다.
+
+```powershell
+$plan = (& $u --project $project uninstall --dry-run | ConvertFrom-Json).result
+$plan | Format-List
+```
+
+```powershell
+if ($plan.canRemove -and $plan.planId) {
+    & $u --project $project uninstall --confirm $plan.planId
+}
+# 신뢰하는 프로젝트에서만 선택적으로 실행합니다. Unity가 프로젝트 코드를 실행합니다.
+& $u --project $project uninstall --verify
+```
+
+- 미리보기와 실행에 같은 옵션을 사용하세요. 대상이나 파일이 바뀌면 새 계획을 받아야 합니다. `--restore`는 직전 로컬 패키지의 경로와 버전·에디션을 확인한 뒤 그 연결로 복원합니다. `--backups`는 이전 관리 백업을 함께 정리합니다. 방금 만든 복구본과 과거 버전의 출처가 불분명한 백업은 남습니다.
+- 등록하지 않은 기존 로컬 패키지는 출처를 확인한 후 `--adopt`로 직접 의존성만 해제할 수 있습니다. 자동 정리는 생략합니다. 현재 관리 기록과 패키지 경로가 어긋나면 먼저 설치 출처를 확인하세요.
+- `Assets`와 `Packages`의 C#·어셈블리·다른 패키지 참조가 발견되면 해당 파일을 먼저 검토하세요. 정적 검사는 보수적으로 동작하며 동적 참조나 프로젝트 밖의 코드를 완전히 판별할 수 없습니다. 잠금 파일과 Unity의 전역 캐시는 직접 지우지 않습니다.
+- 변경 전 원본은 `%LOCALAPPDATA%\UnityPilot\managed\backups`에 SHA-256으로 구분해 저장합니다. 프로젝트의 `Library/UnityPilot/graph-v1.json`, 인증 왕복에서 키를 확인한 해당 프로젝트의 토큰·종료된 인스턴스만 정리합니다. 연결을 확인하지 못한 인증 정보, 사용자 도구·녹화·캡처·보고서와 공유 설정은 보존합니다.
+- `projects --installed`는 닫힌 프로젝트도 표시합니다. `registered`는 등록, `removed_pending`은 연결 해제, `resolution_pending`은 남은 패키지, `unlinked`는 잠금 파일에서 사라진 상태를 뜻합니다. `removed_verified`는 새 배치 실행, 컴파일 로그와 잠금 파일까지 확인했습니다. `--verify`는 기본 Hub 설치 경로의 에디터와 `packages-lock.json`이 필요합니다. Unity가 없거나 증거가 부족하면 직접 확인하세요.
+- 사용자 설치 제거는 다른 프로젝트가 참조 중이면 차단됩니다. 모든 관리 메뉴를 닫고 다운로드한 Setup에서 실행하세요. 자동화에서는 **설치 폴더 밖의 ZIP CLI**로 `uninstall --global --dry-run` 후 `uninstall --global --confirm ID`를 사용합니다. 등록하지 않은 프로젝트의 참조는 수동으로 확인하세요. 설치 이후 변경된 파일, 백업과 사용자 데이터는 남습니다.
 
 ### 연결 진단
 
-`health`는 연결된 에디터의 경로, 버전, 에디션, 재생·컴파일 상태를 확인합니다. `ready`는 연결 준비 상태입니다. 개별 작업은 실행 모드 등 추가 조건을 확인하세요. 오프라인이거나 버전이 맞지 않으면 코드 3으로 종료합니다. `error.local.bridge`에서 패키지 누락, 끊어진 경로, UPM 관리, manifest 조회 불가 등을 구분합니다. `other_cli`는 스킬이 다른 위치의 CLI를 사용한다는 뜻입니다.
+`projects`에는 인스턴스 응답이, `projects --installed`에는 등록 이력이 표시됩니다. `health`는 브리지 버전과 준비 상태를 확인합니다. `health --check`는 에디터 PID와 프로젝트 키를 검증하고 메인 스레드에서 재생 상태까지 읽습니다. `verified`와 `roundTripMs`를 확인하세요. `lastCheckUnixMs`는 과거 성공 시각입니다. 실제 Codex 호출은 새 세션에서 확인합니다. 오프라인 또는 버전 불일치는 종료 코드 3이며 `error.local`을 확인하세요. `other_cli`는 다른 CLI를 가리키는 스킬이고 `modified`는 관리 파일이 변경된 경우입니다.
 
 ### 요구 사항
 
@@ -83,7 +115,10 @@ if ($before.canDiff) {
 ## 런타임 검증
 
 ```powershell
-$base = Split-Path $u
+# 압축을 푼 ZIP에서 실행할 때는 $base를 해당 폴더로 바꿉니다.
+$info = (& $u --project $project health --check | ConvertFrom-Json).result
+$base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.edition)"
+# 같은 버전의 별도 복구본이면 실제 버전 폴더 이름을 사용합니다.
 & $u --timeout 60 --out run.json run "$base\examples\smoke.json" --capture-on-fail Temp/fail.png
 & $u watch --seconds 10 --stream
 & $u events --after 0 --limit 20

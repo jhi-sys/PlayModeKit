@@ -117,7 +117,7 @@ pub fn projects() -> Value {
             .collect(),
     )
 }
-pub fn health(project: Option<&Path>, timeout: u64) -> Res<Value> {
+pub fn health(project: Option<&Path>, timeout: u64, check: bool) -> Res<Value> {
     let version = env!("CARGO_PKG_VERSION");
     let local = install::diagnose(project);
     let result = Client::new(project, timeout).and_then(|mut c| {
@@ -142,6 +142,12 @@ pub fn health(project: Option<&Path>, timeout: u64) -> Res<Value> {
         info["compatible"] = json!(compatible);
         info["online"] = json!(true);
         info["path"] = json!(c.root());
+        info["pid"] = json!(c.t.pid);
+        if let Some(id) = info["editorPid"].as_u64()
+            && id != c.t.pid
+        {
+            return Err(err("restarted", "The Editor changed during discovery"));
+        }
         info["local"] = if project.is_some() {
             local.clone()
         } else {
@@ -158,6 +164,40 @@ pub fn health(project: Option<&Path>, timeout: u64) -> Res<Value> {
             info["code"] = json!("incompatible");
             info["message"] = json!("Use the matching CLI and Editor bridge release.");
             return Err(info);
+        }
+        if check {
+            if info["ready"] != true {
+                return Err(json!({"code":"busy","message":"Editor is not ready","details":info}));
+            }
+            if info["local"]["bridge"] == "present"
+                && (info["local"]["bridgeVersion"] != info["bridgeVersion"]
+                    || info["local"]["edition"] != info["edition"])
+            {
+                return Err(err(
+                    "incompatible",
+                    "This Editor has not loaded the selected bridge. Reopen the project.",
+                ));
+            }
+            let start = Instant::now();
+            let pid = c.t.pid;
+            let status = c.read("play_mode_status", json!({}))?;
+            if info["editorPid"] != pid
+                || !status["isPlaying"].is_boolean()
+                || status["isCompiling"] != false
+                || c.t.pid != pid
+                || info["projectKey"] != lifecycle::unity_key(c.root())
+            {
+                return Err(err(
+                    "conflict",
+                    "Editor identity or main-thread status changed. Retry after loading.",
+                ));
+            }
+            info["roundTripMs"] = json!(start.elapsed().as_micros() as f64 / 1000.);
+            info["verified"] = json!(true);
+            info["status"] = status;
+            if let Err(problem) = lifecycle::verified(c.root(), &info) {
+                info["historyWarning"] = problem;
+            }
         }
         Ok(info)
     });

@@ -1,5 +1,6 @@
 {
   "checks": [
+    "authenticated editor round trip",
     "live version and edition",
     "repeat install while live",
     "fixture selected",
@@ -45,18 +46,18 @@
   "bench": {
     "versionMs": {
       "n": 30,
-      "median": 8.969,
-      "p95": 10.114
+      "median": 9.52,
+      "p95": 10.95
     },
     "statusMs": {
       "n": 30,
-      "median": 11.457,
-      "p95": 14.014
+      "median": 14.503,
+      "p95": 16.32
     },
-    "gridMs": 145.52
+    "gridMs": 159.483
   },
   "version": "6000.6.10f1",
-  "cliBytes": 739328,
-  "unityPilot": "1.1.0",
+  "cliBytes": 891392,
+  "unityPilot": "1.2.0",
   "edition": "full"
 }

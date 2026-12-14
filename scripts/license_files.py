@@ -10,4 +10,4 @@ for crate in sorted(metadata["packages"], key=lambda c:c["name"]):
     notes.append(f'## {path.name}')
     for f in sorted(candidates):
         notes.extend(["",f.read_text(encoding="utf8").strip(),""])
-Path("THIRD_PARTY.md").write_text("\n".join(notes),encoding="utf8")
+Path("THIRD_PARTY.md").write_text("\n".join(notes),encoding="utf8",newline="\n")

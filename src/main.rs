@@ -1,6 +1,9 @@
 mod bridge;
+mod editor;
+mod global;
 mod graph;
 mod install;
+mod lifecycle;
 mod player;
 mod workflow;
 use bridge::Client;
@@ -150,7 +153,7 @@ fn args(mut a: Vec<String>) -> Res<Value> {
     Ok(v)
 }
 
-const HELP: &str = r#"UnityPilot 1.1 - compact JSON for Codex + Unity
+const HELP: &str = r#"UnityPilot 1.2 - compact JSON for Codex + Unity
 unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   projects | status | health | tools [NAME or keyword] | job ID [--wait]
   call TOOL [--key VALUE ... | --args-file FILE|-]    --values.m_Mass 2
@@ -164,7 +167,12 @@ unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAN
   events [--after N] [--limit N] | report | cancel
   player EXE PLAN.json [--headless] [--stream] | tail Player.log [--lines N]
   graph [summary|find TEXT|refs ASSET|deps ASSET|missing] [--limit 30] [--rebuild]
-  install [--codex] [--replace] [--package DIR]
+  install [--global] [--codex] [--shortcut] [--replace] [--package DIR | --edition standard|full]
+  uninstall --global (--dry-run | --confirm PLAN_ID)
+  --project ROOT uninstall --dry-run [--backups] [--adopt] [--restore]
+  --project ROOT uninstall --confirm PLAN_ID [--backups] [--adopt] [--restore]
+  --project ROOT uninstall --verify
+  projects --installed | health [--check]
     --codex copies the distribution and registers the skill. Outside a project it only sets up Codex.
     --replace explicitly switches a closed project's existing local bridge.
 Use --project before the command. Prefix a numeric-looking string with str:.
@@ -174,17 +182,28 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
     let cmd = next(&mut a, "command")?;
     let project = opts.project.as_deref();
     match cmd.as_str() {
+        "uninstall" => return lifecycle::uninstall(project, a),
         "projects" => {
+            let installed = flag(&mut a, "--installed");
             end(&a)?;
+            if installed {
+                return lifecycle::list();
+            }
             return Ok(bridge::projects());
         }
         "graph" | "install" | "health" => {
             let root = opts.project.clone().or_else(bridge::local_project);
             return match cmd.as_str() {
-                "install" => install::run(root.as_deref(), a),
+                "install" => {
+                    if a.iter().any(|s| s == "--global") && project.is_some() {
+                        return Err(usage("--global cannot target a project"));
+                    }
+                    install::run(root.as_deref(), a)
+                }
                 "health" => {
+                    let check = flag(&mut a, "--check");
                     end(&a)?;
-                    bridge::health(root.as_deref(), opts.timeout)
+                    bridge::health(root.as_deref(), opts.timeout, check)
                 }
                 _ => graph::run(&root.ok_or_else(|| usage("Pass --project ROOT"))?, a),
             };
@@ -322,6 +341,19 @@ fn emit(v: &Value) -> Res<()> {
 }
 fn main() -> ExitCode {
     let a: Vec<_> = env::args().skip(1).collect();
+    if a.is_empty()
+        && io::IsTerminal::is_terminal(&io::stdin())
+        && io::IsTerminal::is_terminal(&io::stdout())
+        && let Ok(manager) = global::manager()
+    {
+        return match std::process::Command::new(manager).status() {
+            Ok(s) if s.success() => ExitCode::SUCCESS,
+            _ => ExitCode::FAILURE,
+        };
+    }
+    if let Some(code) = global::dispatch(&a) {
+        return code;
+    }
     match a.first().map(String::as_str) {
         None | Some("--help" | "help" | "-h") => {
             println!("{HELP}");

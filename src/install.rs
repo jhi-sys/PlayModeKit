@@ -1,13 +1,14 @@
 use super::*;
-use graph::{display, write_atomic};
+use graph::display;
+use lifecycle::{Project, conflict};
 use walkdir::WalkDir;
 
-const PACKAGE: &str = "dev.unitypilot.bridge";
-const REL: &str = "Packages/dev.unitypilot.bridge";
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-const MARKER: &str = ".unitypilot-install";
+pub const PACKAGE: &str = "dev.unitypilot.bridge";
+pub const REL: &str = "Packages/dev.unitypilot.bridge";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const MARKER: &str = ".unitypilot-install";
 
-fn skill_dir() -> Option<PathBuf> {
+pub fn skill_dir() -> Option<PathBuf> {
     env::var_os("CODEX_HOME")
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
@@ -18,11 +19,11 @@ fn skill_dir() -> Option<PathBuf> {
         })
         .map(|p| p.join("skills").join("unitypilot"))
 }
-fn local_package(root: &Path, uri: &str) -> Option<PathBuf> {
+pub fn local_package(root: &Path, uri: &str) -> Option<PathBuf> {
     let path = uri.strip_prefix("file:")?;
     Some(root.join("Packages").join(path))
 }
-fn edition(pkg: &Path) -> &'static str {
+pub fn edition(pkg: &Path) -> &'static str {
     if pkg.join("Editor/Handlers/CodeExecutor.cs").is_file() {
         "full"
     } else {
@@ -41,6 +42,7 @@ pub fn diagnose(project: Option<&Path>) -> Value {
                     |p| p.canonicalize().ok() != Path::new(exe.trim()).canonicalize().ok()
                 ) =>
                 "other_cli",
+            Some(_) if global::skill_changed(&dir) => "modified",
             Some(_) => "installed",
             None if dir.exists() => "custom",
             None => "missing",
@@ -76,18 +78,22 @@ pub fn diagnose(project: Option<&Path>) -> Value {
     result
 }
 
-fn distribution(exe: &Path, pkg: &Path, kind: &str) -> Res<PathBuf> {
-    let home = env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .ok_or_else(|| usage("LOCALAPPDATA must be an absolute path"))?
-        .join("Programs")
-        .join("UnityPilot")
+fn distribution(
+    exe: &Path,
+    pkg: &Path,
+    kind: &str,
+    project: Option<&Project>,
+    replace: bool,
+) -> Res<PathBuf> {
+    let home = global::home()?
+        .join("versions")
         .join(format!("{VERSION}-{kind}"));
+    lifecycle::guard(&home)?;
     let base = exe.parent().unwrap();
     let mut files = std::collections::BTreeMap::new();
     for item in [
         "unitypilot.exe",
+        "unitypilot-manager.exe",
         REL,
         "examples",
         "skills/unitypilot",
@@ -148,11 +154,20 @@ fn distribution(exe: &Path, pkg: &Path, kind: &str) -> Res<PathBuf> {
         } else {
             home.with_file_name(format!("{VERSION}-{kind}-{i}"))
         };
+        lifecycle::guard(&dest)?;
         if same(&dest) {
             return Ok(dest);
         }
         if dest.exists() {
             continue;
+        }
+        if let Some(p) = project
+            && p.uri.as_deref() != Some(&format!("file:{}", display(&dest.join(REL))))
+        {
+            if p.uri.is_some() && !replace {
+                return Err(conflict("Use --replace to switch this local package"));
+            }
+            p.closed()?;
         }
         let tmp = dest.with_file_name(format!(".stage-{}-{}", std::process::id(), stamp()));
         fs::create_dir_all(dest.parent().unwrap()).map_err(ioerr)?;
@@ -170,75 +185,70 @@ fn distribution(exe: &Path, pkg: &Path, kind: &str) -> Res<PathBuf> {
         "Too many different local builds for this version",
     ))
 }
-fn stamp() -> u128 {
+pub fn stamp() -> u128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos()
 }
-fn register(base: &Path) -> Res<Value> {
-    let dir = skill_dir()
-        .filter(|p| p.is_absolute())
-        .ok_or_else(|| usage("Use an absolute Codex home directory"))?;
-    if dir.exists() && !dir.join(MARKER).is_file() {
-        return Err(err("conflict", "Refusing to replace a custom Codex skill"));
-    }
-    let exe = base.join("unitypilot.exe");
-    let path = exe
-        .to_str()
-        .ok_or_else(|| usage("Unsupported install path"))?;
-    let source = base.join("skills/unitypilot");
-    let mut updates = Vec::new();
-    for name in [
-        "agents/openai.yaml",
-        "references/runtime.md",
-        "SKILL.md",
-        MARKER,
-    ] {
-        let mut data = if name == MARKER {
-            path.to_string()
-        } else {
-            fs::read_to_string(source.join(name)).map_err(ioerr)?
-        };
-        if name == "SKILL.md" {
-            data = data.replace(
-                "'unitypilot.exe'",
-                &format!("'{}'", path.replace('\'', "''")),
-            );
-        }
-        let out = dir.join(name);
-        if fs::read_to_string(&out).ok().as_ref() != Some(&data) {
-            updates.push((out, data));
-        }
-    }
-    for (out, data) in &updates {
-        fs::create_dir_all(out.parent().unwrap()).map_err(ioerr)?;
-        write_atomic(out, data.as_bytes()).map_err(ioerr)?;
-    }
-    Ok(json!({"changed":!updates.is_empty(),"cli":exe,"skill":dir}))
-}
 
 pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
+    let user = flag(&mut a, "--global");
     let codex = flag(&mut a, "--codex");
+    let shortcut = flag(&mut a, "--shortcut");
+    if shortcut && !user {
+        return Err(usage("--shortcut requires --global"));
+    }
     let replace = flag(&mut a, "--replace");
     let custom = take(&mut a, "--package")?;
+    let selected = take(&mut a, "--edition")?;
     end(&a)?;
-    if project.is_none() && (!codex || replace) {
-        return Err(usage("Pass --project ROOT before install"));
+    if user && replace || (project.is_none() && !user && (!codex || replace)) {
+        return Err(usage(
+            "Use --project ROOT before install, or install --global",
+        ));
     }
-    if codex && custom.is_some() {
-        return Err(usage("Use --codex from a release ZIP without --package"));
+    if custom.is_some() && (user || codex || selected.is_some())
+        || selected
+            .as_deref()
+            .is_some_and(|k| !matches!(k, "standard" | "full"))
+    {
+        return Err(usage("Choose a package directory or a managed edition"));
     }
+    // An exact portable no-op can run against an open Editor without writing
+    // any registry data or acquiring a user installation lock.
+    if let (Some(root), Some(dir)) = (project, custom.as_ref())
+        && let Ok(pkg) = Path::new(dir).canonicalize()
+        && let Ok(info) = read_json(&pkg.join("package.json"))
+        && info["name"] == PACKAGE
+        && info["version"] == VERSION
+        && root.join("Temp/UnityLockfile").exists()
+        && Project::open(root)?.uri.as_deref() == Some(&format!("file:{}", display(&pkg)))
+    {
+        return Ok(
+            json!({"installed":true,"changed":false,"manifestChanged":false,"scope":"project","package":display(&pkg),"version":VERSION,"edition":edition(&pkg),"health":bridge::health(Some(root),3,false).unwrap_or_else(|e|e)}),
+        );
+    }
+    let _lock = lifecycle::exclusive()?;
+    let project = if user {
+        None
+    } else {
+        project.map(Project::open).transpose()?
+    };
     let exe = env::current_exe().map_err(ioerr)?;
+    let managed = exe.parent() == Some(global::home()?.as_path());
+    let requested = selected.as_deref().unwrap_or("standard");
     let mut pkg = if let Some(dir) = custom {
         PathBuf::from(dir)
+    } else if managed || selected.is_some() {
+        global::package(requested)?
     } else {
         exe.ancestors()
             .skip(1)
             .take(3)
             .map(|p| p.join(REL))
             .find(|p| p.join("package.json").is_file())
-            .ok_or_else(|| usage("Specify --package path/to/dev.unitypilot.bridge"))?
+            .ok_or_else(|| usage("Use a release ZIP or specify --package DIR"))?
     }
     .canonicalize()
     .map_err(ioerr)?;
@@ -247,90 +257,92 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
         return Err(usage("Use a matching UnityPilot bridge package"));
     }
     let kind = edition(&pkg);
-    let base = if codex {
-        let base = distribution(&exe, &pkg, kind)?;
-        pkg = base.join(REL);
-        Some(base)
-    } else {
-        None
-    };
-    let mut result = json!({"package":display(&pkg),"edition":kind,"version":VERSION});
-    let Some(root) = project else {
-        result["codex"] = register(base.as_ref().unwrap())?;
-        result["changed"] = result["codex"]["changed"].clone();
-        result["scope"] = json!("codex_only");
-        return Ok(result);
-    };
-    if !root.join("ProjectSettings/ProjectVersion.txt").is_file() {
-        return Err(usage(
-            "Expected a Unity project root with ProjectSettings/ProjectVersion.txt",
-        ));
-    }
-    let file = root.join("Packages/manifest.json");
-    let raw = fs::read(&file).map_err(ioerr)?;
-    let mut manifest: Value =
-        serde_json::from_slice(raw.strip_prefix(&[239, 187, 191]).unwrap_or(&raw))
-            .map_err(|e| err("usage", e.to_string()))?;
-    let deps = manifest["dependencies"]
-        .as_object_mut()
-        .ok_or_else(|| usage("Missing manifest dependencies"))?;
-    let uri = format!("file:{}", display(&pkg));
-    let changed = deps.get(PACKAGE).is_none_or(|v| v != &uri);
-    if root.join(REL).exists()
-        || changed
-            && deps
-                .get(PACKAGE)
-                .is_some_and(|v| !replace || !v.as_str().is_some_and(|s| s.starts_with("file:")))
-    {
-        return Err(err(
-            "conflict",
-            "Only --replace can switch existing file: dependencies. Manage Git, registry or embedded packages in Unity.",
-        ));
-    }
-    let locked = || root.join("Temp/UnityLockfile").exists();
-    if changed && locked() {
-        return Err(
-            json!({"code":"busy","message":"Close the project first or use Package Manager > Install package from disk. No project or skill changes.","package":display(&pkg.join("package.json"))}),
-        );
-    }
-    if let Some(base) = base {
-        result["codex"] = register(&base)?;
-    }
-    if changed {
-        deps.insert(PACKAGE.into(), json!(uri));
-        let backups = root.join("Library/UnityPilot/backups");
-        fs::create_dir_all(&backups).map_err(ioerr)?;
-        let backup = backups.join(format!("manifest-{}-{}.json", stamp(), std::process::id()));
-        let mut h = fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&backup)
-            .map_err(ioerr)?;
-        h.write_all(&raw)
-            .and_then(|_| h.sync_all())
-            .map_err(ioerr)?;
-        if locked() || fs::read(&file).map_err(ioerr)? != raw {
-            return Err(err(
-                "conflict",
-                "Project opened or manifest changed. Recheck health before retrying.",
+    let deploy = user || codex;
+    if let Some(p) = &project {
+        if replace
+            && let Some(uri) = p.uri.as_deref()
+            && p.record["uri"] != uri
+        {
+            let old = local_package(&p.root, uri)
+                .ok_or_else(|| conflict("Review the previous package in Unity"))?;
+            if read_json(&old.join("package.json"))
+                .ok()
+                .is_none_or(|v| v["name"] != PACKAGE)
+            {
+                return Err(conflict(
+                    "Cannot identify the previous local package. Review it in Unity.",
+                ));
+            }
+        }
+        if p.uri.is_none() {
+            p.closed()?;
+        }
+        if p.uri.is_some()
+            && !replace
+            && !deploy
+            && p.uri.as_deref() != Some(&format!("file:{}", display(&pkg)))
+        {
+            return Err(conflict(
+                "Explicit --replace required to change a local package",
             ));
         }
-        let mut content = serde_json::to_vec_pretty(&manifest).unwrap();
-        if raw.ends_with(b"\n") {
-            content.push(b'\n');
+    }
+    if deploy {
+        global::preflight(codex, shortcut)?;
+        if managed || selected.is_some() {
+            pkg = global::package(kind)?;
+        } else {
+            let base = distribution(&exe, &pkg, kind, project.as_ref(), replace)?;
+            pkg = base.join(REL);
         }
-        write_atomic(&file, &content).map_err(ioerr)?;
+    }
+    let mut result = json!({"package":display(&pkg),"edition":kind,"version":VERSION});
+    let uri = format!("file:{}", display(&pkg));
+    if let Some(p) = &project
+        && p.uri.as_ref() != Some(&uri)
+    {
+        if p.uri.is_some() && !replace {
+            return Err(conflict("Use --replace to switch this local package"));
+        }
+        p.closed()?;
+    }
+    let mut global_changed = false;
+    if deploy {
+        let base = pkg.parent().unwrap().parent().unwrap();
+        let data = global::activate(base, kind, codex, shortcut)?;
+        global_changed = data["changed"] == true;
+        result["global"] = data.clone();
+        if codex {
+            result["codex"] = data;
+        }
+    }
+    let Some(p) = project else {
+        result["changed"] = json!(global_changed);
+        result["scope"] = json!(if user { "global" } else { "codex_only" });
+        return Ok(result);
+    };
+    let changed = p.uri.as_ref() != Some(&uri);
+    if changed {
+        let mut record = json!({"version":VERSION,"edition":kind,"previous":p.uri,"installedAt":stamp().to_string()});
+        if let Some(old) = p.uri.as_deref().and_then(|u| local_package(&p.root, u))
+            && let Ok(meta) = read_json(&old.join("package.json"))
+            && meta["name"] == PACKAGE
+        {
+            record["previousEdition"] = json!(edition(&old));
+            record["previousVersion"] = meta["version"].clone();
+        }
+        let backup = p.apply(Some(&uri), record)?;
         result["backup"] = json!(display(&backup));
     }
     result["installed"] = json!(true);
-    result["changed"] = json!(changed || result["codex"]["changed"] == true);
+    result["changed"] = json!(changed || global_changed);
     result["manifestChanged"] = json!(changed);
     result["scope"] = json!("project");
-    if !changed && locked() {
-        result["health"] = bridge::health(Some(root), 3).unwrap_or_else(|e| e);
+    if !changed && p.root.join("Temp/UnityLockfile").exists() {
+        result["health"] = bridge::health(Some(&p.root), 3, false).unwrap_or_else(|e| e);
     } else {
         result["next"] =
-            json!("Open this project and check health after Unity resolves the package.");
+            json!("Open this project and run health --check after Unity resolves packages.");
     }
     Ok(result)
 }

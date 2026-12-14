@@ -1,15 +1,18 @@
 [package]
 name = "unitypilot"
-version = "1.1.0"
+version = "1.2.0"
+default-run = "unitypilot"
 edition = "2024"
 license = "MIT"
 description = "Codex-first Unity automation, runtime verification and asset graph CLI"
 
 [dependencies]
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 ureq = {version = "3", default-features = false}
 serde = { version = "1", features = ["derive"] }
 walkdir = "2"
+sha2 = "0.10"
+miniz_oxide = "0.8"
 
 [profile.release]
 opt-level = "s"

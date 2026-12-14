@@ -5,7 +5,7 @@ description: Use UnityPilot for projects with dev.unitypilot.bridge, or on reque
 
 # UnityPilot
 
-In PowerShell, set `$u = 'unitypilot.exe'` in each invocation. Work inside the intended Unity project or put `--project 'D:\Game'` before the command. Check `& $u projects` and `& $u health` when the target or readiness is unclear. Check the path, version and edition. Report missing or incompatible dependencies. Install or switch only on request.
+In PowerShell, set `$u = 'unitypilot.exe'` in each invocation. Work inside the intended Unity project or put `--project 'D:\Game'` before the command. Use `& $u projects --installed` for registration and `& $u projects` for running Editors. Verify the target with `& $u health --check` when readiness is unclear. A successful check requires `verified: true`. Check the path, version and edition. Report missing or incompatible dependencies. Install, switch or detach only on request. Always specify the project for removal. Inspect `uninstall --dry-run` before using its plan ID. Treat an offline Editor as unverified.
 
 ## Common operations
 

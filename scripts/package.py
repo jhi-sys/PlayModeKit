@@ -5,6 +5,8 @@ import shutil
 import tempfile
 import tomllib
 import zipfile
+import struct
+import zlib
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -15,6 +17,11 @@ if json.loads((root / pkg / 'package.json').read_text('utf-8'))['version'] != ve
 dist = root / 'dist' / ('v' + version)
 dist.mkdir(exist_ok=True, parents=True)
 hashes = []
+manager = root / 'target/release/unitypilot-manager.exe'
+# Both installer editions share unchanged files in a single compressed table.
+payload = bytearray()
+index = {}
+offsets = {}
 for full in (False, True):
     name = 'UnityPilot-' + ('Full-' if full else '') + 'win-x64'
     archive = dist / (name + '.zip')
@@ -22,6 +29,7 @@ for full in (False, True):
         out = Path(temp) / name
         out.mkdir()
         shutil.copy2(root / 'target/release/unitypilot.exe', out / 'unitypilot.exe')
+        shutil.copy2(manager, out / manager.name)
         for f in ('LICENSE', 'README.md', 'README.en.md', 'Install-CodexSkill.ps1', 'NOTICE.md', 'THIRD_PARTY.md'):
             shutil.copy2(root / f, out / f)
         for folder in ('Packages', 'examples', 'skills', 'docs'):
@@ -35,7 +43,21 @@ for full in (False, True):
             for f in sorted(out.rglob('*')):
                 if f.is_file():
                     z.write(f, f.relative_to(temp))
+                    data = f.read_bytes()
+                    digest = hashlib.sha256(data).digest()
+                    if digest not in offsets:
+                        offsets[digest] = len(payload)
+                        payload.extend(data)
+                    prefix = 'full/' if full else 'standard/'
+                    index[prefix + f.relative_to(out).as_posix()] = (offsets[digest], len(data))
         staged.replace(archive)
     hashes.append(hashlib.sha256(archive.read_bytes()).hexdigest() + '  ' + archive.name)
     print(f'{archive.name} {archive.stat().st_size:,} bytes')
+header = json.dumps(index, separators=(',', ':')).encode()
+bundle = zlib.compress(struct.pack('<I', len(header)) + header + payload, level=9)
+setup = dist / 'UnityPilot-Setup.exe'
+setup.write_bytes(manager.read_bytes() + bundle + hashlib.sha256(bundle).digest() +
+                  struct.pack('<Q', len(bundle)) + b'UPSET120')
+hashes.append(hashlib.sha256(setup.read_bytes()).hexdigest() + '  ' + setup.name)
+print(f'{setup.name} {setup.stat().st_size:,} bytes')
 (dist / 'SHA256SUMS').write_text('\n'.join(hashes) + '\n', encoding='ascii')

@@ -33,7 +33,7 @@ namespace UnityPilot.Editor.Core
         /// answer for an assembly that is not loaded from a package, and CI checks that it too
         /// stays in step.
         /// </remarks>
-        private const string FallbackVersion = "1.1.0";
+        private const string FallbackVersion = "1.2.0";
 
         internal static string ProtocolVersion
         {
@@ -1150,6 +1150,8 @@ namespace UnityPilot.Editor.Core
             {
                 ["v"] = ProtocolVersion,
                 ["bridgeVersion"] = ProtocolVersion,
+                ["projectKey"] = McpInstanceDescriptor.HashProjectPath(this.projectPath),
+                ["editorPid"] = System.Diagnostics.Process.GetCurrentProcess().Id,
                 ["playing"] = (state & 1) != 0,
                 ["compiling"] = (state & 2) != 0,
                 ["paused"] = (state & 4) != 0,
