@@ -195,7 +195,7 @@ namespace UnityPilot.Editor.Core
 
         public JObject Run(JObject arguments)
         {
-            throw new McpToolException("not_supported", "Use the full package for script tools.", 400);
+            throw new McpToolException("not_supported", "Use RAVE Extended for script tools.", 400);
         }
     }
 

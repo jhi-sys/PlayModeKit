@@ -2,6 +2,14 @@
 
 Windows x64, Unity 6000.6.10f1, Rust 1.100.1 MSVC, CPU/GPU 카운터를 제공하는 D3D11 에디터를 사용했습니다. 사용자 게임과 분리된 작은 씬에 카메라, 큐브, 입력을 받는 컴포넌트와 uGUI 버튼을 넣었습니다.
 
+## RAVE v1.7.0 · Core와 Extended
+
+- **에디션별 검사** — [Core 81개](results/core-1.7.0.json), [Extended 77개](results/extended-1.7.0.json), Rust 테스트 17개를 통과했습니다. Core에서 Windows 개발 빌드와 일반 빌드를 확인했습니다. Extended에서는 Roslyn으로 `6 * 7`을 실행해 42를 받았습니다.
+- **설치 호환성** — [업데이트 검사](../tests/edition_upgrade.py)는 실제 v1.6.3 설치 프로그램으로 만든 프로젝트를 사용합니다. Standard는 Core로, Full은 Extended로 업데이트했고 복원한 프로젝트 매니페스트가 원본과 바이트 단위로 일치했습니다.
+- **CLI** — 두 ZIP의 `rave.exe`는 동일한 997,888바이트입니다. Windows x64의 Core 검사에서 `rave --version`을 30회 실행한 중앙값은 9.095 ms입니다. 아래 씬 비교와 장시간 스트림 검사는 각 항목에 표기된 이전 릴리스에서 측정했습니다.
+
+Both ZIPs contain the same 974.5 KiB CLI. The Core suite includes Windows Player builds. Extended adds the Roslyn execution test. To reproduce the migration check, place the [previous installer](https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe) in `dist/v1.6.3`, build the current release and run `python tests/edition_upgrade.py`. The test uses a temporary profile and disposable projects.
+
 ## RAVE v1.6.3 반복 생성
 
 Unity에서 [Standard 81개](results/standard-1.6.3.json)와 [Full 77개](results/full-1.6.3.json) 검사를 통과했습니다. 큐브 100개를 한 번에 실행 취소하고 다시 실행해 위치와 콜라이더를 확인했습니다. 뒤따르는 작업이 실패하면 이번 계획만 되돌리고 이전 편집의 실행 취소 기록은 보존했습니다. Windows 개발 빌드에서는 의도한 오류를 감지했고 일반 빌드에는 관찰기 DLL이 없었습니다.

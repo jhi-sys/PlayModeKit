@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="RAVE 설치 ") as temp:
     lock = project / "Temp/UnityLockfile"
     skill = codex / "skills/rave"
     archives = []
-    for kind in ("RAVE-win-x64", "RAVE-Full-win-x64"):
+    for kind in ("RAVE-Core-win-x64", "RAVE-Extended-win-x64"):
         with zipfile.ZipFile(dist / (kind + ".zip")) as archive:
             assert archive.testzip() is None
             archive.extractall(work)
@@ -70,9 +70,9 @@ with tempfile.TemporaryDirectory(prefix="RAVE 설치 ") as temp:
     assert run("install", "--codex")["codex"]["changed"]
     assert run("install", "--codex", cli=full, code=1)["code"] == "conflict"
     other = run("install", "--codex", "--replace", cli=full)
-    assert first["backup"] != other["backup"] and other["edition"] == "full"
-    assert run("health", code=3)["local"]["edition"] == "full"
-    assert run("install", "--codex", "--replace")["edition"] == "standard"
+    assert first["backup"] != other["backup"] and other["edition"] == "extended"
+    assert run("health", code=3)["local"]["edition"] == "extended"
+    assert run("install", "--codex", "--replace")["edition"] == "core"
     assert json.loads(manifest.read_bytes())["dependencies"]["test.local"] == "1.0.0"
     manifest.write_bytes(original)
     assert run("install", "--codex")["changed"]

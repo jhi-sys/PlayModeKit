@@ -102,7 +102,7 @@ pub fn verified(root: &Path, info: &Value) -> Res<()> {
     }
     if rec["uri"].is_null()
         || rec["version"] != info["bridgeVersion"]
-        || rec["edition"] != info["edition"]
+        || install::edition_value(&rec["edition"]) != info["edition"]
     {
         return Err(conflict("Live bridge differs from registration"));
     }
@@ -262,7 +262,10 @@ impl Project {
         if self.uri.is_some()
             || r["path"] != display(&self.root)
             || !r["external"].is_null() && r["external"] != false
-            || !matches!(r["edition"].as_str(), Some("standard" | "full"))
+            || !matches!(
+                r["edition"].as_str().map(install::canonical),
+                Some("core" | "extended")
+            )
             || r["uri"].as_str()?.strip_prefix("file:")?.trim().is_empty()
             || semver::Version::parse(r["version"].as_str()?).is_err()
             || r.get("pending").is_some()
@@ -356,7 +359,7 @@ fn matches_move(old: &Value, p: &Project, info: &Value) -> bool {
         && old["uri"] == json!(p.uri)
         && old["after"] == p.revision()
         && old["version"] == info["bridgeVersion"]
-        && old["edition"] == info["edition"]
+        && install::edition_value(&old["edition"]) == info["edition"]
         && old["external"] != true
 }
 pub fn moved_from(root: &Path, info: &Value) -> Option<String> {
@@ -452,7 +455,7 @@ pub fn register(p: &Project, from: Option<&str>) -> Res<Value> {
         archive = Some((old_file, retired));
     } else if p.record["uri"] == rec["uri"]
         && p.record["version"] == rec["version"]
-        && p.record["edition"] == rec["edition"]
+        && install::edition_value(&p.record["edition"]) == rec["edition"]
     {
         return Ok(
             json!({"registered":true,"installed":true,"changed":false,"manifestChanged":false,"edition":rec["edition"],"version":rec["version"]}),
@@ -539,7 +542,7 @@ fn describe(path: &Path) -> Res<Option<Value>> {
         };
     }
     let mut row = json!({"path":record["path"],"state":state,"lastCheckUnixMs":record["lastCheckUnixMs"],
-        "version":record["version"],"edition":record["edition"],"local":install::diagnose(Some(root))});
+        "version":record["version"],"edition":install::edition_value(&record["edition"]),"local":install::diagnose(Some(root))});
     if let Some(id) = stale {
         row["recoveryRevision"] = json!(id);
         if let Some(pkg) = record["uri"]
@@ -792,7 +795,7 @@ fn forget(p: &Project, confirm: Option<String>) -> Res<Value> {
     let Some(confirmed) = confirm else {
         return Ok(
             json!({"scope":"record","revision":stale,"project":display(&p.root),"version":p.record["version"],
-            "edition":p.record["edition"],"manifestChanged":false,"remove":[],"canRemove":true,"planId":id}),
+            "edition":install::edition_value(&p.record["edition"]),"manifestChanged":false,"remove":[],"canRemove":true,"planId":id}),
         );
     };
     if confirmed != id {
@@ -885,7 +888,7 @@ pub fn uninstall(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
         if meta["name"] != PACKAGE
             || !meta["version"].is_string()
             || meta["version"] != p.record["previousVersion"]
-            || install::edition(&path) != p.record["previousEdition"]
+            || install::edition(&path) != install::edition_value(&p.record["previousEdition"])
         {
             return Err(conflict("Previous package changed. Inspect it in Unity."));
         }

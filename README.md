@@ -9,24 +9,25 @@
 <p align="center">
   <a href="#빠른-시작"><strong>빠른 시작</strong></a> ·
   <a href="docs/agent-setup.md">에이전트 설치 가이드</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="#rave-core와-rave-extended">에디션 비교</a> ·
   <a href="docs/comparison.md">성능 비교</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.3">v1.6.3</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.7.0">v1.7.0</a> ·
   <a href="README.en.md">English</a>
 </p>
 
 <p align="center">
   <picture>
     <source media="(max-width: 660px)" srcset="docs/images/rave-metrics-mobile.svg">
-    <img src="docs/images/rave-metrics.svg" width="100%" alt="Rust CLI 973 KiB, 버전 확인 중앙값 6.16 ms, 변경분 응답 크기 97.2% 감소, 3분간 이벤트 20,924건 수신">
+    <img src="docs/images/rave-metrics.svg" width="100%" alt="Rust CLI 974.5 KiB, 버전 확인 중앙값 9.10 ms, 변경분 응답 크기 97.2% 감소, 3분간 이벤트 20,924건 수신">
   </picture>
 </p>
 
 ## 왜 RAVE인가요?
 
-- **가벼운 실행** — 별도 런타임 설치나 MCP 서버 설정이 필요 없습니다. [973 KiB Rust CLI](docs/results/standard-1.6.3.json)로 `rave --version`을 실행하는 데 6.16 ms가 걸렸습니다(Windows x64, 30회 중앙값).
-- **변경분만 조회** — 큐브 100개 중 하나를 끄고 `query --since`로 변경분만 읽자 응답이 [15,262 B에서 422 B](docs/results/grid-1.6.3.json)로 줄었습니다. 에이전트는 [JSON과 종료 코드](docs/cli.md#출력과-운영)로 다음 동작을 결정합니다.
-- **플레이 검증** — `watch`로 [3분간 상태 변화 20,924건](docs/results/stream-1.6.2.json)을 순번 누락 없이 받았습니다(v1.6.2). `--strict-evidence`를 켜면 누락도 실패로 판정합니다. [Windows 개발 빌드](docs/results/standard-1.6.3.json)에서도 이동을 검증하고 오류를 잡았습니다.
+- **가벼운 실행** — 별도 런타임 설치나 MCP 서버 설정이 필요 없습니다. [974.5 KiB Rust CLI](docs/results/core-1.7.0.json)로 `rave --version`을 실행하는 데 9.10 ms가 걸렸습니다(Windows x64, 30회 중앙값).
+- **변경분만 조회** — 큐브 100개 중 하나를 끄고 v1.6.3의 `query --since`로 변경분만 읽자 응답이 [15,262 B에서 422 B](docs/results/grid-1.6.3.json)로 줄었습니다. 에이전트는 [JSON과 종료 코드](docs/cli.md#출력과-운영)로 다음 동작을 결정합니다.
+- **플레이 검증** — `watch`로 [3분간 상태 변화 20,924건](docs/results/stream-1.6.2.json)을 순번 누락 없이 받았습니다(v1.6.2). `--strict-evidence`를 켜면 누락도 실패로 판정합니다. [Windows 개발 빌드](docs/results/core-1.7.0.json)에서도 이동을 검증하고 오류를 잡았습니다.
 - **한 번에 실행 취소** — `apply --dry-run`으로 계획을 미리 확인하세요. `expect`로 지정한 값이 바뀌면 첫 변경 전에 멈춥니다. 적용 도중 실패하면 [해당 계획의 편집만 되돌립니다](docs/verification.md).
 
 ## RAVE와 Unity MCP 비교
@@ -50,24 +51,52 @@ Windows x64에서 개인 Unity 프로젝트 폴더를 열고 **Codex CLI에 아�
 ```text
 https://github.com/jhi-sys/RAVE
 docs/agent-setup.md를 읽고
-이 프로젝트에 RAVE Standard를
+이 프로젝트에 RAVE Core를
 명령줄로 설치해 줘. Codex 스킬 등록과
 Unity 에디터 연결도 각각 확인해 줘.
 ```
 
-[에이전트용 명령줄 가이드](docs/agent-setup.md)에는 Standard ZIP 다운로드부터 SHA-256 확인, 설치, 연결 검사까지 필요한 PowerShell 명령이 있습니다.
+[에이전트용 명령줄 가이드](docs/agent-setup.md)에는 Core ZIP 다운로드부터 SHA-256 확인, 설치, 연결 검사까지 필요한 PowerShell 명령이 있습니다.
 
 1. **사용자 계정에 한 번** — ZIP을 푼 폴더에서 `.\rave.exe install --global --codex`로 CLI와 스킬을 설치합니다. 다른 에이전트는 `--codex`를 생략하세요.
-2. **프로젝트마다 한 번** — `projects --discover`로 먼저 확인합니다. 브리지가 없다면 프로젝트를 저장하고 닫은 뒤 개인용은 `install --edition standard`, [팀용](docs/setup.md#팀-프로젝트와-포터블-설치)은 `install --team`을 사용합니다.
+2. **프로젝트마다 한 번** — `projects --discover`로 먼저 확인합니다. 브리지가 없다면 프로젝트를 저장하고 닫은 뒤 개인용은 `install --edition core`, [팀용](docs/setup.md#팀-프로젝트와-포터블-설치)은 `install --team`을 사용합니다.
 3. **연결 확인** — Unity에서 컴파일이 끝나면 `health --check`로 프로젝트 경로가 맞는지, `result.verified`가 `true`인지 확인합니다.
 
 키보드 메뉴를 선호하면 [Windows 설치 도우미](docs/setup.md#빠른-시작)를 사용하세요. 설치 후에는 게임을 재생하고 새 Codex 세션에서 이렇게 요청해 보세요.
 
 > `$rave 10초간 로그를 관찰해 줘. 새 예외가 뜨면 스택을 보여 주고 게임은 계속 실행해 둬.`
 
-## Standard와 Full
+## RAVE Core와 RAVE Extended
 
-기본 **Standard**로 씬 편집과 플레이 검증을 할 수 있습니다. **Full**은 신뢰하는 C# 코드를 에디터에서 직접 실행할 때 선택하세요.
+**처음에는 Core를 추천합니다.** v1.7.0부터 Standard는 Core로, Full은 Extended로 이름이 바뀌었습니다. 두 에디션은 같은 Rust CLI를 사용합니다. Unity 에디터에서 C# 코드를 즉석에서 컴파일하고 실행해야 할 때만 Extended를 선택하세요.
+
+| 기능 | Core | Extended |
+|---|:---:|:---:|
+| Rust CLI · Codex 스킬 | ✅ | ✅ |
+| 씬 편집 · 컴포넌트 수정 | ✅ | ✅ |
+| 일괄 편집 · 실행 취소 | ✅ | ✅ |
+| 에셋 의존성 분석 | ✅ | ✅ |
+| 실시간 로그 · 이벤트 관찰 | ✅ | ✅ |
+| Play Mode 검증 · 테스트 · 빌드 | ✅ | ✅ |
+| 프로젝트에 컴파일된 커스텀 도구 | ✅ | ✅ |
+| 팀 프로젝트 Git 설치 (`--team`) | ✅ | — |
+| C# 즉시 실행 (`execute_code`) | — | ✅ |
+| C# 파일을 실행하는 `script` 도구 | — | ✅ |
+| Roslyn 컴파일러 포함 | — | ✅ |
+| v1.7.0 ZIP 다운로드 | [1.58 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Core-win-x64.zip) | [5.08 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Extended-win-x64.zip) |
+
+[SHA-256 확인](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
+
+> **Extended는 Unity 에디터 권한으로 C#을 실행합니다.** 신뢰할 수 있는 프로젝트에서 검토한 코드만 실행하세요. [보안 안내](SECURITY.md)
+
+<details>
+<summary><strong>작업별 선택 예시와 AI 에이전트 설치 기준</strong></summary>
+
+- **Core** — Codex로 게임 스크립트를 작성하고 Unity에서 컴파일한 뒤, 씬을 편집하거나 플레이 중 예외를 추적할 수 있습니다. C# 파일을 작성하는 데 Extended는 필요 없습니다.
+- **Extended** — 기존 명령으로 처리하기 어려운 일회성 데이터 변환이나 프로젝트 전용 검사를 위해 Unity Editor API를 C# 코드로 바로 호출할 때 사용합니다.
+- **AI 에이전트** — 새 개인 프로젝트는 Core로 시작하고 [팀 프로젝트](docs/setup.md#팀-프로젝트와-포터블-설치)는 `install --team`을 사용하세요. [업데이트](docs/setup.md#기존-프로젝트-업데이트)할 때는 해당 프로젝트의 에디션을 유지합니다. Extended로 전환하기 전에 필요한 이유를 설명하고 사용자에게 확인하세요.
+
+</details>
 
 [설치·업데이트·제거](docs/setup.md) · [Unity 공식 MCP·isuzu UnityMCP 비교](docs/comparison.md) · [실시간 검증](docs/runtime.md) · [CLI](docs/cli.md) · [AGENTS.md 예시](docs/setup.md#프로젝트별-agentsmd-예시) · [기여하기](CONTRIBUTING.md)
 

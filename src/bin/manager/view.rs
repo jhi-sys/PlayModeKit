@@ -396,7 +396,7 @@ mod tests {
     }
     #[test]
     fn fits_korean_rows_and_strips_escape_sequences() {
-        let row = Row::new("한글 프로젝트 Unity \x1b[2J").tag("Full   1.0.0 → 1.3.0", Gold);
+        let row = Row::new("한글 프로젝트 Unity \x1b[2J").tag("Extended   1.0.0 → 1.3.0", Gold);
         for w in 20..86 {
             let line = row.render(w, Some(true), false);
             assert_eq!(width(&line), w);

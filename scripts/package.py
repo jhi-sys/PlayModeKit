@@ -44,7 +44,8 @@ payload = bytearray()
 index = {}
 offsets = {}
 for full in (False, True):
-    name = "RAVE-" + ("Full-" if full else "") + "win-x64"
+    edition = "Extended" if full else "Core"
+    name = f"RAVE-{edition}-win-x64"
     archive = dist / (name + ".zip")
     with tempfile.TemporaryDirectory(dir=dist) as temp:
         out = Path(temp) / name
@@ -61,6 +62,9 @@ for full in (False, True):
             shutil.copyfile(root / member, out / dest)
         if (out / pkg / "Editor/Handlers/CodeExecutor.cs").is_file() != full:
             raise SystemExit("Unexpected edition")
+        meta = json.loads((out / pkg / "package.json").read_bytes())
+        if meta["name"] != pkg.name or meta["version"] != version or meta["displayName"] != "RAVE " + edition:
+            raise SystemExit("Bridge metadata does not match edition or CLI version")
         staged = Path(temp) / archive.name
         with zipfile.ZipFile(
             staged, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
@@ -77,7 +81,7 @@ for full in (False, True):
                     if digest not in offsets:
                         offsets[digest] = len(payload)
                         payload.extend(data)
-                    prefix = "full/" if full else "standard/"
+                    prefix = edition.lower() + "/"
                     index[prefix + f.relative_to(out).as_posix()] = (
                         offsets[digest],
                         len(data),

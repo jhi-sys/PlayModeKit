@@ -22,7 +22,7 @@ In PowerShell, set `$u = 'rave.exe'` in each invocation. Use the exact executabl
 | Discover and call | `& $u tools prefab`, `& $u tools prefab_instantiate`, then `& $u call TOOL --args-file args.json` |
 
 - Use the returned snapshotId only when canDiff is true. A sinceExpired reply is a new baseline. Compare component properties with inspect_read. For offline asset refs use `& $u graph refs 'Assets/Hero.prefab'`.
-- Prefer structured calls. Inspect first. Use UTF-8 JSON or `--args-file -` for complex arguments. Prefix numeric-looking strings with `str:`. Full exposes execute_code for trusted snippets.
+- Prefer structured calls. Inspect first. Use UTF-8 JSON or `--args-file -` for complex arguments. Prefix numeric-looking strings with `str:`. RAVE Extended exposes execute_code for trusted snippets. Use Core by default. Keep the current edition during updates.
 - Use `apply` with a top-level `expect` array when a write depends on previously read values, e.g. `"expect":[{"object_path":"/Player","component_type":"Stats","property_path":"health","value":100}]`. A conflict needs a new read. A dry run does not lock the scene.
 - apply uses one scene Undo group. Check deferredCount. Save authorized changes explicitly with `call scene_save`. batch stops at the first failure and keeps prior changes.
 - For complete stream delivery use `--strict-evidence` on run, watch or player. Check `evidence.streamComplete`, `streamLost` and `droppedLogs`. A null stream counter means delivery was not measured. Cancel only the monitor you started with `cancel --session ID` and check `cancelled`.

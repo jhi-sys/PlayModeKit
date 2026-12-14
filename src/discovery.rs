@@ -42,7 +42,7 @@ fn environment() -> Res<Value> {
     let v = global::data()?;
     let cli = cli_version(&v);
     let mut editions = json!({});
-    for kind in ["standard", "full"] {
+    for kind in ["core", "extended"] {
         let Some(dir) = v["active"][kind].as_str() else {
             continue;
         };
@@ -263,9 +263,18 @@ pub fn removal_blockers(inventory: &Value) -> Res<Vec<Value>> {
 }
 
 pub fn package_mismatch(disk: &Value, live: &Value) -> bool {
-    ["bridgeVersion","edition"].iter().any(|k|matches!(
-        (disk[*k].as_str(),live[*k].as_str()),(Some(a),Some(b)) if !a.is_empty() && !b.is_empty() && a!=b
-    ))
+    ["bridgeVersion", "edition"]
+        .iter()
+        .any(|&key| match (disk[key].as_str(), live[key].as_str()) {
+            (Some(a), Some(b)) if !a.is_empty() && !b.is_empty() => {
+                if key == "edition" {
+                    install::canonical(a) != install::canonical(b)
+                } else {
+                    a != b
+                }
+            }
+            _ => false,
+        })
 }
 
 pub fn scan(explicit: Option<&Path>) -> Res<Value> {
@@ -381,6 +390,19 @@ mod tests {
         ));
         assert!(package_mismatch(&json!({"bridgeVersion":"1.3.0"}), &live));
         assert!(package_mismatch(&json!({"edition":"full"}), &live));
+    }
+    #[test]
+    fn legacy_edition_labels_match_without_crossing_editions() {
+        for (legacy, current) in [("standard", "core"), ("full", "extended")] {
+            let old = json!({"edition":legacy});
+            let new = json!({"edition":current});
+            assert!(!package_mismatch(&old, &new));
+            assert!(!package_mismatch(&new, &old));
+        }
+        assert!(package_mismatch(
+            &json!({"edition":"standard"}),
+            &json!({"edition":"extended"})
+        ));
     }
     #[test]
     fn compares_releases_without_guessing() {

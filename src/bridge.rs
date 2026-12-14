@@ -126,7 +126,7 @@ pub fn projects_for(root: Option<&Path>) -> Value {
                     json!({"name":t.name,"path":t.path,"pid":t.pid,"online":info.is_some()});
                 if let Some(h) = info {
                     result["bridgeVersion"] = h.get("bridgeVersion").unwrap_or(&h["v"]).clone();
-                    result["edition"] = h["edition"].clone();
+                    result["edition"] = install::edition_value(&h["edition"]);
                 }
                 result
             })
@@ -147,12 +147,13 @@ pub fn health(project: Option<&Path>, timeout: u64, check: bool) -> Res<Value> {
             let list = c.get("/tools")?;
             if let Some(tools) = list["tools"].as_array() {
                 info["edition"] = json!(if tools.iter().any(|x| x["name"] == "execute_code") {
-                    "full"
+                    "extended"
                 } else {
-                    "standard"
+                    "core"
                 });
             }
         }
+        info["edition"] = install::edition_value(&info["edition"]);
         info["bridgeVersion"] = json!(bridge);
         info["cliVersion"] = json!(version);
         info["compatible"] = json!(compatible);

@@ -276,6 +276,8 @@ docs/images/rave-metrics.svg
 docs/images/recovery-en.png
 docs/images/recovery-ko.png
 docs/results/comparison.json
+docs/results/core-1.7.0.json
+docs/results/extended-1.7.0.json
 docs/results/grid-1.6.2.json
 docs/results/grid-1.6.3.json
 docs/results/reads-1.6.2.json
@@ -346,3 +348,4 @@ extras/full/Editor/Tools/EditorTools.cs
 extras/full/Editor/UnityPilot.Editor.asmdef
 extras/full/Third Party Notices.md
 extras/full/Third Party Notices.md.meta
+extras/full/package.json
