@@ -1,4 +1,0 @@
-interface:
-  display_name: "UnityPilot"
-  short_description: "Drive Unity and verify live gameplay from Codex"
-  default_prompt: "Use $unitypilot to test the current Unity project."

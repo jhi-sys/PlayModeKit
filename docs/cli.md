@@ -1,4 +1,4 @@
-# UnityPilot CLI 사용 가이드
+# PlayModeKit CLI 사용 가이드
 
 [한국어 README](../README.md) · [설치와 첫 검증](setup.md) · [프로젝트 도구 추가](extensions.md) · [English](../README.en.md)
 
@@ -6,15 +6,15 @@ Codex CLI에서 Unity 프로젝트를 편집하고 실제 게임 동작을 검�
 
 ## 설치
 
-처음 설치할 때는 [README의 설치 도우미](../README.md#빠른-시작)를 권장합니다. Windows x64 터미널에서 실행한 `unitypilot.exe`는 인자가 없으면 관리 화면을 엽니다. 파이프와 비대화형 실행에서는 도움말을 출력하고 종료합니다. 자동화할 때는 명령을 명시하세요.
+처음 설치할 때는 [README의 설치 도우미](../README.md#빠른-시작)를 권장합니다. Windows x64 터미널에서 실행한 `playmodekit.exe`는 인자가 없으면 관리 화면을 엽니다. 파이프와 비대화형 실행에서는 도움말을 출력하고 종료합니다. 자동화할 때는 명령을 명시하세요.
 
 ### 사용자 설치와 프로젝트 등록
 
 ```powershell
 # Setup이 있는 폴더에서 한 번만 실행합니다.
-.\UnityPilot-Setup.exe --check-bundle
-.\UnityPilot-Setup.exe --install-global --codex
-$u = "$env:LOCALAPPDATA\Programs\UnityPilot\unitypilot.exe"
+.\PlayModeKit-Setup.exe --check-bundle
+.\PlayModeKit-Setup.exe --install-global --codex
+$u = "$env:LOCALAPPDATA\Programs\PlayModeKit\playmodekit.exe"
 $project = 'D:\Game'
 # 닫힌 프로젝트마다 반복합니다.
 & $u --project $project install --edition standard
@@ -25,13 +25,26 @@ $project = 'D:\Game'
 ```
 
 - `--install-global`은 두 에디션을 사용자 폴더에 설치합니다. `--codex`는 `CODEX_HOME` 또는 기본 `%USERPROFILE%\.codex`의 스킬을 등록합니다. 바로가기는 대화형 화면에서 선택합니다. `install --global`은 작업 폴더가 Unity 프로젝트여도 프로젝트를 수정하지 않습니다.
-- ZIP에서는 `.\unitypilot.exe install --global --codex --shortcut`으로 해당 에디션과 바로가기를 설치합니다. 기존 `.\unitypilot.exe --project $project install --codex`도 지원합니다. 기존 사용자 스킬을 수정했다면 덮어쓰지 않습니다. 스킬 등록을 해제한 상태로 설치하거나 수정본을 따로 보관하세요.
-- ZIP에서 `.\unitypilot.exe --project $project install`만 실행하면 압축을 푼 경로를 직접 연결합니다. `--package DIR`로 같은 버전의 패키지를 지정할 수도 있습니다. 원본 폴더를 이동하면 연결이 끊어집니다. `.\Install-CodexSkill.ps1`은 포터블 스킬 등록용입니다.
+- ZIP에서는 `.\playmodekit.exe install --global --codex --shortcut`으로 해당 에디션과 바로가기를 설치합니다. 기존 `.\playmodekit.exe --project $project install --codex`도 지원합니다. 기존 사용자 스킬을 수정했다면 덮어쓰지 않습니다. 스킬 등록을 해제한 상태로 설치하거나 수정본을 따로 보관하세요.
+- ZIP에서 `.\playmodekit.exe --project $project install`만 실행하면 압축을 푼 경로를 직접 연결합니다. `--package DIR`로 같은 버전의 패키지를 지정할 수도 있습니다. 원본 폴더를 이동하면 연결이 끊어집니다. `.\Install-CodexSkill.ps1`은 포터블 스킬 등록용입니다.
 - 이미 같은 경로로 연결되었다면 manifest를 다시 쓰지 않습니다. 프로젝트 안팎 어디에서 실행하든 `--project`를 명령 앞에 두면 대상이 고정됩니다.
+
+### 팀 프로젝트와 설치 기록
+
+```powershell
+# 아래 세 명령은 서로 다른 상황에서 각각 사용합니다.
+& $u --project $project install --team
+& $u --project $project install --register
+& $u --project $project install --register --from 'D:\OldGame'
+```
+
+- `--team`은 닫혀 있고 브리지가 없는 프로젝트에 [Standard Git 주소](setup.md#팀-프로젝트와-포터블-설치)를 추가합니다. 같은 주소는 다시 쓰지 않습니다. Git 설치는 이후 Unity Package Manager로 관리합니다.
+- `--register`는 현재 사용자 설치와 일치하는 기존 연결을 manifest 변경 없이 등록합니다. `--from`은 사라진 경로의 이전 기록을 일치하는 새 프로젝트로 이전할 때 사용합니다.
+- `projects --discover`의 `upmSource`, `requestedVersion`과 `resolvedCommit`은 의존성 종류, 요청한 버전과 일치하는 잠금 파일의 커밋을 구분합니다. 실제 로드된 버전은 `runningVersion`으로 확인하세요. 손상된 기록은 `warnings`에 별도로 표시됩니다. 전역 제거는 파악된 미등록 로컬 참조와 확인할 수 없는 기록이 남으면 중지됩니다.
 
 ### 업데이트와 복구
 
-새 Setup에서 **글로벌 업데이트 · 설정 → 선택한 항목 적용**을 실행한 뒤 바꿀 프로젝트만 닫아 전환합니다. 다른 프로젝트가 사용 중인 버전 폴더는 유지합니다.
+기존 UnityPilot 사용자는 새 사용자 설치부터 진행합니다. 이후 새 Setup에서 **글로벌 업데이트 · 복구 → 선택한 항목 적용**을 실행한 뒤 바꿀 프로젝트만 닫아 전환합니다. 다른 프로젝트가 사용 중인 버전 폴더는 유지합니다.
 
 `projects --installed`는 관리 기록을 반환합니다. `projects --discover`는 이 기록에 Unity Hub, 실행 중인 에디터, 최근 프로젝트와 현재 폴더까지 더한 읽기 전용 조회입니다. `--project`를 지정하면 한 프로젝트만 표시합니다. `system`에는 CLI, 설치된 에디션과 Codex 스킬 버전이 들어갑니다. `version`은 디스크의 패키지, `runningVersion`은 에디터가 응답한 버전입니다. `online`만으로 실제 작업 가능 여부를 판단하지 말고 `health --check`의 `verified`도 확인하세요.
 
@@ -86,7 +99,7 @@ if ($plan.canRemove -and $plan.planId) {
 
 ## Codex에서 사용
 
-> $unitypilot으로 현재 프로젝트의 플레이어 이동을 검증해 줘. 컴파일, 에러 로그, 이동 전후 위치를 확인하고 실패하면 화면과 스택을 남겨 줘.
+> $playmodekit으로 현재 프로젝트의 플레이어 이동을 검증해 줘. 컴파일, 에러 로그, 이동 전후 위치를 확인하고 실패하면 화면과 스택을 남겨 줘.
 
 작업 폴더가 Unity 프로젝트 안이면 경로를 자동 선택합니다. 프로젝트 밖에서는 에디터가 하나일 때도 편집, 플레이 제어, `call`, `batch`, `verify`, `run`, `watch`에 `--project`가 필요합니다. `query`, `status`, `logs` 같은 제한된 조회만 단일 에디터를 자동 선택합니다. 현재 프로젝트가 닫혔을 때 다른 프로젝트로 전환하지 않습니다.
 
@@ -147,7 +160,7 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 | `player EXE PLAN` | 자체 관찰기가 들어 있는 Windows Development Build를 시작합니다. 결과와 Player.log 경로를 반환하고 제한 시간이 지나면 직접 실행한 자식 프로세스를 종료합니다. |
 | `tail FILE` | 기존 로그 끝부분을 최대 1 MiB 범위에서 읽습니다. |
 
-[시나리오 작성법](runtime.md) · [Codex용 요약](../skills/unitypilot/references/runtime.md)
+[시나리오 작성법](runtime.md) · [Codex용 요약](../skills/playmodekit/references/runtime.md)
 
 `smoke.json`은 짧은 시간 동안 수집된 오류만 검사합니다. 나머지 런타임 예제의 PilotTarget, PilotButton과 입력 이벤트는 테스트용입니다. 게임에 맞는 대상과 조건으로 바꿔야 합니다. `--stream`은 실시간 이벤트 묶음과 마지막 결과를 NDJSON으로 출력합니다. `--out`은 마지막 결과만 저장합니다.
 
@@ -183,6 +196,6 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 - 기본 출력은 UTF-8 JSON 한 줄입니다. 성공은 `ok: true`와 `result`, 실패는 `ok: false`와 `error`입니다. 종료 코드 0은 성공, 1은 검증 또는 작업 실패, 2는 입력 오류, 3은 연결 또는 선택 실패, 4는 시간 제한입니다.
 - 전역 옵션은 명령 앞에 둡니다. `--budget` 기본값은 16384바이트입니다. 큰 결과는 임시 파일에 기록하고 경로와 미리보기를 전달합니다. `--out FILE`은 지정한 파일을 덮어씁니다. 스트리밍 이벤트에는 이 크기 제한이 적용되지 않습니다.
 - `--timeout`의 기본값은 120초입니다. 플레이 정리에는 최대 30초를 추가로 사용합니다. 연결이 끊긴 쓰기 요청은 자동 재전송하지 않습니다. 프로세스를 강제 종료한 경우 `status`, `report`로 남은 상태를 확인하세요.
-- Unity의 **Tools → UnityPilot** 메뉴에서 로컬 브리지와 시작 시 실행 설정을 관리합니다. 에디터의 루프백 HTTP 서버는 기본 28200~28999 범위를 사용합니다. `%LOCALAPPDATA%\UnityPilot`의 토큰과 인스턴스 파일은 자격 증명입니다. 공유하지 마세요. 로컬 프로젝트와 도구 정의를 신뢰할 수 있을 때만 사용하세요.
+- Unity의 **Tools → PlayModeKit** 메뉴에서 로컬 브리지와 시작 시 실행 설정을 관리합니다. 에디터의 루프백 HTTP 서버는 기본 28200~28999 범위를 사용합니다. `%LOCALAPPDATA%\UnityPilot`의 토큰과 인스턴스 파일은 자격 증명입니다. 공유하지 마세요. 로컬 프로젝트와 도구 정의를 신뢰할 수 있을 때만 사용하세요.
 - [에디터 도구](upstream/tools.md) · [입력 기능](upstream/input-tools.md) · [JSON 도구 정의](upstream/defined-tools.md) 문서는 원본 참고용입니다. 실제 사용 가능한 스키마는 `tools NAME`으로 확인합니다. Full에서 C# 스니펫은 `call execute_code --file snippet.cs`로 실행합니다.
 - [출처와 변경 사항](../NOTICE.md) · [MIT 라이선스](../LICENSE) · [Rust 의존성 고지](../THIRD_PARTY.md)

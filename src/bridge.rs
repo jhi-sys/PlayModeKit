@@ -86,7 +86,7 @@ fn select(targets: Vec<Target>, path: Option<&Path>) -> Res<Target> {
         0 => Err(err(
             "offline",
             format!(
-                "No UnityPilot Editor for {}. Open the project with dev.unitypilot.bridge installed; run unitypilot projects.",
+                "No PlayModeKit Editor for {}. Open the project with dev.unitypilot.bridge installed; run playmodekit projects.",
                 path.map_or_else(|| "this selection".into(), |p| p.display().to_string())
             ),
         )),

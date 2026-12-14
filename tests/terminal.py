@@ -12,7 +12,7 @@ from winpty import PtyProcess
 
 root = Path(__file__).resolve().parents[1]
 version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
-setup = root / "dist" / ("v" + version) / "UnityPilot-Setup.exe"
+setup = root / "dist" / ("v" + version) / "PlayModeKit-Setup.exe"
 up, down, enter, esc = "\x1b[A", "\x1b[B", "\r", "\x1b"
 work = Path(tempfile.mkdtemp(dir=root / ".build", prefix="pty-"))
 env = dict(
@@ -22,7 +22,7 @@ env = dict(
     CODEX_HOME=str(work / "codex"),
     APPDATA=str(work / "roaming"),
 )
-cli = work / "local/Programs/UnityPilot/unitypilot.exe"
+cli = work / "local/Programs/PlayModeKit/playmodekit.exe"
 
 
 def session(exe, steps, dimensions=(20, 54)):
@@ -56,7 +56,9 @@ def session(exe, steps, dimensions=(20, 54)):
                     break
                 time.sleep(0.04)
             else:
-                raise AssertionError((needle, repr("".join(chunks)[-650:])))
+                raise AssertionError(
+                    (needle, re.sub(r"\x1b\[[\d;]*[mKH]", "", "".join(chunks))[-1700:])
+                )
     finally:
         child.close(force=True)
 
@@ -73,8 +75,8 @@ session(
         ("Projects", [esc]),
     ],
 )
-assert cli.is_file() and (work / "codex/skills/unitypilot/SKILL.md").is_file()
-assert list((work / "roaming").rglob("UnityPilot.lnk"))
+assert cli.is_file() and (work / "codex/skills/playmodekit/SKILL.md").is_file()
+assert list((work / "roaming").rglob("PlayModeKit.lnk"))
 print("PASS keyboard Setup in English with a narrow terminal")
 session(cli, [("Add project", [up, enter])])
 print("PASS saved language and CLI keyboard exit")
@@ -159,3 +161,21 @@ assert (external / "Packages/manifest.json").read_bytes() == b'{"dependencies":{
 print(
     "PASS pasted Korean path, rediscovery after returning and no implicit registration"
 )
+
+session(
+    cli,
+    [
+        ("Cloud Atelier", [down, enter]),
+        ("Install bridge", [enter]),
+        ("Team project", [down, enter]),
+        ("Cancel", [down, enter]),
+        ("Git URL saved", [enter]),
+        ("Connection diagnostics", [down, enter]),
+        ("Retry", [esc, esc, esc]),
+    ],
+    (27, 94),
+)
+assert json.loads((external / "Packages/manifest.json").read_bytes())["dependencies"][
+    name
+] == (f"https://github.com/jhi-sys/PlayModeKit.git?path=/Packages/{name}#v{version}")
+print("PASS keyboard team install and offline diagnostics")

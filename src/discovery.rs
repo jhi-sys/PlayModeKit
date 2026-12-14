@@ -15,14 +15,14 @@ fn metadata(pkg: &Path) -> Option<String> {
 pub fn cli_version(v: &Value) -> Option<String> {
     // 1.2 didn't store a CLI version. Identify the release by the stable
     // executable's recorded digest, never by running a command from a marker.
-    global::registered(v, "unitypilot.exe").ok()?;
+    global::registered(v, "playmodekit.exe").ok()?;
     if let Some(version) = v["cliVersion"].as_str() {
         return Version::parse(version).ok().map(|ver| ver.to_string());
     }
     v["active"].as_object()?.values().find_map(|item| {
         let dir = item.as_str()?;
         let rel = format!("versions/{dir}");
-        if v["files"][format!("{rel}/unitypilot.exe")] != v["files"]["unitypilot.exe"] {
+        if v["files"][format!("{rel}/playmodekit.exe")] != v["files"]["playmodekit.exe"] {
             return None;
         }
         let file = global::registered(v, &format!("{rel}/{REL}/package.json")).ok()?;
@@ -31,6 +31,22 @@ pub fn cli_version(v: &Value) -> Option<String> {
 }
 pub fn newer(target: &str, installed: &str) -> bool {
     matches!((Version::parse(target), Version::parse(installed)),(Ok(a),Ok(b)) if a.cmp_precedence(&b).is_gt())
+}
+fn legacy_cli() -> Option<String> {
+    let v = global::legacy_data().ok()?;
+    global::legacy_file(&v, "unitypilot.exe").ok()?;
+    if let Some(s) = v["cliVersion"].as_str() {
+        return Version::parse(s).ok().map(|v| v.to_string());
+    }
+    v["active"].as_object()?.values().find_map(|item| {
+        let dir = item.as_str()?;
+        let base = format!("versions/{dir}");
+        if v["files"][format!("{base}/unitypilot.exe")] != v["files"]["unitypilot.exe"] {
+            return None;
+        }
+        let json = global::legacy_file(&v, &format!("{base}/{REL}/package.json")).ok()?;
+        metadata(json.parent()?)
+    })
 }
 fn environment() -> Res<Value> {
     let v = global::data()?;
@@ -48,7 +64,7 @@ fn environment() -> Res<Value> {
             editions[kind] = json!(metadata(pkg));
         }
     }
-    let stable = global::home()?.join("unitypilot.exe");
+    let stable = global::home()?.join("playmodekit.exe");
     let skill_dir = install::skill_dir();
     let mut skill = json!({"state":"missing"});
     if let Some(dir) = skill_dir.as_ref()
@@ -66,7 +82,7 @@ fn environment() -> Res<Value> {
             link.filter(|p| {
                 p.is_absolute()
                     && p.file_name()
-                        .is_some_and(|s| s.eq_ignore_ascii_case("unitypilot.exe"))
+                        .is_some_and(|s| s.eq_ignore_ascii_case("playmodekit.exe"))
             })
             .and_then(Path::parent)
             .and_then(|dir| metadata(&dir.join(REL)))
@@ -88,8 +104,13 @@ fn environment() -> Res<Value> {
         };
         skill = json!({"state":state,"version":version});
     }
+    let legacy_skill = skill_dir
+        .as_ref()
+        .map(|p| p.with_file_name("unitypilot"))
+        .filter(|p| p.join("SKILL.md").is_file());
+    let legacy_version = if cli.is_none() { legacy_cli() } else { None };
     Ok(
-        json!({"cliVersion":cli,"availableVersion":VERSION,"cliPresent":stable.is_file(),
+        json!({"legacyCliVersion":legacy_version,"legacySkill":legacy_skill.is_some(),"cliVersion":cli,"availableVersion":VERSION,"cliPresent":stable.is_file(),
         "editions":editions,"skill":skill,"canRegisterSkill":global::preflight(true,false).is_ok()}),
     )
 }

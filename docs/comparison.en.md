@@ -1,4 +1,6 @@
-# UnityPilot, official Unity MCP and isuzu UnityMCP
+# PlayModeKit, official Unity MCP and isuzu UnityMCP
+
+> PlayModeKit was previously called UnityPilot. The measurements here use the original versions listed below. [Current release checks](verification.md)
 
 [English README](../README.en.md) · [한국어](comparison.md) · [All measurements](results/comparison.json) · [Reproduce](../tests/compare/README.md)
 
@@ -26,7 +28,7 @@ UnityPilot [derives its Editor bridge from isuzu](../NOTICE.md). The HTTP server
 
 - The official Unity CLI covers Editor installation and CI across operating systems. In this test an initialized official MCP session answered faster than launching UnityPilot for each query.
 - Keep isuzu if you rely on its multi-client setup, VPM installation and frame stepping. Latency differences between the two HTTP endpoints were small.
-- Local UnityPilot installs write an absolute dependency path. Review [Git installation for shared projects](setup.en.md#shared-projects-and-portable-installs). Gameplay checks need appropriate [watch paths and hooks](../skills/unitypilot/references/runtime.md). A `send` action invokes a registered game hook and leaves OS-level input untested.
+- Local UnityPilot installs write an absolute dependency path. Review [Git installation for shared projects](setup.en.md#shared-projects-and-portable-installs). Gameplay checks need appropriate [watch paths and hooks](../skills/playmodekit/references/runtime.md). A `send` action invokes a registered game hook and leaves OS-level input untested.
 
 ## Windows x64 measurements
 

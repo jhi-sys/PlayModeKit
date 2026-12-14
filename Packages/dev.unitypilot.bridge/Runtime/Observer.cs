@@ -89,7 +89,7 @@ namespace UnityPilot
             active.Log.Attach();
             if (!driver)
             {
-                var go = new GameObject("UnityPilot Observer") { hideFlags = HideFlags.HideAndDontSave };
+                var go = new GameObject("PlayModeKit Observer") { hideFlags = HideFlags.HideAndDontSave };
                 UnityEngine.Object.DontDestroyOnLoad(go);
                 driver = go.AddComponent<PilotDriver>();
             }

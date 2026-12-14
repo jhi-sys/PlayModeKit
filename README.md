@@ -1,42 +1,42 @@
 <div align="center">
 
-# UnityPilot
+# PlayModeKit
 
 **Codex CLI로 Unity 씬을 편집하고, 플레이 중에 게임이 의도대로 동작하는지 확인하세요.**
 
-[![Release v1.3.0](https://img.shields.io/badge/release-v1.3.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.3.0)
+[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-2563eb)](https://github.com/jhi-sys/PlayModeKit/releases/tag/v1.4.0)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)
 [![Tested on Unity 6000.6.10f1](https://img.shields.io/badge/tested_on-Unity_6000.6.10f1-333333)](docs/verification.md)
 [![License MIT](https://img.shields.io/badge/license-MIT-16805e)](LICENSE)
 
-**[Windows 설치 파일 다운로드](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)** · [빠른 시작](#빠른-시작) · [세 도구 비교](#어떤-도구를-선택할까) · [English](README.en.md)
+**[Windows 설치 파일 다운로드](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Setup.exe)** · [빠른 시작](#빠른-시작) · [세 도구 비교](#어떤-도구를-선택할까) · [English](README.en.md)
 
 </div>
 
-> `$unitypilot`으로 지금 플레이 중인 게임을 10초 동안 지켜봐 줘. 새 예외가 생기면 스택과 함께 알려 주고, 끝나도 플레이는 계속 유지해 줘.
+> `$playmodekit` 지금 플레이 중인 게임을 10초 동안 지켜봐 줘. 새 예외가 생기면 스택과 함께 알려 주고, 끝나도 플레이는 계속 유지해 줘.
 
 이미 시작한 플레이에는 `watch`로 연결합니다. 자동 테스트는 `run`으로 시작해 조건을 검사하고, 실패하면 로그와 화면을 남길 수 있습니다. 같은 검사를 JSON 파일로 저장하면 다음 수정 후에도 그대로 실행할 수 있습니다.
 
 ## 빠른 시작
 
-![UnityPilot 프로젝트 목록에서 Full 1.0.0 업데이트와 Standard 설치 상태를 확인하는 예시](docs/images/manager-ko.png)
+**Windows x64**에서 [PlayModeKit-Setup.exe](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Setup.exe) 하나로 시작할 수 있습니다. 별도 Rust, Python, Node.js 설치가 필요 없습니다. 설치 파일은 서명되지 않았습니다. 실행 전에 [SHA-256 확인 방법](docs/setup.md#요구-사항)을 참고하세요.
 
-**기존 사용자라면** [새 Setup](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)에서 **글로벌 업데이트 · 설정 → 선택한 항목 적용**을 먼저 실행하세요. `/`로 프로젝트를 찾고, Unity에서 저장 후 닫은 뒤 `R`을 누르면 **에디션 유지 업데이트**를 선택할 수 있습니다. [1.0.0에서 업데이트하고 복원하기](docs/setup.md#기존-프로젝트-업데이트)
-
-1. **한 번 설치합니다.** [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)를 열고 **한국어 → 설치 시작**를 선택하세요. ↑↓로 이동하고 Enter로 선택합니다. 기본 설정에 Codex 스킬과 시작 메뉴 바로가기가 포함됩니다.
-2. **프로젝트마다 등록합니다.** 작업을 저장하고 대상 프로젝트를 닫습니다. 시작 메뉴에서 **UnityPilot**을 열고 프로젝트를 선택하세요. 목록에 없다면 **프로젝트 추가**를 누르세요. **브리지 설치 → Standard → 적용**을 선택합니다.
-3. **연결을 확인합니다.** Unity에서 프로젝트를 열고 컴파일이 끝나면 **Tools → UnityPilot → Check connection**을 실행합니다. 표시된 프로젝트 경로와 에디터 PID를 확인하세요.
-4. **프로젝트 폴더에서 새 Codex 세션을 열고** 아래 요청을 붙여 넣으세요.
+1. **PC에서 한 번** · Setup을 열고 **한국어 → 설치 시작**을 선택합니다. ↑↓로 이동하고 Enter로 선택하세요. Codex 스킬과 시작 메뉴 바로가기가 기본 선택됩니다.
+2. **프로젝트마다** · 작업을 저장하고 Unity에서 대상 프로젝트를 닫습니다. 시작 메뉴의 **PlayModeKit**에서 `/`로 프로젝트를 찾거나 **프로젝트 추가**에 폴더를 끌어놓습니다. **브리지 설치**에서 개인용은 **개인 프로젝트**, 팀용은 **팀 프로젝트**를 고르고 **적용**합니다.
+3. **연결 확인** · **Unity 열고 연결 확인**을 누릅니다. 컴파일이 끝나면 경로와 에디터 PID, 인증과 메인 스레드 응답을 확인하세요. Unity의 **Tools → PlayModeKit → Check connection**에서도 검사할 수 있습니다.
+4. **첫 검증** · 프로젝트 폴더에서 새 Codex 세션을 열고 아래처럼 요청하세요.
 
 ```text
-$unitypilot으로 현재 프로젝트 경로와 에디터 PID를 확인해 줘.
-Edit Mode라면 컴파일 오류가 없는지 확인하고 5초간 플레이해 봐.
-예외가 발생하면 로그와 화면을 남겨 줘. 이미 플레이 중이면 중지하지 마.
+$playmodekit 현재 프로젝트 경로와 에디터 PID를 확인해 줘.
+Edit Mode라면 컴파일 오류가 없는지 확인한 뒤 5초간 플레이해 봐.
+이미 플레이 중이면 중지하지 말고 관찰만 해 줘. 새 예외가 생기면 로그와 화면을 남겨 줘.
 ```
 
-**Standard**로 편집, 테스트, 런타임 검증을 시작하세요. **Full**은 신뢰한 C# 코드를 에디터에서 직접 실행할 때 필요합니다. Setup 하나에 두 에디션이 모두 들어 있습니다.
+![PlayModeKit에서 Full 1.0.0의 업데이트 가능 여부와 Standard 설치 상태를 확인하는 예시](docs/images/manager-ko.png)
 
-[설치와 첫 검증](docs/setup.md) · [팀 프로젝트의 Git 설치](docs/setup.md#팀-프로젝트와-포터블-설치) · [제거와 복원](docs/setup.md#중지와-제거) · [SHA-256](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/SHA256SUMS)
+**어떤 설치를 고를까요?** 편집, 테스트, 런타임 검증에는 **Standard**면 충분합니다. 개인용은 이 PC의 경로를 기록합니다. 팀용은 Git으로 버전을 고정해 다른 PC에서도 같은 패키지를 받습니다. **Full**은 신뢰하는 C# 코드를 에디터에서 직접 실행할 때 선택하세요.
+
+**UnityPilot을 사용 중이라면** 새 Setup으로 사용자 설치 후 프로젝트를 선택하세요. **에디션 유지 업데이트**로 Full 1.0.0도 전환할 수 있습니다. 이전 CLI와 스킬은 보존됩니다. [기존 설치 이전과 복원](docs/setup.md#기존-프로젝트-업데이트) · [팀의 Git 설치](docs/setup.md#팀-프로젝트와-포터블-설치) · [제거](docs/setup.md#중지와-제거)
 
 ## 어떤 도구를 선택할까
 
@@ -48,7 +48,7 @@ Edit Mode라면 컴파일 오류가 없는지 확인하고 5초간 플레이해 
 
 ### 같은 에디터에서 얼마나 걸렸나
 
-아래 표는 v1.2.0에서 측정한 비교 기록입니다. [v1.3.0 검증 결과](docs/verification.md)도 확인할 수 있습니다.
+아래는 이전 이름인 UnityPilot v1.2.0의 측정 기록입니다. v1.4.0의 성능 향상률로 해석할 수 없습니다. [v1.4.0 검증 결과](docs/verification.md)도 확인할 수 있습니다.
 
 Windows x64, Unity 6000.6.10f1에서 **재생·컴파일 상태를 읽는 시간**을 측정했습니다. 시간은 각각 180회의 중앙값이고 크기는 CLI 실행 파일만 비교했습니다.
 
@@ -62,7 +62,7 @@ Codex가 셸 명령을 한 번씩 실행할 때 UnityPilot의 조회 시간은 i
 
 [측정 조건과 장단점](docs/comparison.md) · [전체 표본](docs/results/comparison.json) · [재현 방법](tests/compare/README.md)
 
-## UnityPilot으로 검증할 수 있는 것
+## PlayModeKit으로 검증할 수 있는 것
 
 | 질문 | 확인 방법 |
 |---|---|
@@ -75,9 +75,10 @@ Codex가 셸 명령을 한 번씩 실행할 때 UnityPilot의 조회 시간은 i
 
 ## 문서와 다운로드
 
-- **Codex** · [스킬](skills/unitypilot/SKILL.md) · [CLI와 자동화](docs/cli.md) · [프로젝트 전용 도구 추가](docs/extensions.md)
+- **Codex** · [스킬](skills/playmodekit/SKILL.md) · [CLI와 자동화](docs/cli.md) · [프로젝트 전용 도구 추가](docs/extensions.md)
 - **검증** · [런타임 계획](docs/runtime.md) · [기본판 47개와 Full 43개 통합 검사](docs/verification.md) · [소스 빌드](docs/verification.md#소스에서-재현)
-- **포터블** · [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Full-win-x64.zip) · [릴리스](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.3.0)
+- **포터블** · [Standard ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Full-win-x64.zip) · [릴리스](https://github.com/jhi-sys/PlayModeKit/releases/tag/v1.4.0)
+- **참여** · [기여 안내](CONTRIBUTING.md) · [비공개 보안 제보](SECURITY.md)
 
 <details>
 <summary>선택 사항 · 프로젝트의 AGENTS.md에 사용 지침 추가</summary>
@@ -87,7 +88,7 @@ Codex가 셸 명령을 한 번씩 실행할 때 UnityPilot의 조회 시간은 i
 ```markdown
 ## Unity development
 
-- Use the unitypilot skill for Unity Editor operations.
+- Use the playmodekit skill for Unity Editor operations.
 - Confirm the project path and inspect the current state before editing.
 - Verify compilation and test the changed behavior in Play Mode.
 - Preserve Play Mode sessions started by the user.
@@ -98,4 +99,6 @@ Codex가 셸 명령을 한 번씩 실행할 때 UnityPilot의 조회 시간은 i
 
 ---
 
-UnityPilot은 [UnityMCP 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/blob/v4.4.2/README.en.md)의 C# 에디터 브리지를 기반으로 Rust CLI와 런타임 관찰기를 개발한 독립 프로젝트입니다. [MIT](LICENSE) · [출처와 변경 사항](NOTICE.md) · [의존성 라이선스](THIRD_PARTY.md)
+PlayModeKit은 [UnityMCP 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/blob/v4.4.2/README.en.md)의 C# 에디터 브리지를 기반으로 Rust CLI와 런타임 관찰기를 개발한 독립 프로젝트입니다. [MIT](LICENSE) · [출처와 변경 사항](NOTICE.md) · [의존성 라이선스](THIRD_PARTY.md)
+
+PlayModeKit is not sponsored by or affiliated with Unity Technologies or its affiliates. Unity is a trademark or registered trademark of Unity Technologies or its affiliates in the U.S. and elsewhere.

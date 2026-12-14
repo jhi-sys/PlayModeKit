@@ -11,7 +11,7 @@ use std::{
 };
 type Result<T> = std::result::Result<T, String>;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CLI: &str = "unitypilot.exe";
+const CLI: &str = "playmodekit.exe";
 const FOOTER: &[u8] = b"UPSET120";
 const STD: &str = "standard";
 const FULL: &str = "full";
@@ -22,7 +22,7 @@ fn user_home() -> Result<PathBuf> {
     env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
-        .map(|p| p.join("Programs").join("UnityPilot"))
+        .map(|p| p.join("Programs").join("PlayModeKit"))
         .ok_or("LOCALAPPDATA unavailable".into())
 }
 struct Bundle(PathBuf);
@@ -52,7 +52,7 @@ impl Bundle {
         let table: std::collections::BTreeMap<String, (usize, usize)> =
             serde_json::from_slice(body.get(4..header).ok_or(damaged)?).map_err(|_| damaged)?;
         let dir = env::temp_dir().join(format!(
-            "UnityPilot-{}-{}",
+            "PlayModeKit-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -143,6 +143,8 @@ fn deploy(exe: &Path, bundle: Option<&Bundle>, skill: bool, shortcut: bool) -> R
 mod dashboard;
 #[path = "manager/preferences.rs"]
 mod preferences;
+#[path = "../team.rs"]
+mod team;
 #[path = "manager/terminal.rs"]
 mod term;
 #[path = "manager/view.rs"]
@@ -243,7 +245,7 @@ impl Ui {
         })
     }
     fn show(&self, msg: &str) {
-        self.menu("UnityPilot", msg, &[self.t("확인", "OK")]);
+        self.menu("PlayModeKit", msg, &[self.t("확인", "OK")]);
     }
     fn yes(&self, title: &str, msg: &str, action: &str) -> bool {
         self.menu(title, msg, &[self.t("취소", "Cancel"), action]) == Some(1)
@@ -277,59 +279,115 @@ impl Ui {
         };
         self.show(&format!("{hint}\n{e}"));
     }
-    fn test(&self, root: &Path, wait: bool) -> Result<()> {
-        let start = Instant::now();
+    fn test(&self, root: &Path, mut wait: bool) -> Result<()> {
         loop {
-            self.page(
-                self.t("연결 확인", "Connection"),
-                &format!("{}\n{}s    Esc", root.display(), start.elapsed().as_secs()),
+            let start = Instant::now();
+            let response = loop {
+                let mut frame = Screen::new(self.t("연결 진단", "Connection diagnostics"))
+                    .with_text(root.display().to_string());
+                frame.row(
+                    Row::new(self.t("에디터 응답 대기", "Waiting for the Editor"))
+                        .tag(format!("{} s", start.elapsed().as_secs()), Iris),
+                );
+                frame.footer(self.t("Esc  돌아가기", "Esc  Back"));
+                self.draw(&frame, &mut Cursor::default());
+                match call(&self.cli, Some(root), &["health", "--check"]) {
+                    Err(e)
+                        if wait
+                            && start.elapsed().as_secs() < 120
+                            && !e.starts_with("incompatible") =>
+                    {
+                        for _ in 0..10 {
+                            if term::pending() && term::key() == Key::Back {
+                                return Ok(());
+                            }
+                            thread::sleep(Duration::from_millis(100));
+                        }
+                    }
+                    other => break other,
+                }
+            };
+            let data = self.scan(Some(root))?;
+            let p = &data["projects"][0];
+            let mut screen = Screen::new(self.t("연결 진단", "Connection diagnostics"));
+            self.status(&mut screen, &data["system"], false);
+            if let Ok(h) = &response
+                && h["verified"] == true
+            {
+                screen.title = self
+                    .t("✓  실시간 연결 확인", "✓  Connection verified")
+                    .into();
+                screen.row(
+                    Row::new(dashboard::name(root)).tag(format!("{} ms", h["roundTripMs"]), Mint),
+                );
+                screen.row(
+                    Row::new(format!("Unity {}", text(&h["unity"])))
+                        .tag(format!("PID {}", h["pid"]), Dim),
+                );
+                screen.row(
+                    Row::new(format!(
+                        "{}  {}",
+                        text(&h["edition"]),
+                        text(&h["bridgeVersion"])
+                    ))
+                    .tag(format!("{} tools", h["toolCount"]), Iris),
+                );
+                screen.row(
+                    Row::new(self.t("인증 · 메인 스레드", "Auth · main thread"))
+                        .tag(self.t("응답 확인", "Verified"), Mint),
+                );
+                let skill = if data["system"]["skill"]["state"] == "installed" {
+                    self.t(
+                        "새 Codex 세션에서 $playmodekit 으로 이 프로젝트 상태를 확인해 줘",
+                        "In a new Codex session try $playmodekit check this project.",
+                    )
+                } else {
+                    self.t(
+                        "Codex 스킬은 글로벌 설정에서 확인하세요.",
+                        "Check the Codex skill in User setup.",
+                    )
+                };
+                screen.body = format!("{}\n\n{skill}", text(&h["path"]));
+                screen.push(Row::new(self.t("확인", "OK")));
+                self.choose(&screen, &mut Cursor::default());
+                return Ok(());
+            }
+            let reason = response.err().unwrap_or_else(|| "unverified".into());
+            let tip = if reason.starts_with("incompatible") || p["mismatch"] == true {
+                self.t(
+                    "저장 후 Unity를 다시 여세요. CLI와 패키지 버전이 다르면 해당 버전을 맞추세요.",
+                    "Save and reopen Unity. Check that the CLI and bridge releases match.",
+                )
+            } else if reason.starts_with("busy") {
+                self.t(
+                    "컴파일 완료 후 열린 대화상자를 닫고 다시 검사하세요.",
+                    "Wait for compilation and close any pending Editor dialog.",
+                )
+            } else if p["upmSource"] == "git" {
+                self.t(
+                    "Git 설치와 Unity의 패키지 해석 결과를 확인하세요.",
+                    "Check Git on PATH and package resolution in Unity.",
+                )
+            } else {
+                self.t("대상 프로젝트에서 Tools → PlayModeKit을 확인하고 컴파일 완료 후 다시 검사하세요.","Check Tools → PlayModeKit in the target project and retry after compilation.")
+            };
+            screen.row(
+                Row::new(self.t("메인 스레드", "Main thread"))
+                    .tag(self.t("미확인", "Not verified"), Rose),
             );
-            match call(&self.cli, Some(root), &["health", "--check"]) {
-                Ok(h) => {
-                    let mut done =
-                        Screen::new(self.t("✓  실시간 연결 확인", "✓  Connection verified"));
-                    done.row(
-                        Row::new(dashboard::name(root))
-                            .tag(format!("{} ms", h["roundTripMs"]), Mint),
-                    );
-                    done.row(
-                        Row::new(format!("Unity {}", text(&h["unity"])))
-                            .tag(format!("PID {}", h["pid"]), Dim),
-                    );
-                    done.row(
-                        Row::new(format!(
-                            "{}  {}",
-                            text(&h["edition"]),
-                            text(&h["bridgeVersion"])
-                        ))
-                        .tag(format!("{} tools", h["toolCount"]), Iris),
-                    );
-                    done.body=format!("{}\n\n{}",text(&h["path"]),self.t("새 Codex 세션에서 요청해 보세요.\n$unitypilot 으로 현재 프로젝트 상태를 확인해 줘.","Try in a new Codex session.\n$unitypilot check this project's status."));
-                    done.push(Row::new(self.t("확인", "OK")));
-                    self.choose(&done, &mut Cursor::default());
-                    return Ok(());
-                }
-                Err(e)
-                    if !wait
-                        || start.elapsed().as_secs() > 120
-                        || e.starts_with("incompatible") =>
-                {
-                    return Err(e);
-                }
-                _ => (),
+            screen.body = format!("{}\n{tip}\n\n{reason}", root.display());
+            screen.push(Row::new(self.t("다시 검사", "Retry")));
+            screen.push(Row::new(self.t("돌아가기", "Back")));
+            if self.choose(&screen, &mut Cursor::default()) != Some(0) {
+                return Ok(());
             }
-            for _ in 0..10 {
-                if term::pending() && term::key() == Key::Back {
-                    return Ok(());
-                }
-                thread::sleep(Duration::from_millis(100));
-            }
+            wait = false;
         }
     }
 
     fn verify_removal(&self, root: &Path) -> Result<()> {
-        if self.yes("UnityPilot",&format!("{}\n{}",root.display(), self.t("신뢰하는 프로젝트에서만 실행하세요. Unity가 배치 모드로 프로젝트를 열고 패키지와 컴파일을 확인합니다.","Only for trusted projects. Unity will open this project in batch mode to check packages and compilation.")),self.t("Unity에서 확인","Verify in Unity")) {
-            let result=self.working("UnityPilot",self.t("패키지 및 컴파일 확인 중…","Checking package resolution and compilation…"),
+        if self.yes("PlayModeKit",&format!("{}\n{}",root.display(), self.t("신뢰하는 프로젝트에서만 실행하세요. Unity가 배치 모드로 프로젝트를 열고 패키지와 컴파일을 확인합니다.","Only for trusted projects. Unity will open this project in batch mode to check packages and compilation.")),self.t("Unity에서 확인","Verify in Unity")) {
+            let result=self.working("PlayModeKit",self.t("패키지 및 컴파일 확인 중…","Checking package resolution and compilation…"),
             ||call(&self.cli,Some(root),&["uninstall","--verify"]))?;
             self.show(&format!("✓ {}\n{}",self.t("제거 확인 · Unity 컴파일 성공","Removal verified · Unity compilation passed"),text(&result["log"])));
         }
@@ -367,7 +425,7 @@ impl Ui {
         let plan = match preview(&args) {
             Err(e) if e.contains("--adopt") => {
                 if !self.yes(
-                    "UnityPilot",
+                    "PlayModeKit",
                     &format!(
                         "{}\n{}",
                         root.display(),
@@ -407,7 +465,7 @@ impl Ui {
                     "Only restore the previous local dependency. Preserve other changes."
                 )
             );
-            if self.yes("UnityPilot", &desc, self.t("복원", "Restore")) {
+            if self.yes("PlayModeKit", &desc, self.t("복원", "Restore")) {
                 args.extend(["--confirm", text(&plan["planId"])]);
                 call(&self.cli, Some(root), &args)?;
                 self.show(self.t(
@@ -500,9 +558,9 @@ fn run() -> Result<()> {
     if bundle.is_none()
         && exe
             .file_name()
-            .is_none_or(|n| !n.eq_ignore_ascii_case("unitypilot-manager.exe"))
+            .is_none_or(|n| !n.eq_ignore_ascii_case("playmodekit-manager.exe"))
     {
-        return Err("Missing installer payload. Download UnityPilot-Setup.exe again.".into());
+        return Err("Missing installer payload. Download PlayModeKit-Setup.exe again.".into());
     }
     if args == ["--check-bundle"] {
         if bundle.is_none() {
@@ -526,7 +584,7 @@ fn run() -> Result<()> {
     };
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return Err(
-            "This menu needs an interactive terminal. Use unitypilot.exe --help for automation."
+            "This menu needs an interactive terminal. Use playmodekit.exe --help for automation."
                 .into(),
         );
     }

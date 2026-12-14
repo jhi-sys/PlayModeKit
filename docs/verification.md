@@ -2,6 +2,21 @@
 
 Windows x64, Unity 6000.6.10f1, Rust 1.100.1 MSVC, CPU/GPU 카운터를 제공하는 D3D11 에디터를 사용했습니다. 사용자 게임과 분리된 작은 씬에 카메라, 큐브, 입력을 받는 컴포넌트와 uGUI 버튼을 넣었습니다.
 
+## PlayModeKit v1.4.0 검증 결과
+
+| 환경 | 결과 | 확인한 동작 |
+|---|---|---|
+| [Standard](results/standard-1.4.0.json) | 47개 통과 | 인증과 에디터 PID, Play Mode 도메인 재로딩, 게임 이벤트, 예외, 로그, Windows 개발용·일반 빌드 |
+| [Full](results/full-1.4.0.json) | 43개 통과 | Standard와 겹치는 에디터 검사와 Roslyn C# 실행 |
+| Rust | 9개 통과 | 프로젝트 선택, 버전·에디션 판정, 그래프, 오류 변화, manifest 복원, 한글 너비 등 |
+| 설치 | 별도 사용자 환경 | 로컬 Full 1.0.0 감지와 1.4.0 전환, 원본 바이트 복원, 기존 CLI·스킬 보존, Git 주소 고정, 중복 방지, 등록 이전, 미등록 참조 보호 |
+| 제거 | 독립된 A·B 프로젝트 | A에서 실제 제거 후 패키지 해석과 재컴파일, B에서 인증된 상태 조회 |
+| 키보드 | Windows 가상 터미널 | 언어 전환, 좁은 창, 검색, 한글 경로, 취소, 에디션 유지 업데이트, 복원, 팀 설치와 연결 진단 |
+
+[예외 발생 예제](../examples/thread.json)에서는 워커 스레드의 오류를 의도적으로 발생시켜 로그와 [실패 시점의 화면](results/failure-1.4.0.png)을 확인했습니다. 런타임 동작을 검사하는 [이동 예제](../examples/probe.json)는 입력 이후 들어온 이벤트와 실제 위치 변화를 확인합니다. Windows 개발용 플레이어는 정상 동작과 실패를 모두 검사했습니다. 일반 빌드에서는 관찰기 어셈블리가 빠지는지 검사했습니다.
+
+CLI 파일은 965,120바이트, 관리자는 489,472바이트입니다. 통합 검사 중 다른 에디터가 동시에 실행된 환경에서 상태 조회 30회의 중앙값은 Standard 19.768ms, Full 18.514ms였습니다. [세 도구 비교](comparison.md)는 이전 제품명으로 수행한 v1.2.0의 별도 실험입니다. 위 검사 수에는 공통 항목이 포함되며 사용자 게임, 타 플랫폼 및 Codex의 자연어 이해 성공률은 검증 범위 밖입니다.
+
 ## v1.3.0 검증 결과
 
 | 검사 | 결과 |
@@ -66,6 +81,7 @@ Python 3.11+, MSVC C++ 빌드 도구, Rust stable MSVC와 rustfmt, clippy가 필
 # 소스 루트
 .\build.ps1
 # Rust가 없으면 .\build.ps1 -Bootstrap 으로 이 폴더 아래에 도구를 설치할 수 있습니다.
+python tests/package.py
 python tests/install.py
 python tests/updates.py
 $editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe'
@@ -78,6 +94,6 @@ python tests/e2e.py --unity $editor --full
 
 `tests/lifecycle.py`는 `.build/ab-*`에 새 프로젝트 두 개를 만듭니다. 자동 제거 검사는 기본 Unity Hub 위치의 6000.6.10f1을 사용합니다. 에디터 없이 설치만 검증하려면 `python tests/lifecycle.py`를 실행하세요.
 
-`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.3.0`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
+`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.4.0`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
 
 프로파일을 다시 측정하려면 기본판 테스트 프로젝트를 Unity로 연 뒤 테스트 씬을 활성화하고 Edit Mode에서 `python tests/measure.py`를 실행합니다. 결과는 `.build/project-artifacts` 아래에 생성됩니다. GUI 장치가 없는 에디터는 첫 Play 전환에서 그래픽 오류를 기록할 수 있어 D3D11을 사용했습니다. 개발용 플레이어의 `--headless` 검사는 별도로 통과했습니다.

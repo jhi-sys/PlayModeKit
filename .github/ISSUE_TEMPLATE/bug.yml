@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a reproducible problem with setup, editing or verification.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep tokens, full paths, raw logs, game projects and private images out of public issues.
+        [Report security problems privately](https://github.com/jhi-sys/PlayModeKit/security/advisories/new).
+  - type: textarea
+    id: versions
+    attributes:
+      label: Environment
+      description: Windows, Unity, CLI and bridge versions, Standard or Full, Setup, ZIP or Git.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps in a disposable project
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual results
+      description: Include only a short redacted error or a CLI error code.
+    validations:
+      required: true

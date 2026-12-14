@@ -56,7 +56,7 @@ mod platform {
                     || SetConsoleMode(output, old_out | 4) == 0
                 {
                     return Err(
-                        "Open UnityPilot in Windows Terminal or use unitypilot.exe --help."
+                        "Open PlayModeKit in Windows Terminal or use playmodekit.exe --help."
                             .to_owned(),
                     );
                 }

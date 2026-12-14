@@ -10,10 +10,10 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["package"]["version"]
-SETUP = ROOT / "dist" / ("v" + VERSION) / "UnityPilot-Setup.exe"
+SETUP = ROOT / "dist" / ("v" + VERSION) / "PlayModeKit-Setup.exe"
 KEY = "dev.unitypilot.bridge"
 REL = Path("Packages") / KEY
-PROBE = ROOT / "target/release/unitypilot.exe"
+PROBE = ROOT / "target/release/playmodekit.exe"
 
 
 def write(file, data):
@@ -44,11 +44,11 @@ def project(path, uri):
     return m
 
 
-with tempfile.TemporaryDirectory(prefix="UnityPilot update ") as temp:
+with tempfile.TemporaryDirectory(prefix="PlayModeKit update ") as temp:
     w = Path(temp)
-    user = w / "local/Programs/UnityPilot"
-    cli = user / "unitypilot.exe"
-    skill = w / "codex/skills/unitypilot"
+    user = w / "local/Programs/PlayModeKit"
+    cli = user / "playmodekit.exe"
+    skill = w / "codex/skills/playmodekit"
     env = dict(
         os.environ,
         LOCALAPPDATA=str(w / "local"),
@@ -84,17 +84,17 @@ with tempfile.TemporaryDirectory(prefix="UnityPilot update ") as temp:
         assert not p.returncode, (p.stdout, p.stderr)
 
     portable = w / "Portable"
-    old = portable / "unitypilot.exe"
+    old = portable / "playmodekit.exe"
     package(portable / REL)
     # This is deliberately not executable. Discovery must read metadata only.
     old.write_bytes(b"do not execute")
-    shutil.copytree(ROOT / "skills/unitypilot", portable / "skills/unitypilot")
-    shutil.copytree(portable / "skills/unitypilot", skill)
+    shutil.copytree(ROOT / "skills/playmodekit", portable / "skills/playmodekit")
+    shutil.copytree(portable / "skills/playmodekit", skill)
     template = (skill / "SKILL.md").read_bytes()
     (skill / "SKILL.md").write_bytes(
-        template.replace(b"'unitypilot.exe'", f"'{old}'".encode())
+        template.replace(b"'playmodekit.exe'", f"'{old}'".encode())
     )
-    (skill / ".unitypilot-install").write_text(str(old))
+    (skill / ".playmodekit-install").write_text(str(old))
     full = w / "Full archive" / REL
     package(full, full=True)
     a, b = w / "A/테스트", w / "B/테스트"
@@ -140,7 +140,7 @@ with tempfile.TemporaryDirectory(prefix="UnityPilot update ") as temp:
         and (skill / "SKILL.md").read_bytes() == b"local edits"
     )
     (skill / "SKILL.md").write_bytes(
-        template.replace(b"'unitypilot.exe'", f"'{old}'".encode())
+        template.replace(b"'playmodekit.exe'", f"'{old}'".encode())
     )
     setup()
     assert ma.read_bytes() == initial and mb.read_bytes() == other
@@ -228,6 +228,55 @@ with tempfile.TemporaryDirectory(prefix="UnityPilot update ") as temp:
 
     def preview():
         return run("uninstall", "--global", "--dry-run", exe=PROBE)
+
+    team = w / "Shared"
+    mt = project(team, "")
+    clean = b'\xef\xbb\xbf{\r\n "dependencies": {"other":"1.0.0"}\r\n}'
+    mt.write_bytes(clean)
+    pin = f"https://github.com/jhi-sys/PlayModeKit.git?path=/Packages/{KEY}#v{VERSION}"
+    run("install", "--team", error="usage")
+    for extra in (["--replace"], ["--update"], ["--edition", "full"]):
+        run("install", "--team", *extra, root=team, error="usage")
+    for existing in (a, git, embedded):
+        run("install", "--team", root=existing, error="conflict")
+    tlock = team / "Temp/UnityLockfile"
+    tlock.touch()
+    run("install", "--team", root=team, error="busy")
+    tlock.unlink()
+    assert mt.read_bytes() == clean
+    install = run(
+        "install",
+        "--team",
+        "--expect",
+        scan(team)["projects"][0]["revision"],
+        root=team,
+    )
+    assert (
+        install["edition"] == "standard"
+        and Path(install["backup"]).read_bytes() == clean
+    )
+    pinned = mt.read_bytes()
+    assert json.loads(pinned)["dependencies"] == {"other": "1.0.0", KEY: pin}
+    assert (
+        not run("install", "--team", root=team)["changed"] and mt.read_bytes() == pinned
+    )
+    row = scan(team)["projects"][0]
+    assert row["state"] == "external" and row["upmSource"] == "git"
+    assert row["requestedVersion"] == VERSION and not row["resolvedCommit"]
+    for entry, expected in [(pin + "-other", None), (pin, "a" * 40)]:
+        write(
+            mt.with_name("packages-lock.json"),
+            {
+                "dependencies": {
+                    KEY: {"version": entry, "source": "git", "hash": "a" * 40}
+                }
+            },
+        )
+        assert scan(team)["projects"][0]["resolvedCommit"] == expected
+    assert preview()["canRemove"]
+    print(
+        "PASS Team Git pin, no overwrite, matching lock only, idempotence and independent removal"
+    )
 
     # A manually copied file: entry is still a real reference. A separate
     # portable package must not pin this machine's user installation.

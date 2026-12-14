@@ -7,7 +7,7 @@ using UnityPilot.Editor.Settings;
 namespace UnityPilot.Editor.Core
 {
     /// <summary>
-    /// Manages services and their dependencies throughout the UnityPilot system.
+    /// Manages services and their dependencies throughout the PlayModeKit system.
     /// </summary>
     internal sealed class McpServiceManager
     {

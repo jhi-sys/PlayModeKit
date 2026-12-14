@@ -42,10 +42,10 @@ fn rows(data: &Value) -> &[Value] {
 }
 
 impl Ui {
-    fn scan(&self, project: Option<&Path>) -> Result<Value> {
+    pub(super) fn scan(&self, project: Option<&Path>) -> Result<Value> {
         call(&self.probe, project, &["projects", "--discover"])
     }
-    fn status(&self, s: &mut Screen, system: &Value, setup: bool) {
+    pub(super) fn status(&self, s: &mut Screen, system: &Value, setup: bool) {
         let ver = &system["cliVersion"];
         let (tag, tone) = if ver == VERSION {
             (VERSION.to_owned(), Mint)
@@ -97,6 +97,12 @@ impl Ui {
         loop {
             let mut s = Screen::new(title);
             self.status(&mut s, system, codex);
+            if let Some(v) = system["legacyCliVersion"].as_str() {
+                s.row(Row::new("UnityPilot").tag(
+                    format!("{}  {v}", self.t("기존 설치 유지", "Kept separately")),
+                    Dim,
+                ));
+            }
             s.row(Row::new(self.t("설치 위치", "Location")).tag(
                 view::tail(
                     &user_home()?.display().to_string(),
@@ -110,6 +116,12 @@ impl Ui {
                     "Each project keeps its current package.",
                 )
                 .into();
+            if system["legacySkill"] == true && codex {
+                s.body.push_str(self.t(
+                    "\n기존 스킬은 유지됩니다. 새 세션에서 $playmodekit 을 사용하세요.",
+                    "\nKeep the old skill. Use $playmodekit in a new session.",
+                ));
+            }
             s.push(
                 Row::new(if updating {
                     self.t("선택한 항목 적용", "Apply changes")
@@ -132,8 +144,8 @@ impl Ui {
             if allowed {
                 s.push(
                     Row::new(format!("{}  Codex Skill", tick(codex))).hint(self.t(
-                        "새 Codex 세션에서 $unitypilot 사용",
-                        "Use $unitypilot in a new Codex session",
+                        "새 Codex 세션에서 $playmodekit 사용",
+                        "Use $playmodekit in a new Codex session",
                     )),
                 );
             } else {
@@ -149,8 +161,8 @@ impl Ui {
                     self.t("시작 메뉴 바로가기", "Start menu shortcut")
                 ))
                 .hint(self.t(
-                    "시작 메뉴에서 UnityPilot 검색",
-                    "Search for UnityPilot in Start",
+                    "시작 메뉴에서 PlayModeKit 검색",
+                    "Search for PlayModeKit in Start",
                 )),
             );
             s.footer(self.t(
@@ -190,6 +202,11 @@ impl Ui {
             return Err("Installation incomplete. Run Setup to repair.".into());
         }
         preferences::remember(self.ko, None);
+        for p in rows(&after) {
+            if p["online"] == true && p["source"] == "local" && p["managed"] != true {
+                preferences::remember(self.ko, Some(Path::new(text(&p["path"]))));
+            }
+        }
         let mut s = Screen::new(self.t("✓  설치 완료", "✓  Installed"));
         self.status(&mut s, check, false);
         s.body = self
@@ -325,37 +342,60 @@ impl Ui {
         let edition = if update {
             text(old)
         } else {
-            let mut screen = Screen::new(self.t("에디션 선택", "Choose edition"));
+            let fresh = p["source"].is_null();
+            let mut screen = Screen::new(if fresh {
+                self.t("프로젝트 설치 방식", "Project setup")
+            } else {
+                self.t("에디션 선택", "Choose edition")
+            });
             let mut kinds = Vec::new();
-            for (id, label, hint) in [
+            for (id, label, tag, hint, tone) in [
                 (
                     STD,
-                    self.t("기본 기능 · 권장", "Essentials · recommended"),
+                    if fresh {
+                        self.t("개인 프로젝트", "Personal project")
+                    } else {
+                        "Standard"
+                    },
+                    self.t("Standard · 권장", "Standard · recommended"),
                     self.t(
-                        "실시간 로그, 테스트, 장면 및 플레이 모드 제어",
-                        "Logs, tests, scenes and Play Mode",
+                        "오프라인 설치 · 이 PC의 절대 경로를 사용합니다.",
+                        "Offline · uses an absolute path on this PC.",
                     ),
+                    Mint,
+                ),
+                (
+                    "git",
+                    self.t("팀 프로젝트", "Team project"),
+                    "Standard · Git",
+                    self.t(
+                        "버전 태그 고정 · 팀원 모두 Git이 필요합니다.",
+                        "Pinned release · requires Git for each teammate.",
+                    ),
+                    Iris,
                 ),
                 (
                     FULL,
-                    self.t("C# 코드 실행 포함", "Includes C# execution"),
+                    if fresh {
+                        self.t("개인 프로젝트 · C# 실행", "Personal · C# execution")
+                    } else {
+                        "Full"
+                    },
+                    "Full",
                     self.t(
-                        "신뢰하는 프로젝트에서만 사용하세요.",
-                        "Only use with trusted projects.",
+                        "신뢰하는 코드만 실행하세요. 이 PC의 절대 경로를 사용합니다.",
+                        "Trusted code only · uses an absolute path on this PC.",
                     ),
+                    Gold,
                 ),
             ] {
-                if system["editions"][id] == VERSION {
+                if (id == "git" && fresh) || (id != "git" && system["editions"][id] == VERSION) {
                     kinds.push(id);
-                    screen.push(
-                        Row::new(if id == STD { "Standard" } else { "Full" })
-                            .tag(label, if id == STD { Mint } else { Gold })
-                            .hint(hint),
-                    );
+                    screen.push(Row::new(label).tag(tag, tone).hint(hint));
                 }
             }
             if kinds.is_empty() {
-                return Err("Run UnityPilot-Setup.exe".into());
+                return Err("Run PlayModeKit-Setup.exe".into());
             }
             let mut cur = Cursor {
                 at: kinds.iter().position(|k| old == *k).unwrap_or(0),
@@ -377,15 +417,23 @@ impl Ui {
         } else {
             String::new()
         };
-        let msg=format!("{}\n{from}{to} {VERSION}\n\n{}",root.display(),self.t(
-            "Packages/manifest.json의 UnityPilot 항목만 변경합니다. 현재 파일은 프로젝트 밖에 백업합니다.",
-            "Only change the UnityPilot entry in Packages/manifest.json. Save a backup outside this project."));
+        let msg = if edition == "git" {
+            format!("{}\nStandard  {VERSION}  ·  Git\n{}\n\n{}",root.display(),team::url(),
+                self.t("manifest에 공유 주소를 기록합니다. Unity에서 Git으로 내려받은 후 연결을 확인하세요.",
+                "Write the shared URL to the manifest. Let Unity fetch it with Git, then check the connection."))
+        } else {
+            format!("{}\n{from}{to} {VERSION}\n\n{}",root.display(),self.t(
+            "manifest에 이 PC의 절대 경로를 기록합니다. 팀 저장소에 공유하지 마세요. 원본은 프로젝트 밖에 백업합니다.",
+            "Writes a path specific to this PC. Keep it out of shared commits. The original is backed up outside the project."))
+        };
         if !self.yes(name(root), &msg, action) {
             return Ok(());
         }
         let mut args = vec!["install", "--expect", text(&p["revision"])];
         if update {
             args.push("--update")
+        } else if edition == "git" {
+            args.push("--team");
         } else {
             args.extend(["--edition", edition]);
             if p["source"] == "local" {
@@ -396,10 +444,22 @@ impl Ui {
         let applied = call(&self.cli, Some(root), &args)?;
         let check = self.scan(Some(root))?;
         let now = &check["projects"][0];
-        if now["edition"] != edition || now["version"] != VERSION {
+        if edition == "git" {
+            if now["upmSource"] != "git"
+                || now["requestedVersion"] != VERSION
+                || applied["package"] != team::url()
+            {
+                return Err("Check the Git dependency and recovery copy.".into());
+            }
+        } else if now["edition"] != edition || now["version"] != VERSION {
             return Err("Check the package version and recovery copy.".into());
         }
-        let mut s = Screen::new(if applied["manifestChanged"] == true {
+        let mut s = Screen::new(if edition == "git" {
+            self.t(
+                "✓  Git 주소 저장 · Unity에서 확인 대기",
+                "✓  Git URL saved · check in Unity",
+            )
+        } else if applied["manifestChanged"] == true {
             self.t("✓  패키지 연결 변경 완료", "✓  Package updated")
         } else {
             self.t("✓  이미 설치됨", "✓  Already installed")
@@ -499,6 +559,12 @@ impl Ui {
                 self.connection(p).to_owned()
             };
             s.row(Row::new("Unity").tag(running, if p["mismatch"] == true { Rose } else { Ink }));
+            if let Some(hash) = p["resolvedCommit"].as_str() {
+                s.row(
+                    Row::new(self.t("확인된 커밋", "Resolved commit"))
+                        .tag(&hash[..hash.len().min(10)], Iris),
+                );
+            }
             if p["source"] == "local" {
                 let registered = p["managed"] == true;
                 s.row(Row::new(self.t("설치 기록", "Install record")).tag(
@@ -660,6 +726,14 @@ impl Ui {
                     Rose,
                 );
             }
+            if ready && closed && (local || state == "external") {
+                add(
+                    Health,
+                    self.t("연결 진단", "Connection diagnostics"),
+                    "health",
+                    Dim,
+                );
+            }
             add(Refresh, self.t("새로고침", "Refresh"), "R", Dim);
             s.footer(self.t(
                 "↑↓ 이동   Enter 선택   R 새로고침   Esc 뒤로",
@@ -705,8 +779,8 @@ impl Ui {
             match self.choose(&s,&mut Cursor::default()){
                 Some(0)=>{self.ko = !self.ko; preferences::remember(self.ko,None);}
                 Some(1)=>self.show(self.t(
-                    "1  글로벌 설치에서 CLI와 Codex 스킬을 설정합니다.\n2  Unity에서 저장 후 닫고, 목록에서 프로젝트를 선택하세요. 없으면 폴더 경로를 추가하세요.\n3  설치 또는 업데이트 후 Unity를 열고 연결을 확인하세요.\n4  프로젝트에서 새 Codex 세션을 열고 요청해 보세요.\n\n$unitypilot 으로 현재 상태를 확인해 줘.\n\n버전은 로컬 파일 기준입니다. 새 버전은 최신 Setup으로 설치하세요.",
-                    "1  Install the user CLI and Codex skill.\n2  Save and close Unity. Select your project or add its folder.\n3  Install or update the bridge, reopen Unity and run a connection check.\n4  Open a new Codex session in this project and try\n\n$unitypilot check this project's status.\n\nVersions come from local files. Download a newer Setup for new releases.")),
+                    "1  글로벌 설치에서 CLI와 Codex 스킬을 설정합니다.\n2  Unity에서 저장 후 닫고, 목록에서 프로젝트를 선택하세요. 없으면 폴더 경로를 추가하세요.\n3  설치 또는 업데이트 후 Unity를 열고 연결을 확인하세요.\n4  프로젝트에서 새 Codex 세션을 열고 요청해 보세요.\n\n$playmodekit 으로 현재 상태를 확인해 줘.\n\n버전은 로컬 파일 기준입니다. 새 버전은 최신 Setup으로 설치하세요.",
+                    "1  Install the user CLI and Codex skill.\n2  Save and close Unity. Select your project or add its folder.\n3  Install or update the bridge, reopen Unity and run a connection check.\n4  Open a new Codex session in this project and try\n\n$playmodekit check this project's status.\n\nVersions come from local files. Download a newer Setup for new releases.")),
                 Some(2)=>return self.remove_user(&self.probe),
                 _=>return Ok(false)
             }
@@ -732,7 +806,7 @@ impl Ui {
             self.ko = index == 0;
         }
         self.page(
-            "UnityPilot",
+            "PlayModeKit",
             self.t("프로젝트를 찾고 있습니다…", "Finding projects…"),
         );
         let mut inventory = self.scan(None)?;
@@ -918,7 +992,7 @@ impl Ui {
                     continue;
                 }
                 Key::Char('r' | 'R') => {
-                    self.page("UnityPilot", self.t("다시 확인 중…", "Refreshing…"));
+                    self.page("PlayModeKit", self.t("다시 확인 중…", "Refreshing…"));
                     Ok(false)
                 }
                 Key::Enter | Key::Right | Key::Char(' ') => {
@@ -931,20 +1005,6 @@ impl Ui {
                         self.options()
                     } else if i == setup_index {
                         let result = self.setup(exe, bundle, sys);
-                        if matches!(result, Ok(true)) {
-                            // Keep legacy editor-only paths available after closing Unity.
-                            for p in &projects {
-                                if p["online"] == true
-                                    && p["source"] == "local"
-                                    && p["managed"] != true
-                                {
-                                    preferences::remember(
-                                        self.ko,
-                                        Some(Path::new(text(&p["path"]))),
-                                    );
-                                }
-                            }
-                        }
                         result.map(|_| false)
                     } else {
                         let root = if i == start + projects.len() {

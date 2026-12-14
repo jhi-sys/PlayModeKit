@@ -1,11 +1,11 @@
 ---
-name: unitypilot
-description: Use UnityPilot for projects with dev.unitypilot.bridge, or on request. Operate Unity from Codex CLI, inspect scenes, edit objects and verify gameplay with logs and screenshots.
+name: playmodekit
+description: Use PlayModeKit for projects with dev.unitypilot.bridge, or on request. Operate Unity from Codex CLI, inspect scenes, edit objects and verify gameplay with logs and screenshots.
 ---
 
-# UnityPilot
+# PlayModeKit
 
-In PowerShell, set `$u = 'unitypilot.exe'` in each invocation. Work inside the intended Unity project or put `--project 'D:\Game'` before the command. Use `& $u --project 'D:\Game' projects --discover` to identify legacy local installs, the skill target and package versions without editing files. Use `& $u projects --installed` for registration and `& $u projects` for running Editors. Verify the target with `& $u health --check` when readiness is unclear. A successful check requires `verified: true`. Check the path, version and edition. Report missing or incompatible dependencies. Install, update, switch or detach only on request. For an older local package, an explicit `--project 'D:\Game' install --update` keeps its edition. Save and close the project first. Always specify the project for removal. Inspect `uninstall --dry-run` before using its plan ID. Treat an offline Editor as unverified.
+In PowerShell, set `$u = 'playmodekit.exe'` in each invocation. Work inside the intended Unity project or put `--project 'D:\Game'` before the command. Use `& $u --project 'D:\Game' projects --discover` to identify legacy local installs, the skill target and package versions without editing files. Use `& $u projects --installed` for registration and `& $u projects` for running Editors. Verify the target with `& $u health --check` when readiness is unclear. A successful check requires `verified: true`. Check the path, version and edition. Report missing or incompatible dependencies. Install, update, switch or detach only on request. For an older local package, an explicit `--project 'D:\Game' install --update` keeps its edition. Save and close the project first. Always specify the project for removal. Inspect `uninstall --dry-run` before using its plan ID. Treat an offline Editor as unverified.
 
 ## Common operations
 

@@ -5,8 +5,8 @@ use install::{MARKER, REL, VERSION, skill_dir};
 use lifecycle::{conflict, guard, hash, load, local, save, state};
 use std::process::Command;
 use walkdir::WalkDir;
-const CLI: &str = "unitypilot.exe";
-const MANAGER: &str = "unitypilot-manager.exe";
+const CLI: &str = "playmodekit.exe";
+const MANAGER: &str = "playmodekit-manager.exe";
 const SKILL_FILES: [&str; 4] = [
     "SKILL.md",
     "agents/openai.yaml",
@@ -15,10 +15,24 @@ const SKILL_FILES: [&str; 4] = [
 ];
 
 pub fn home() -> Res<PathBuf> {
-    Ok(local()?.join("Programs").join("UnityPilot"))
+    Ok(local()?.join("Programs").join("PlayModeKit"))
 }
 fn index() -> Res<PathBuf> {
-    Ok(state()?.join("global.json"))
+    // Keep the pre-rename distribution, shortcut and Codex skill independent.
+    Ok(state()?.join("playmodekit-global.json"))
+}
+pub(crate) fn legacy_home() -> Res<PathBuf> {
+    Ok(local()?.join("Programs/UnityPilot"))
+}
+pub(crate) fn legacy_data() -> Res<Value> {
+    load(&state()?.join("global.json"), json!({}))
+}
+pub(crate) fn legacy_file(v: &Value, name: &str) -> Res<PathBuf> {
+    let p = safe(&legacy_home()?, name)?;
+    if v["files"][name] != hash(fs::read(&p).map_err(ioerr)?) {
+        return Err(conflict("Legacy installation changed."));
+    }
+    Ok(p)
 }
 pub(crate) fn data() -> Res<Value> {
     let v = load(&index()?, json!({"files":{},"skills":{},"active":{}}))?;
@@ -54,7 +68,7 @@ pub fn package(kind: &str) -> Res<PathBuf> {
     let v = data()?;
     let dir = v["active"][kind]
         .as_str()
-        .ok_or_else(|| usage("Edition not installed. Run UnityPilot-Setup.exe."))?;
+        .ok_or_else(|| usage("Edition not installed. Run PlayModeKit-Setup.exe."))?;
     let rel = format!("versions/{dir}/{REL}");
     let pkg = safe(&home()?, &rel)?;
     for file in WalkDir::new(&pkg) {
@@ -115,14 +129,20 @@ pub fn dispatch(args: &[String]) -> Option<ExitCode> {
     }
     let root = root.or_else(bridge::local_project)?;
     let rec = lifecycle::record(&root).ok()?;
-    if rec["version"] == VERSION || rec["uri"].is_null() {
+    if rec["version"] == VERSION || rec["uri"].is_null() || rec["external"] == true {
         return None;
     }
     let resolve = || -> Option<PathBuf> {
         let version = rec["version"].as_str()?;
         let edition = rec["edition"].as_str()?;
-        let base = home().ok()?.join("versions");
         let pkg = install::local_package(&root, rec["uri"].as_str()?)?;
+        let old = pkg.starts_with(legacy_home().ok()?);
+        let base = if old {
+            legacy_home().ok()?
+        } else {
+            home().ok()?
+        }
+        .join("versions");
         let name = pkg
             .strip_prefix(&base)
             .ok()?
@@ -133,7 +153,15 @@ pub fn dispatch(args: &[String]) -> Option<ExitCode> {
         if !name.starts_with(&format!("{version}-{edition}")) || pkg != base.join(name).join(REL) {
             return None;
         }
-        registered(&data().ok()?, &format!("versions/{name}/{CLI}")).ok()
+        if old {
+            legacy_file(
+                &legacy_data().ok()?,
+                &format!("versions/{name}/unitypilot.exe"),
+            )
+            .ok()
+        } else {
+            registered(&data().ok()?, &format!("versions/{name}/{CLI}")).ok()
+        }
     };
     let Some(exe) = resolve() else {
         println!(
@@ -166,7 +194,7 @@ fn shortcut_path() -> Res<PathBuf> {
     env::var_os("APPDATA")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
-        .map(|p| p.join("Microsoft/Windows/Start Menu/Programs/UnityPilot.lnk"))
+        .map(|p| p.join("Microsoft/Windows/Start Menu/Programs/PlayModeKit.lnk"))
         .ok_or_else(|| usage("APPDATA must be an absolute path"))
 }
 fn make_shortcut(link: &Path, root: &Path) -> Res<Vec<u8>> {
@@ -192,7 +220,7 @@ fn make_shortcut(link: &Path, root: &Path) -> Res<Vec<u8>> {
             $lnk=$sh.CreateShortcut($env:UP_LINK)
             $lnk.TargetPath=$env:UP_MANAGER
             $lnk.WorkingDirectory=$env:UP_HOME
-            $lnk.Description='UnityPilot'
+            $lnk.Description='PlayModeKit'
             $lnk.Save()
         "#,
         ])
@@ -245,10 +273,10 @@ pub fn preflight(codex: bool, shortcut: bool) -> Res<()> {
                 if name == MARKER {
                     continue;
                 }
-                let src = old.parent().unwrap().join("skills/unitypilot").join(name);
+                let src = old.parent().unwrap().join("skills/playmodekit").join(name);
                 if let Ok(mut bytes) = fs::read_to_string(src) {
                     if name == "SKILL.md" {
-                        bytes = bytes.replace("'unitypilot.exe'", &format!("'{}'", old.display()))
+                        bytes = bytes.replace("'playmodekit.exe'", &format!("'{}'", old.display()))
                     }
                     if fs::read_to_string(&p).ok() == Some(bytes) {
                         continue;
@@ -322,11 +350,11 @@ pub fn activate(base: &Path, kind: &str, codex: bool, shortcut: bool) -> Res<Val
             let mut text = if name == MARKER {
                 path.to_owned()
             } else {
-                fs::read_to_string(base.join("skills/unitypilot").join(name)).map_err(ioerr)?
+                fs::read_to_string(base.join("skills/playmodekit").join(name)).map_err(ioerr)?
             };
             if name == "SKILL.md" {
                 text = text.replace(
-                    "'unitypilot.exe'",
+                    "'playmodekit.exe'",
                     &format!("'{}'", path.replace('\'', "''")),
                 )
             }
@@ -451,7 +479,7 @@ pub fn remove(confirm: Option<String>) -> Res<Value> {
             return Err(err(
                 "busy",
                 format!(
-                    "Close UnityPilot and Unity, then retry from Setup. File in use or read-only: {}",
+                    "Close PlayModeKit and Unity, then retry from Setup. File in use or read-only: {}",
                     display(p)
                 ),
             ));

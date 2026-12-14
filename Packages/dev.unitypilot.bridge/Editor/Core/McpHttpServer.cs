@@ -33,7 +33,7 @@ namespace UnityPilot.Editor.Core
         /// answer for an assembly that is not loaded from a package, and CI checks that it too
         /// stays in step.
         /// </remarks>
-        private const string FallbackVersion = "1.3.1";
+        private const string FallbackVersion = "1.4.0";
 
         internal static string ProtocolVersion
         {
@@ -276,14 +276,14 @@ namespace UnityPilot.Editor.Core
                     Debug.LogWarning(
                         $"[McpHttpServer] Port {this.PreferredPort} was busy, so this Editor is on {this.boundPort}. " +
                         "MCP clients configured for the usual URL will not reach it until the other process " +
-                        "releases the port or an explicit port is set in Preferences > UnityPilot.");
+                        "releases the port or an explicit port is set in Tools > PlayModeKit.");
                 }
             }
             catch (Exception ex)
             {
                 // Roll back — threads/broadcaster failed to start.
                 this.running = false;
-                this.dispatcher.DrainAndFail("UnityPilot server failed to start.");
+                this.dispatcher.DrainAndFail("PlayModeKit server failed to start.");
                 try { this.cancellationTokenSource?.Cancel(); this.cancellationTokenSource?.Dispose(); }
                 catch { }
                 this.cancellationTokenSource = null;
@@ -316,7 +316,7 @@ namespace UnityPilot.Editor.Core
         public void Stop(bool withdrawDescriptor = true)
         {
             this.running = false;  // signals ListenerLoop to exit
-            this.dispatcher.DrainAndFail("UnityPilot server stopped before this work started.");
+            this.dispatcher.DrainAndFail("PlayModeKit server stopped before this work started.");
             this.cancellationTokenSource?.Cancel();
             this.loopWaker.AlwaysOn = false;
 
@@ -354,7 +354,7 @@ namespace UnityPilot.Editor.Core
             // Multi-frame work is driven by EditorApplication.update, which keeps ticking after
             // the listener is gone. Cancelling releases the requests waiting on it, which no
             // longer have a route to answer on.
-            FrameSequencer.CancelAll("UnityPilot server stopped.");
+            FrameSequencer.CancelAll("PlayModeKit server stopped.");
 
             // IMPORTANT: Stop() does NOT touch SessionState.
             // Reload path (OnBeforeAssemblyReload) must preserve WasRunning=true,
@@ -1327,7 +1327,7 @@ namespace UnityPilot.Editor.Core
 
             // Nothing will pump the queue after this point, so release anything still waiting
             // rather than letting those requests block for their full sync window.
-            this.dispatcher.DrainAndFail("UnityPilot server shut down before this work started.");
+            this.dispatcher.DrainAndFail("PlayModeKit server shut down before this work started.");
             GC.SuppressFinalize(this);
         }
     }

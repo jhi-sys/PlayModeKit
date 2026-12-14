@@ -36,7 +36,7 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
         return Err(usage("Scenario must be a JSON object"));
     }
     let dir = env::temp_dir().join(format!(
-        "unitypilot-player-{}-{}",
+        "playmodekit-player-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -93,7 +93,7 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
             let _ = child.kill();
             let _ = child.wait();
             return Err(
-                json!({"code":"timeout","message":"Player exceeded timeout. Use a Development Build with UnityPilot enabled.","log":log}),
+                json!({"code":"timeout","message":"Player exceeded timeout. Use a Development Build with PlayModeKit enabled.","log":log}),
             );
         }
         sleep(Duration::from_millis(60))

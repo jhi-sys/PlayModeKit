@@ -1,7 +1,9 @@
 """Build each release ZIP from a fresh staging tree. Never patch an installed folder."""
+
 import hashlib
 import json
 import shutil
+import subprocess
 import tempfile
 import tomllib
 import zipfile
@@ -10,54 +12,91 @@ import zlib
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-version = tomllib.loads((root / 'Cargo.toml').read_text('utf-8'))['package']['version']
-pkg = Path('Packages/dev.unitypilot.bridge')
-if json.loads((root / pkg / 'package.json').read_text('utf-8'))['version'] != version:
-    raise SystemExit('CLI and bridge versions differ')
-dist = root / 'dist' / ('v' + version)
+version = tomllib.loads((root / "Cargo.toml").read_text("utf-8"))["package"]["version"]
+pkg = Path("Packages/dev.unitypilot.bridge")
+if json.loads((root / pkg / "package.json").read_text("utf-8"))["version"] != version:
+    raise SystemExit("CLI and bridge versions differ")
+dist = root / "dist" / ("v" + version)
 dist.mkdir(exist_ok=True, parents=True)
 hashes = []
-manager = root / 'target/release/unitypilot-manager.exe'
+manager = root / "target/release/playmodekit-manager.exe"
+# Archive only version-controlled inputs. Never sweep a local working directory
+# into a public release. Source downloads without Git use the same file list.
+catalog = root / "scripts/package-files.txt"
+sources = catalog.read_text("utf-8").splitlines()
+if (root / ".git").exists():
+    tracked = set(
+        subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
+        .decode("utf-8")
+        .split("\0")
+    )
+    for member in sources:
+        if member not in tracked:
+            raise SystemExit(f"Untracked release input: {member}")
+for member in sources:
+    f = root / member
+    if not f.is_file() or not f.resolve().is_relative_to(root) or f.is_symlink():
+        raise SystemExit(f"Invalid release input: {member}")
+    if any(s in member for s in ("..", "\\", ":")) or Path(member).is_absolute():
+        raise SystemExit(f"Unsafe release path: {member}")
 # Both installer editions share unchanged files in a single compressed table.
 payload = bytearray()
 index = {}
 offsets = {}
 for full in (False, True):
-    name = 'UnityPilot-' + ('Full-' if full else '') + 'win-x64'
-    archive = dist / (name + '.zip')
+    name = "PlayModeKit-" + ("Full-" if full else "") + "win-x64"
+    archive = dist / (name + ".zip")
     with tempfile.TemporaryDirectory(dir=dist) as temp:
         out = Path(temp) / name
         out.mkdir()
-        shutil.copy2(root / 'target/release/unitypilot.exe', out / 'unitypilot.exe')
+        shutil.copy2(root / "target/release/playmodekit.exe", out / "playmodekit.exe")
         shutil.copy2(manager, out / manager.name)
-        for f in ('LICENSE', 'README.md', 'README.en.md', 'Install-CodexSkill.ps1', 'NOTICE.md', 'THIRD_PARTY.md'):
-            shutil.copy2(root / f, out / f)
-        for folder in ('Packages', 'examples', 'skills', 'docs'):
-            shutil.copytree(root / folder, out / folder)
-        if full:
-            shutil.copytree(root / 'extras/full', out / pkg, dirs_exist_ok=True)
-        if (out / pkg / 'Editor/Handlers/CodeExecutor.cs').is_file() != full:
-            raise SystemExit('Unexpected edition')
+        for member in sources:
+            dest = Path(member)
+            if member.startswith("extras/full/"):
+                if not full:
+                    continue
+                dest = pkg / Path(member).relative_to("extras/full")
+            (out / dest).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / member, out / dest)
+        if (out / pkg / "Editor/Handlers/CodeExecutor.cs").is_file() != full:
+            raise SystemExit("Unexpected edition")
         staged = Path(temp) / archive.name
-        with zipfile.ZipFile(staged, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-            for f in sorted(out.rglob('*')):
+        with zipfile.ZipFile(
+            staged, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+        ) as z:
+            for f in sorted(out.rglob("*")):
                 if f.is_file():
-                    z.write(f, f.relative_to(temp))
                     data = f.read_bytes()
+                    entry = zipfile.ZipInfo(
+                        f.relative_to(temp).as_posix(), date_time=(2026, 1, 1, 0, 0, 0)
+                    )
+                    entry.compress_type = zipfile.ZIP_DEFLATED
+                    z.writestr(entry, data, compresslevel=9)
                     digest = hashlib.sha256(data).digest()
                     if digest not in offsets:
                         offsets[digest] = len(payload)
                         payload.extend(data)
-                    prefix = 'full/' if full else 'standard/'
-                    index[prefix + f.relative_to(out).as_posix()] = (offsets[digest], len(data))
+                    prefix = "full/" if full else "standard/"
+                    index[prefix + f.relative_to(out).as_posix()] = (
+                        offsets[digest],
+                        len(data),
+                    )
         staged.replace(archive)
-    hashes.append(hashlib.sha256(archive.read_bytes()).hexdigest() + '  ' + archive.name)
-    print(f'{archive.name} {archive.stat().st_size:,} bytes')
-header = json.dumps(index, separators=(',', ':')).encode()
-bundle = zlib.compress(struct.pack('<I', len(header)) + header + payload, level=9)
-setup = dist / 'UnityPilot-Setup.exe'
-setup.write_bytes(manager.read_bytes() + bundle + hashlib.sha256(bundle).digest() +
-                  struct.pack('<Q', len(bundle)) + b'UPSET120')
-hashes.append(hashlib.sha256(setup.read_bytes()).hexdigest() + '  ' + setup.name)
-print(f'{setup.name} {setup.stat().st_size:,} bytes')
-(dist / 'SHA256SUMS').write_text('\n'.join(hashes) + '\n', encoding='ascii')
+    hashes.append(
+        hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name
+    )
+    print(f"{archive.name} {archive.stat().st_size:,} bytes")
+header = json.dumps(index, separators=(",", ":")).encode()
+bundle = zlib.compress(struct.pack("<I", len(header)) + header + payload, level=9)
+setup = dist / "PlayModeKit-Setup.exe"
+setup.write_bytes(
+    manager.read_bytes()
+    + bundle
+    + hashlib.sha256(bundle).digest()
+    + struct.pack("<Q", len(bundle))
+    + b"UPSET120"
+)
+hashes.append(hashlib.sha256(setup.read_bytes()).hexdigest() + "  " + setup.name)
+print(f"{setup.name} {setup.stat().st_size:,} bytes")
+(dist / "SHA256SUMS").write_text("\n".join(hashes) + "\n", encoding="ascii")

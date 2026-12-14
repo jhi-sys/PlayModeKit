@@ -34,7 +34,7 @@ namespace UnityPilot.Editor.Handlers
 
                 if (LogEntriesType == null || LogEntryType == null)
                 {
-                    Debug.LogError("[SimpleUnityPilot] Failed to find LogEntries/LogEntry types");
+                    Debug.LogError("[PlayModeKit] Failed to find LogEntries/LogEntry types");
                     return;
                 }
 
@@ -52,7 +52,7 @@ namespace UnityPilot.Editor.Handlers
             }
             catch (Exception e)
             {
-                Debug.LogError($"[SimpleUnityPilot] LogReader init error: {e.Message}");
+                Debug.LogError($"[PlayModeKit] LogReader init error: {e.Message}");
             }
         }
 

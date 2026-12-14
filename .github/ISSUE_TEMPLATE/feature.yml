@@ -1,0 +1,14 @@
+name: Feature request
+description: Describe a workflow that is hard to complete today.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: Give a small example and explain what currently gets in the way. Omit private data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: How would you check that it worked?

@@ -1,42 +1,43 @@
 <div align="center">
 
-# UnityPilot
+# PlayModeKit
 
 **Edit Unity scenes from Codex CLI and check what actually happens in Play Mode.**
 
-[![Release v1.3.0](https://img.shields.io/badge/release-v1.3.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.3.0)
+[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-2563eb)](https://github.com/jhi-sys/PlayModeKit/releases/tag/v1.4.0)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)
 [![Tested on Unity 6000.6.10f1](https://img.shields.io/badge/tested_on-Unity_6000.6.10f1-333333)](docs/verification.md)
 [![License MIT](https://img.shields.io/badge/license-MIT-16805e)](LICENSE)
 
-**[Download Windows Setup](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)** · [Quick start](#quick-start) · [Compare tools](#which-tool-fits) · [한국어](README.md)
+**[Download Windows Setup](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Setup.exe)** · [Quick start](#quick-start) · [Compare tools](#which-tool-fits) · [한국어](README.md)
 
 </div>
 
-> `$unitypilot` Watch my current Play Mode session for ten seconds. Report any new exceptions with their stacks. Leave the game running.
+> `$playmodekit` Watch my current Play Mode session for ten seconds. Report any new exceptions with their stacks. Leave the game running.
 
 Use `watch` to observe a session you started. Use `run` to start a test, evaluate conditions and capture the screen on failure. Save the steps as JSON to repeat the same check after the next edit.
 
 ## Quick start
 
-![UnityPilot showing an available update for Full 1.0.0 and an up-to-date Standard project](docs/images/manager-en.png)
+Download [PlayModeKit-Setup.exe](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Setup.exe) for **Windows x64**. The binaries run without Rust, Python or Node.js. Setup is unsigned. [Check its SHA-256](docs/setup.en.md) before running it.
 
-**Upgrading an existing installation?** Open the [new Setup](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe) and select **Update user setup → Apply changes**. Search with `/`. Save and close the project in Unity, press `R` and choose **Update · keep edition**. [Upgrade from 1.0.0 or restore your previous package](docs/setup.en.md#upgrading-an-existing-project)
-
-1. **Once per user**, open [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe). Choose **English → Install for this user** with ↑↓ and Enter. The Codex skill and Start menu shortcut are selected by default.
-2. **For each project**, save and close it. Open **UnityPilot** from Start. Pick your project or choose **Add project**. Select **Install bridge → Standard → Apply**.
-3. **Check the connection.** Open the project in Unity. Once compilation finishes, choose **Tools → UnityPilot → Check connection**. Confirm the path and Editor PID.
-4. **Start a fresh Codex session in the project directory** and paste this request.
+1. **Once per user** · Open Setup and choose **English → Install for this user** with ↑↓ and Enter. The Codex skill and Start menu shortcut are selected by default.
+2. **For each project** · Save and close the target project in Unity. Open **PlayModeKit** from Start. Search with `/` or drop the folder into **Add project**. Choose **Install bridge**, pick **Personal project** or **Team project**, then **Apply**.
+3. **Check the connection** · Select **Open Unity and check**. After compilation, check the project path, Editor PID, authentication and main-thread response. In Unity you can also use **Tools → PlayModeKit → Check connection**.
+4. **Try a runtime check** · Start a fresh Codex session in the project folder and ask for the following.
 
 ```text
-$unitypilot Check the current project path and Editor PID.
+$playmodekit Check the project path and Editor PID.
 In Edit Mode, verify compilation and, if it passes, play for five seconds.
-Save logs and a screenshot on failure. If the game is already running, leave it running.
+If the game is already running, observe it and leave it running.
+Save logs and a screenshot if a new exception occurs.
 ```
 
-Start with **Standard** for editing, tests and runtime checks. Choose **Full** to run trusted C# snippets directly in the Editor. Setup includes both editions.
+![PlayModeKit listing an update for Full 1.0.0 and a current Standard project](docs/images/manager-en.png)
 
-[Setup guide](docs/setup.en.md) · [Shared projects and Git](docs/setup.en.md#shared-projects-and-portable-installs) · [Remove or restore](docs/setup.en.md#remove-or-restore) · [SHA-256](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/SHA256SUMS)
+**Which install?** Use **Standard** for editing, tests and runtime checks. Personal installs use a local path. Team installs share a Git dependency pinned to a release. Choose **Full** for trusted C# execution inside the Editor.
+
+**Moving from UnityPilot?** Install PlayModeKit for your user first. Select the project and choose **Update · keep edition**. This works with Full 1.0.0 and preserves the old CLI and skill. [Migration and rollback](docs/setup.en.md#upgrading-an-existing-project) · [Team setup](docs/setup.en.md#shared-projects-and-portable-installs) · [Remove or restore](docs/setup.en.md#remove-or-restore)
 
 ## Which tool fits?
 
@@ -50,7 +51,7 @@ Start with **Standard** for editing, tests and runtime checks. Choose **Full** t
 
 We read **Play Mode and compilation state** in the same Unity 6000.6.10f1 Editor on Windows x64. Timings are medians of 180 calls each. Sizes cover the CLI executable alone.
 
-This comparison uses the v1.2.0 benchmark. See the [v1.3.0 verification results](docs/verification.md) for the current release.
+These figures use the older UnityPilot v1.2.0 benchmark. See the [v1.4.0 verification results](docs/verification.md) for the current release.
 
 | Metric | UnityPilot 1.2.0 | isuzu 4.4.2 | Unity CLI 1.3.0 |
 |---|---:|---:|---:|
@@ -71,13 +72,14 @@ For a shell command, UnityPilot took **about 40% less time** than isuzu. With in
 | Can I undo a bulk edit? | Preview the [100-cube grid](examples/grid.json) and apply it as one Undo group. |
 | Which assets refer to a prefab while Unity is closed? | Use `graph refs` to find GUID references in files. See [CLI examples](docs/setup.en.md#first-check). |
 
-The runtime examples target the test scene. Adapt [watch paths and input hooks](skills/unitypilot/references/runtime.md) to your own game. The observer stays out of non-development Player builds.
+The runtime examples target the test scene. Adapt [watch paths and input hooks](skills/playmodekit/references/runtime.md) to your own game. The observer stays out of non-development Player builds.
 
 ## Docs and downloads
 
-- **Codex** · [Skill](skills/unitypilot/SKILL.md) · [Setup and CLI examples](docs/setup.en.md) · [Add a project tool](docs/extensions.md)
-- **Verification** · [Runtime plans](skills/unitypilot/references/runtime.md) · [47 Standard checks](docs/results/standard-1.3.0.json) · [43 Full checks](docs/results/full-1.3.0.json) · [Build and tests, Korean](docs/verification.md#소스에서-재현)
-- **Portable** · [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Full-win-x64.zip) · [Releases](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.3.0)
+- **Codex** · [Skill](skills/playmodekit/SKILL.md) · [Setup and CLI examples](docs/setup.en.md) · [Add a project tool](docs/extensions.md)
+- **Verification** · [Runtime plans](skills/playmodekit/references/runtime.md) · [47 Standard checks](docs/results/standard-1.4.0.json) · [43 Full checks](docs/results/full-1.4.0.json) · [Build and tests, Korean](docs/verification.md#소스에서-재현)
+- **Portable** · [Standard ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Full-win-x64.zip) · [Releases](https://github.com/jhi-sys/PlayModeKit/releases/tag/v1.4.0)
+- **Community** · [Contributing](CONTRIBUTING.md) · [Report a security issue privately](SECURITY.md)
 
 <details>
 <summary>Optional project instructions for AGENTS.md</summary>
@@ -87,7 +89,7 @@ Setup leaves `AGENTS.md` untouched. Add the lines that fit your project's existi
 ```markdown
 ## Unity development
 
-- Use the unitypilot skill for Unity Editor operations.
+- Use the playmodekit skill for Unity Editor operations.
 - Confirm the project path and inspect the current state before editing.
 - Verify compilation and test the changed behavior in Play Mode.
 - Preserve Play Mode sessions started by the user.
@@ -98,4 +100,6 @@ Setup leaves `AGENTS.md` untouched. Add the lines that fit your project's existi
 
 ---
 
-UnityPilot is an independent project with a Rust CLI and runtime observer. Its C# Editor bridge is derived from [UnityMCP 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/blob/v4.4.2/README.en.md). [MIT](LICENSE) · [Origin and modifications](NOTICE.md) · [Dependency licenses](THIRD_PARTY.md)
+PlayModeKit is an independent project with a Rust CLI and runtime observer. Its C# Editor bridge is derived from [UnityMCP 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/blob/v4.4.2/README.en.md). [MIT](LICENSE) · [Origin and modifications](NOTICE.md) · [Dependency licenses](THIRD_PARTY.md)
+
+PlayModeKit is not sponsored by or affiliated with Unity Technologies or its affiliates. Unity is a trademark or registered trademark of Unity Technologies or its affiliates in the U.S. and elsewhere.

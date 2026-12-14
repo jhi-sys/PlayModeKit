@@ -217,7 +217,7 @@ impl Ui {
         let roomy = height >= 24;
         let mut rows = Vec::<String>::new();
         let version = format!("v{VERSION}");
-        let logo = "UnityPilot";
+        let logo = "PlayModeKit";
         let gap = " ".repeat(cols.saturating_sub(width(logo) + version.len() + 8));
         rows.push(format!(
             " {}◢{}◤  {strong}{}{logo}{regular}{gap}{}{version}  ",
@@ -336,7 +336,7 @@ impl Ui {
                 format!(
                     "{}{}",
                     ink(Mint),
-                    clip("UnityPilot", columns.saturating_sub(1))
+                    clip("PlayModeKit", columns.saturating_sub(1))
                 ),
                 clip("Resize   Esc", columns.saturating_sub(1)),
             ];

@@ -6,7 +6,7 @@ use walkdir::WalkDir;
 pub const PACKAGE: &str = "dev.unitypilot.bridge";
 pub const REL: &str = "Packages/dev.unitypilot.bridge";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const MARKER: &str = ".unitypilot-install";
+pub const MARKER: &str = ".playmodekit-install";
 
 pub fn skill_dir() -> Option<PathBuf> {
     env::var_os("CODEX_HOME")
@@ -17,7 +17,7 @@ pub fn skill_dir() -> Option<PathBuf> {
                 .or_else(|| env::var_os("HOME"))
                 .map(|h| PathBuf::from(h).join(".codex"))
         })
-        .map(|p| p.join("skills").join("unitypilot"))
+        .map(|p| p.join("skills").join("playmodekit"))
 }
 pub fn local_package(root: &Path, uri: &str) -> Option<PathBuf> {
     let path = uri.strip_prefix("file:")?;
@@ -139,11 +139,11 @@ fn distribution(
     let base = exe.parent().unwrap();
     let mut files = std::collections::BTreeMap::new();
     for item in [
-        "unitypilot.exe",
-        "unitypilot-manager.exe",
+        "playmodekit.exe",
+        "playmodekit-manager.exe",
         REL,
         "examples",
-        "skills/unitypilot",
+        "skills/playmodekit",
         "LICENSE",
         "NOTICE.md",
         "THIRD_PARTY.md",
@@ -246,6 +246,7 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     if shortcut && !user {
         return Err(usage("--shortcut requires --global"));
     }
+    let team = flag(&mut a, "--team");
     let update = flag(&mut a, "--update");
     let register = flag(&mut a, "--register");
     let from = take(&mut a, "--from")?;
@@ -254,12 +255,15 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     let custom = take(&mut a, "--package")?;
     let mut selected = take(&mut a, "--edition")?;
     end(&a)?;
+    if team && (register || update || from.is_some()) {
+        return Err(usage("Use --project ROOT install --team by itself."));
+    }
     if (register && update) || (from.is_some() && !register) {
         return Err(usage(
             "Use --project ROOT install --register [--from OLD_ROOT]",
         ));
     }
-    if ((update || register)
+    if ((update || register || team)
         && (project.is_none()
             || user
             || codex
@@ -269,7 +273,7 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
         || (expected.is_some() && (user || codex || project.is_none() || custom.is_some()))
     {
         return Err(usage(
-            "Use --project ROOT install --update without edition or global options",
+            "Use --project ROOT and one install mode without edition or global options",
         ));
     }
     let replace = replace || update;
@@ -300,6 +304,22 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
         );
     }
     let _lock = lifecycle::exclusive()?;
+    if team && let Some(root) = project {
+        let uri = crate::team::url();
+        let observed = inspect(root);
+        if expected.as_ref().is_some_and(|e| *e != review(&observed)) {
+            return Err(conflict(
+                "Project changed. Review the new manifest before team setup.",
+            ));
+        }
+        if observed["source"] == "upm"
+            && read_json(&root.join("Packages/manifest.json"))?["dependencies"][PACKAGE] == uri
+        {
+            return Ok(
+                json!({"scope":"team","source":"git","manifestChanged":false,"changed":false,"requestedVersion":VERSION,"edition":"standard","package":uri}),
+            );
+        }
+    }
     let project = if user {
         None
     } else {
@@ -313,6 +333,18 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
                     "The manifest or package changed. Refresh the project and review the new version.",
                 ));
             }
+        }
+        if team {
+            if p.uri.is_some() {
+                return Err(conflict(
+                    "Existing package preserved. Review it in Unity before changing source.",
+                ));
+            }
+            let uri = crate::team::url();
+            let backup=p.apply(Some(&uri),json!({"version":VERSION,"edition":"standard","external":true,"installedAt":stamp().to_string()}))?;
+            return Ok(
+                json!({"scope":"team","source":"git","manifestChanged":true,"changed":true,"requestedVersion":VERSION,"edition":"standard","package":uri,"backup":display(&backup),"next":"Reopen in Unity with Git on PATH. Verify the resolved package and check health."}),
+            );
         }
         if register {
             return lifecycle::register(p, from.as_deref());
@@ -353,7 +385,7 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     .map_err(ioerr)?;
     let package = read_json(&pkg.join("package.json"))?;
     if package["name"] != PACKAGE || package["version"] != VERSION {
-        return Err(usage("Use a matching UnityPilot bridge package"));
+        return Err(usage("Use a matching PlayModeKit bridge package"));
     }
     let kind = edition(&pkg);
     if selected.as_deref().is_some_and(|required| kind != required) {

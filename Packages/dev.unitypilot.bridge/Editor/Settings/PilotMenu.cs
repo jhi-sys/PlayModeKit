@@ -11,10 +11,10 @@ namespace UnityPilot.Editor.Settings
 {
     internal static class PilotMenu
     {
-        const string Root = "Tools/UnityPilot/";
+        const string Root = "Tools/PlayModeKit/";
         static McpHttpServer Service => McpServiceManager.Instance.GetService<McpHttpServer>();
 
-        static string Home => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "UnityPilot");
+        static string Home => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "PlayModeKit");
         static string Project => Directory.GetParent(UnityEngine.Application.dataPath).FullName;
         static bool testing;
 
@@ -25,8 +25,8 @@ namespace UnityPilot.Editor.Settings
             testing = true;
             try
             {
-                string path = Path.Combine(Home, "unitypilot.exe");
-                if (!File.Exists(path)) throw new Exception("Install the user CLI with UnityPilot-Setup.exe. Portable users can run health --check in their shell.");
+                string path = Path.Combine(Home, "playmodekit.exe");
+                if (!File.Exists(path)) throw new Exception("Install the user CLI with PlayModeKit-Setup.exe. Portable users can run health --check in their shell.");
                 int pid = Process.GetCurrentProcess().Id;
                 string root = Project;
                 // Leave Unity's main thread free to handle the CLI's play_mode_status request.
@@ -34,9 +34,9 @@ namespace UnityPilot.Editor.Settings
                 var result = answer["result"];
                 if ((bool?)result?["verified"] != true || (int?)result?["pid"] != pid)
                     throw new Exception((string)answer["error"]?["message"] ?? "Unexpected Editor or response. Retry when compilation finishes.");
-                EditorUtility.DisplayDialog("UnityPilot", $"Connected · {root}\n{result["edition"]} v{result["bridgeVersion"]} · {result["roundTripMs"]} ms\nCodex skill · {result["local"]?["skill"]}", "OK");
+                EditorUtility.DisplayDialog("PlayModeKit", $"Connected · {root}\n{result["edition"]} v{result["bridgeVersion"]} · {result["roundTripMs"]} ms\nCodex skill · {result["local"]?["skill"]}", "OK");
             }
-            catch (Exception e) { EditorUtility.DisplayDialog("UnityPilot", e.Message, "OK"); }
+            catch (Exception e) { EditorUtility.DisplayDialog("PlayModeKit", e.Message, "OK"); }
             finally { testing = false; }
         }
 
@@ -59,8 +59,8 @@ namespace UnityPilot.Editor.Settings
         [MenuItem(Root + "Open manager")]
         static void Manage()
         {
-            var path = Path.Combine(Home, "unitypilot-manager.exe");
-            if (!File.Exists(path)) { EditorUtility.DisplayDialog("UnityPilot", "Run UnityPilot-Setup.exe first.", "OK"); return; }
+            var path = Path.Combine(Home, "playmodekit-manager.exe");
+            if (!File.Exists(path)) { EditorUtility.DisplayDialog("PlayModeKit", "Run PlayModeKit-Setup.exe first.", "OK"); return; }
             Process.Start(new ProcessStartInfo(path, $"--project \"{Project}\"") { UseShellExecute = true });
         }
 

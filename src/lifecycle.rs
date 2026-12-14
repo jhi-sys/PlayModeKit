@@ -74,7 +74,7 @@ pub fn exclusive() -> Res<fs::File> {
         .open(file)
         .map_err(ioerr)?;
     h.try_lock()
-        .map_err(|_| err("busy", "Another UnityPilot setup is active"))?;
+        .map_err(|_| err("busy", "Another PlayModeKit setup is active"))?;
     Ok(h)
 }
 fn key(root: &Path) -> String {
@@ -97,6 +97,9 @@ pub fn verified(root: &Path, info: &Value) -> Res<()> {
     }
     let _lock = exclusive()?;
     let mut rec = record(root)?;
+    if rec["external"] == true {
+        return Ok(());
+    }
     if rec["uri"].is_null()
         || rec["version"] != info["bridgeVersion"]
         || rec["edition"] != info["edition"]
@@ -481,7 +484,7 @@ fn describe(path: &Path) -> Res<Option<Value>> {
         "interrupted"
     } else if actual.is_none() {
         "unresolved"
-    } else if root.join(REL).exists() {
+    } else if root.join(REL).exists() || (record["external"] == true && record["uri"].is_string()) {
         "external"
     } else if actual.as_ref().unwrap()["dependencies"][PACKAGE] != record["uri"] {
         "changed"

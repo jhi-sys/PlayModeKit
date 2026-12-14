@@ -6,6 +6,7 @@ mod graph;
 mod install;
 mod lifecycle;
 mod player;
+mod team;
 mod workflow;
 use bridge::Client;
 use serde_json::{Value, json};
@@ -154,8 +155,8 @@ fn args(mut a: Vec<String>) -> Res<Value> {
     Ok(v)
 }
 
-const HELP: &str = r#"UnityPilot 1.3 - compact JSON for Codex + Unity
-unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
+const HELP: &str = r#"PlayModeKit 1.4 - compact JSON for Codex + Unity
+playmodekit [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   projects | status | health | tools [NAME or keyword] | job ID [--wait]
   call TOOL [--key VALUE ... | --args-file FILE|-]    --values.m_Mass 2
   query [--name TEXT] [--limit 20 | --since ID] | inspect --object-path /Player
@@ -175,6 +176,7 @@ unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAN
   --project ROOT uninstall --verify
   projects --installed | projects --discover | health [--check]
   --project ROOT install --update     upgrade a local bridge and keep its edition
+  --project ROOT install --team       add the pinned Git package for a shared project
   --project ROOT install --register [--from OLD_ROOT]   record an existing local package
     --codex copies the distribution and registers the skill. Outside a project it only sets up Codex.
     --replace explicitly switches a closed project's existing local bridge.
@@ -210,9 +212,9 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                     }
                     if project.is_none()
                         && a.iter()
-                            .any(|s| matches!(s.as_str(), "--update" | "--register"))
+                            .any(|s| matches!(s.as_str(), "--update" | "--register" | "--team"))
                     {
-                        return Err(usage("Use --project ROOT for updates and registration"));
+                        return Err(usage("Use --project ROOT for project installation modes"));
                     }
                     install::run(root.as_deref(), a)
                 }
@@ -288,7 +290,7 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                 "capture" => "capture_screenshot".into(),
                 "query" => "scene_browse_hierarchy".into(),
                 "inspect" => "inspect_list".into(),
-                _ => return Err(usage("Unknown command; see unitypilot --help")),
+                _ => return Err(usage("Unknown command; see playmodekit --help")),
             };
             let mut v = args(a)?;
             defaults(&cmd, &mut v);
@@ -312,7 +314,7 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                         .unwrap_or_default()
                         .as_nanos()
                 );
-                v["save_path"] = json!(c.root().join("Temp/UnityPilot").join(name));
+                v["save_path"] = json!(c.root().join("Temp/PlayModeKit").join(name));
             }
             let paged = v["offset"].as_i64().is_some_and(|n| n > 0);
             let mut result = c.call(&tool, v)?;
@@ -415,7 +417,7 @@ fn main() -> ExitCode {
         let mut p = opts.out;
         if p.is_none() {
             let f = std::env::temp_dir().join(format!(
-                "unitypilot-{}-{}.json",
+                "playmodekit-{}-{}.json",
                 std::process::id(),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$SkipBuild,[switch]$Bootstrap)
 $ErrorActionPreference = "Stop"
-$oldSettings = $env:PATH, $env:CARGO_HOME, $env:RUSTUP_HOME
+$oldSettings = $env:PATH, $env:CARGO_HOME, $env:RUSTUP_HOME, $env:CARGO_ENCODED_RUSTFLAGS
 Push-Location $PSScriptRoot
 try {
     if ($Bootstrap -and !(Test-Path '.build\cargo\bin\cargo.exe')) {
@@ -28,6 +28,10 @@ try {
         if ($LASTEXITCODE) {throw 'clippy failed'}
         cargo test --locked
         if ($LASTEXITCODE) {throw 'tests failed'}
+        $remap = @("--remap-path-prefix=$PSScriptRoot=/src", "--remap-path-prefix=$env:USERPROFILE=/user")
+        if ($env:CARGO_HOME) { $remap += "--remap-path-prefix=$env:CARGO_HOME=/cargo" }
+        $prior = if ($env:CARGO_ENCODED_RUSTFLAGS) { $env:CARGO_ENCODED_RUSTFLAGS } elseif ($env:RUSTFLAGS) { ($env:RUSTFLAGS -split ' ') -join [char]31 }
+        $env:CARGO_ENCODED_RUSTFLAGS = (@($prior) + $remap | Where-Object { $_ }) -join [char]31
         cargo build --locked --release
         if ($LASTEXITCODE) {throw 'cargo build failed'}
     }
@@ -35,5 +39,5 @@ try {
     if ($LASTEXITCODE) {throw 'packaging failed'}
 } finally {
     Pop-Location
-    $env:PATH, $env:CARGO_HOME, $env:RUSTUP_HOME = $oldSettings
+    $env:PATH, $env:CARGO_HOME, $env:RUSTUP_HOME, $env:CARGO_ENCODED_RUSTFLAGS = $oldSettings
 }
