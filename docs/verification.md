@@ -2,18 +2,28 @@
 
 Windows x64, Unity 6000.6.10f1, Rust 1.100.1 MSVC, CPU/GPU 카운터를 제공하는 D3D11 에디터를 사용했습니다. 사용자 게임과 분리된 작은 씬에 카메라, 큐브, 입력을 받는 컴포넌트와 uGUI 버튼을 넣었습니다.
 
+## v1.3.0 검증 결과
+
 | 검사 | 결과 |
 |---|---|
-| Rust 단위 테스트 | 인자 변환, 프로젝트 선택, 그래프 캐시, 조회 제한, 오류 비교, manifest 원본 바이트 복원 6개 통과 |
+| Rust 단위 테스트 | 인자 변환, 프로젝트 선택, 그래프 캐시, 조회 제한, 오류 비교, manifest 원본 바이트 복원, 버전 비교와 한글 화면 너비 8개 통과 |
 | Rust 정적 검사 | rustfmt 및 Clippy 경고를 오류로 설정한 검사 통과 |
-| [기본판 통합 검사](results/standard.json) | 46개 통과. Windows Development Build와 일반 빌드 포함 |
-| [Full 통합 검사](results/full.json) | 42개 통과. 기본판과 공통 항목 포함. Roslyn으로 실제 C# 실행 확인 |
+| [기본판 통합 검사](results/standard-1.3.0.json) | 47개 통과. Windows Development Build와 일반 빌드 포함 |
+| [Full 통합 검사](results/full-1.3.0.json) | 43개 통과. 기본판과 공통 항목 포함. Roslyn으로 실제 C# 실행 확인 |
 | 설치 및 스킬 | ZIP을 별도 사용자 경로에 설치하고 기본판과 Full 전환, 복구, 한글 경로, 사용자 스킬 및 AGENTS.md 보존 확인 |
 | 실행 대상 | 프로젝트 밖에서 대상 없는 편집·실행 명령 9가지가 종료 코드 3으로 차단됨 |
 | 실시간 이벤트 | 입력 전 표식 거부, 동기 콜백의 같은 이름 표식 2회 소비, 덮어써진 증거로 검증 시 실패 |
 | 편집 | 잘못된 대상·타입·속성·값 사전 거부, 미리보기 후 원본 값 유지, 계층 비교와 만료 확인 |
 
 오류를 넣은 테스트에서는 예상한 실패 코드와 로그, PNG, 일시정지, 정리 상태를 검사했습니다. [테스트 장면 캡처](results/failure.png)는 워커 스레드에서 의도적으로 오류를 발생시킨 직후의 게임 카메라입니다. 로그가 실제 오류의 증거이며 화면 자체에는 예외 메시지를 그리지 않습니다.
+
+## v1.3.0 설치 관리자와 구버전 전환
+
+- 같은 이름을 가진 두 프로젝트에서 상대 경로의 Standard와 절대 경로의 Full 1.0.0을 구분했습니다. 두 에디션 모두 업데이트 후 원래 연결을 복원하고 BOM과 CRLF를 포함한 manifest 원본 바이트를 비교했습니다.
+- 별도 사용자 폴더에서 1.2.0 CLI, 1.0.0 포터블 스킬과 미등록 Full 1.0.0의 조합을 재현했습니다. CLI와 스킬을 먼저 올린 뒤 프로젝트는 따로 업데이트했습니다. 수정한 스킬, 잠긴 프로젝트, 확인 후 바뀐 manifest 또는 에디션, 외부 패키지와 더 높은 버전은 자동 변경하지 않았습니다.
+- Windows 가상 터미널에서 54열 × 20행을 포함한 화면 크기로 언어 선택과 기억, 무색상 출력, 검색, 한글 경로 입력, 연결 변경 취소, 업데이트와 복원까지 검사했습니다. README 화면은 테스트 프로젝트를 사용한 터미널 출력 예시이며 경로는 예시용으로 바꿨습니다.
+- Unity에서 프로젝트를 실제로 열어 디스크의 버전과 응답한 에디터의 버전 및 에디션을 대조했습니다. 한 프로젝트를 제거하고 다시 컴파일한 뒤 다른 프로젝트의 연결과 상태 조회를 확인했습니다.
+- 배포용 CLI는 931,840바이트, 별도 관리자는 475,648바이트입니다. 두 에디션을 동시에 검사한 결과에는 공통 항목이 포함됩니다. [이전 Standard](results/standard.json)와 [이전 Full](results/full.json)의 수치는 이전 버전의 기록으로 유지했습니다.
 
 ## v1.2.0 설치와 제거 검사
 
@@ -57,6 +67,7 @@ Python 3.11+, MSVC C++ 빌드 도구, Rust stable MSVC와 rustfmt, clippy가 필
 .\build.ps1
 # Rust가 없으면 .\build.ps1 -Bootstrap 으로 이 폴더 아래에 도구를 설치할 수 있습니다.
 python tests/install.py
+python tests/updates.py
 $editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe'
 python tests/lifecycle.py --unity $editor
 # 아래 터미널 검사는 테스트 전용 pywinpty가 필요합니다.
@@ -67,6 +78,6 @@ python tests/e2e.py --unity $editor --full
 
 `tests/lifecycle.py`는 `.build/ab-*`에 새 프로젝트 두 개를 만듭니다. 자동 제거 검사는 기본 Unity Hub 위치의 6000.6.10f1을 사용합니다. 에디터 없이 설치만 검증하려면 `python tests/lifecycle.py`를 실행하세요.
 
-`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.2.0`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
+`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.3.0`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
 
 프로파일을 다시 측정하려면 기본판 테스트 프로젝트를 Unity로 연 뒤 테스트 씬을 활성화하고 Edit Mode에서 `python tests/measure.py`를 실행합니다. 결과는 `.build/project-artifacts` 아래에 생성됩니다. GUI 장치가 없는 에디터는 첫 Play 전환에서 그래픽 오류를 기록할 수 있어 D3D11을 사용했습니다. 개발용 플레이어의 `--headless` 검사는 별도로 통과했습니다.

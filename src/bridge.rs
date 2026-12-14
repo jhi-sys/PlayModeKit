@@ -106,13 +106,26 @@ fn agent() -> Agent {
         .into()
 }
 pub fn projects() -> Value {
+    projects_for(None)
+}
+pub fn projects_for(root: Option<&Path>) -> Value {
     let a = agent();
+    let wanted = root.map(identity);
     Value::Array(
         instances()
             .into_iter()
+            .filter(|t| wanted.as_ref().is_none_or(|key| identity(&t.path) == *key))
             .map(|t| {
-                let ok = request(&a, &t, "/health", None, Duration::from_millis(700)).is_ok();
-                json!({"name":t.name,"path":t.path,"pid":t.pid,"online":ok})
+                let info = request(&a, &t, "/health", None, Duration::from_millis(700))
+                    .ok()
+                    .filter(|h| h["editorPid"].as_u64().is_none_or(|pid| pid == t.pid));
+                let mut result =
+                    json!({"name":t.name,"path":t.path,"pid":t.pid,"online":info.is_some()});
+                if let Some(h) = info {
+                    result["bridgeVersion"] = h.get("bridgeVersion").unwrap_or(&h["v"]).clone();
+                    result["edition"] = h["edition"].clone();
+                }
+                result
             })
             .collect(),
     )

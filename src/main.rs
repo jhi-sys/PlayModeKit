@@ -1,4 +1,5 @@
 mod bridge;
+mod discovery;
 mod editor;
 mod global;
 mod graph;
@@ -153,7 +154,7 @@ fn args(mut a: Vec<String>) -> Res<Value> {
     Ok(v)
 }
 
-const HELP: &str = r#"UnityPilot 1.2 - compact JSON for Codex + Unity
+const HELP: &str = r#"UnityPilot 1.3 - compact JSON for Codex + Unity
 unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   projects | status | health | tools [NAME or keyword] | job ID [--wait]
   call TOOL [--key VALUE ... | --args-file FILE|-]    --values.m_Mass 2
@@ -172,7 +173,8 @@ unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAN
   --project ROOT uninstall --dry-run [--backups] [--adopt] [--restore]
   --project ROOT uninstall --confirm PLAN_ID [--backups] [--adopt] [--restore]
   --project ROOT uninstall --verify
-  projects --installed | health [--check]
+  projects --installed | projects --discover | health [--check]
+  --project ROOT install --update     upgrade a local bridge and keep its edition
     --codex copies the distribution and registers the skill. Outside a project it only sets up Codex.
     --replace explicitly switches a closed project's existing local bridge.
 Use --project before the command. Prefix a numeric-looking string with str:.
@@ -185,7 +187,14 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
         "uninstall" => return lifecycle::uninstall(project, a),
         "projects" => {
             let installed = flag(&mut a, "--installed");
+            let discover = flag(&mut a, "--discover");
             end(&a)?;
+            if discover {
+                if installed {
+                    return Err(usage("Choose --installed or --discover"));
+                }
+                return discovery::scan(project);
+            }
             if installed {
                 return lifecycle::list();
             }
@@ -197,6 +206,9 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                 "install" => {
                     if a.iter().any(|s| s == "--global") && project.is_some() {
                         return Err(usage("--global cannot target a project"));
+                    }
+                    if project.is_none() && a.iter().any(|s| s == "--update") {
+                        return Err(usage("Use --project ROOT install --update"));
                     }
                     install::run(root.as_deref(), a)
                 }

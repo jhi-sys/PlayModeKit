@@ -1,5 +1,8 @@
 """Optional Windows console regression. Test dependency only: pywinpty."""
+
 import os
+import json
+import re
 from pathlib import Path
 import tempfile
 import threading
@@ -12,19 +15,27 @@ version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
 setup = root / "dist" / ("v" + version) / "UnityPilot-Setup.exe"
 up, down, enter, esc = "\x1b[A", "\x1b[B", "\r", "\x1b"
 work = Path(tempfile.mkdtemp(dir=root / ".build", prefix="pty-"))
-env = dict(os.environ, LOCALAPPDATA=str(work / "local"), CODEX_HOME=str(work / "codex"),
-           APPDATA=str(work / "roaming"))
+env = dict(
+    os.environ,
+    NO_COLOR="1",
+    LOCALAPPDATA=str(work / "local"),
+    CODEX_HOME=str(work / "codex"),
+    APPDATA=str(work / "roaming"),
+)
 cli = work / "local/Programs/UnityPilot/unitypilot.exe"
 
-def session(exe, steps):
-    child = PtyProcess.spawn([str(exe)], cwd=str(work), env=env, dimensions=(20, 54))
+
+def session(exe, steps, dimensions=(20, 54)):
+    child = PtyProcess.spawn([str(exe)], cwd=str(work), env=env, dimensions=dimensions)
     chunks = []
+
     def drain():
         try:
             while True:
                 chunks.append(child.read(4096))
         except (EOFError, OSError):
             pass
+
     threading.Thread(target=drain, daemon=True).start()
     try:
         for needle, keys in [*steps, (None, None)]:
@@ -33,7 +44,11 @@ def session(exe, steps):
                 if needle is None and not child.isalive():
                     assert child.exitstatus == 0
                     return
-                if needle and needle in "".join(chunks):
+                if needle and needle in re.sub(r"\x1b\[[\d;]*m", "", "".join(chunks)):
+                    if needle == "Language" and "NO_COLOR" in env:
+                        assert "[38;2;" not in "".join(chunks)
+                    if needle == "Cloud Atelier" and "NO_COLOR" not in env:
+                        assert "[38;2;" in "".join(chunks)
                     chunks.clear()
                     for key in keys:
                         child.write(key)
@@ -45,13 +60,102 @@ def session(exe, steps):
     finally:
         child.close(force=True)
 
+
 session(setup, [("Language", [enter]), ("사용자 설치", [esc])])
 assert not cli.exists()
 print("PASS Korean menu and cancellation")
-session(setup, [("Language", [down, enter]), ("User setup", [enter]),
-                ("Installed", [enter]), ("Projects", [esc])])
+session(
+    setup,
+    [
+        ("Language", [down, enter]),
+        ("User setup", [enter]),
+        ("Installed", [enter]),
+        ("Projects", [esc]),
+    ],
+)
 assert cli.is_file() and (work / "codex/skills/unitypilot/SKILL.md").is_file()
 assert list((work / "roaming").rglob("UnityPilot.lnk"))
 print("PASS keyboard Setup in English with a narrow terminal")
-session(cli, [("Language", [enter]), ("프로젝트 추가", [up, enter])])
-print("PASS interactive CLI launcher and keyboard exit")
+session(cli, [("Add project", [up, enter])])
+print("PASS saved language and CLI keyboard exit")
+
+project = work / "Cloud Atelier"
+for folder in (
+    "Assets",
+    "ProjectSettings",
+    "Packages",
+    "Temp",
+    "Previous/Editor/Handlers",
+):
+    (project / folder).mkdir(parents=True)
+(project / "ProjectSettings/ProjectVersion.txt").write_text(
+    "m_EditorVersion: 6000.6.10f1"
+)
+(project / "Previous/Editor/Handlers/CodeExecutor.cs").touch()
+name = "dev.unitypilot.bridge"
+(project / "Previous/package.json").write_text(
+    json.dumps({"name": name, "version": "1.0.0"})
+)
+manifest = project / "Packages/manifest.json"
+old = json.dumps({"dependencies": {name: "file:../Previous"}}).encode()
+manifest.write_bytes(old)
+hub = work / "roaming/UnityHub/projects-v1.json"
+hub.parent.mkdir(parents=True)
+hub.write_text(json.dumps({"data": {"entry": {"path": str(project)}}}))
+lock = project / "Temp/UnityLockfile"
+lock.touch()
+env.pop("NO_COLOR", None)
+session(
+    cli,
+    [("Cloud Atelier", ["/", "atelier", enter]), ("save and close", [esc, esc, esc])],
+    (25, 88),
+)
+assert manifest.read_bytes() == old
+print("PASS color dashboard, search and open-project protection")
+lock.unlink()
+session(
+    cli,
+    [
+        ("Cloud Atelier", [enter]),
+        ("keep edition", [enter]),
+        ("Cancel", [enter]),
+        ("keep edition", [esc, esc]),
+    ],
+)
+assert manifest.read_bytes() == old
+session(
+    cli,
+    [
+        ("Cloud Atelier", [enter]),
+        ("keep edition", [enter]),
+        ("Cancel", [down, enter]),
+        ("Package updated", [enter]),
+        ("Restore previous", [down, enter]),
+        ("Cancel", [down, enter]),
+        ("Restored.", [enter]),
+        ("keep edition", [esc, esc]),
+    ],
+    (27, 94),
+)
+assert manifest.read_bytes() == old
+print("PASS cancel, edition-preserving update and restore at the keyboard")
+
+external = work / "외부 프로젝트"
+for f in ("ProjectSettings", "Packages", "Assets"):
+    (external / f).mkdir(parents=True)
+(external / "ProjectSettings/ProjectVersion.txt").touch()
+(external / "Packages/manifest.json").write_bytes(b'{"dependencies":{}}')
+session(
+    cli,
+    [
+        ("Cloud Atelier", [down, enter]),
+        ("Drop a Unity", [f'"{external}"', enter]),
+        ("Install bridge", [esc]),
+        ("외부 프로젝트", [esc]),
+    ],
+    (24, 86),
+)
+assert (external / "Packages/manifest.json").read_bytes() == b'{"dependencies":{}}'
+print(
+    "PASS pasted Korean path, rediscovery after returning and no implicit registration"
+)

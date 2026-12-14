@@ -194,6 +194,9 @@ pub struct Project {
     pub record: Value,
 }
 impl Project {
+    pub fn revision(&self) -> String {
+        hash(&self.raw)
+    }
     pub fn open(root: &Path) -> Res<Self> {
         if !root.join("ProjectSettings/ProjectVersion.txt").is_file()
             || !root.join("Assets").is_dir()
@@ -246,6 +249,11 @@ impl Project {
             .join("Temp/UnityLockfile")
             .try_exists()
             .map_err(ioerr)?
+            || bridge::projects_for(Some(&self.root))
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["online"] == true)
         {
             return Err(err("busy", "Save and close this project, then retry."));
         }
@@ -290,7 +298,23 @@ impl Project {
         if fs::read(&file).map_err(ioerr)? != target {
             return Err(conflict("Could not verify the manifest after replacement"));
         }
-        save(&receipt, &record)?;
+        if let Err(error) = save(&receipt, &record) {
+            // Undo only our own write. The durable pending record also covers a
+            // crash or an editor reopening before the final receipt is saved.
+            if self.closed().is_ok()
+                && guard(&file).is_ok()
+                && fs::read(&file).is_ok_and(|current| current == target)
+                && write_atomic(&file, &self.raw).is_ok()
+            {
+                tx.as_object_mut().unwrap().remove("pending");
+                let _ = save(&receipt, &tx);
+                return Err(error);
+            }
+            return Err(conflict(&format!(
+                "Cannot finalize the change. Review manifest and backup at {}",
+                display(&backup)
+            )));
+        }
         Ok(backup)
     }
 }

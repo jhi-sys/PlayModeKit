@@ -1,10 +1,10 @@
-# UnityPilot v1.2.0 설치와 첫 검증
+# UnityPilot v1.3.0 설치와 첫 검증
 
 [README](../README.md) · [English](setup.en.md) · [CLI와 자동화](cli.md) · [제거와 복원](cli.md#제거와-복원)
 
 ## 요구 사항
 
-비공개 저장소에 접근할 수 있는 GitHub 계정으로 로그인하세요. v1.2.0 Setup은 코드 서명이 없습니다. 다운로드 후 PowerShell의 `Get-FileHash .\UnityPilot-Setup.exe` 결과를 [SHA256SUMS](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/SHA256SUMS)와 대조하세요.
+비공개 저장소에 접근할 수 있는 GitHub 계정으로 로그인하세요. v1.3.0 Setup은 코드 서명이 없습니다. 다운로드 후 PowerShell의 `Get-FileHash .\UnityPilot-Setup.exe` 결과를 [SHA256SUMS](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/SHA256SUMS)와 대조하세요.
 
 - Windows x64. 배포용 실행 파일에는 별도 Rust, Python, Node.js 설치가 필요 없습니다.
 - Unity 패키지의 선언된 최저 버전은 2022.3입니다. **Unity 6000.6.10f1**에서 에디터와 Windows 빌드를 검증했습니다.
@@ -14,25 +14,26 @@
 
 ### 1. 사용자 설치는 한 번만
 
-1. [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Setup.exe)를 열고 **한국어 → 설치 / 복구**를 선택합니다. 기본값은 Codex 스킬과 시작 메뉴 바로가기를 포함합니다. 각 항목에서 Enter로 선택을 바꿀 수 있습니다.
+1. [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)를 열고 **한국어 → 설치 시작**를 선택합니다. 기본값은 Codex 스킬과 시작 메뉴 바로가기를 포함합니다. ↑↓로 이동하고 Space로 옵션을 전환한 뒤 **설치 시작**에서 Enter를 누르세요. Esc로 취소합니다.
 2. 현재 사용자 폴더에 CLI와 두 에디션의 패키지를 설치합니다. Codex가 아직 없어도 진행할 수 있습니다. PATH, MCP 설정, 프로젝트의 `AGENTS.md`와 패키지 목록은 그대로 둡니다.
 
 ### 2. 프로젝트마다 등록
 
-1. 변경 사항을 저장하고 **추가할 프로젝트**를 닫습니다. 시작 메뉴의 **UnityPilot → 프로젝트 추가 · 관리 · 연결 확인**을 선택합니다.
-2. 목록에서 전체 경로를 확인합니다. 목록에 없으면 프로젝트 폴더를 끌어놓거나 경로를 입력하세요. `Assets` 아래 폴더에서도 루트를 찾습니다.
-3. **설치 · 업데이트 · 복구 · 에디션 전환 → Standard → 적용**을 선택합니다. Full은 신뢰한 C# 코드를 직접 실행해야 할 때만 선택하세요.
-4. **Unity 실행 및 확인**을 누르거나 나중에 Unity Hub에서 프로젝트를 여세요. Hub의 기본 설치 위치에서 에디터를 찾지 못하면 직접 열면 됩니다.
+1. 변경 사항을 저장하고 **추가할 프로젝트**를 닫습니다. 시작 메뉴에서 **UnityPilot**을 엽니다.
+2. 목록에서 전체 경로를 확인합니다. 목록에 없으면 **프로젝트 추가**에서 프로젝트 폴더를 끌어놓거나 경로를 붙여넣으세요. `Assets` 아래 폴더에서도 루트를 찾습니다.
+3. **브리지 설치 → Standard → 적용**을 선택합니다. Full은 신뢰한 C# 코드를 직접 실행해야 할 때만 선택하세요.
+4. **Unity 열고 연결 확인**을 누르거나 나중에 Unity Hub에서 프로젝트를 여세요. Hub의 기본 설치 위치에서 에디터를 찾지 못하면 직접 열면 됩니다.
 
 다른 프로젝트는 2단계부터 반복합니다. 여러 Codex 세션에서 같은 프로젝트를 사용할 수 있습니다. 같은 씬을 변경하거나 Play Mode를 조작하는 작업은 순서대로 실행하세요. 다른 에디션으로 바꾸려면 해당 프로젝트만 닫고 다시 선택하세요. 개인 설치는 `Packages/manifest.json`에 절대 경로를 기록하므로 팀 저장소에 커밋하기 전에 변경 사항을 검토하세요.
 
 ### 3. Unity 연결과 Codex 호출 확인
 
-컴파일이 끝나면 Unity의 **Tools → UnityPilot → Check connection**을 실행합니다. 관리 메뉴의 **연결 테스트**도 같은 검사를 합니다. 프로젝트 경로와 에디터 PID가 맞고 인증된 메인 스레드 응답이 올 때만 연결 성공으로 표시합니다. 검사 중에 게임을 시작하지 않습니다.
+컴파일이 끝나면 Unity의 **Tools → UnityPilot → Check connection**을 실행합니다. 관리 메뉴의 **실시간 연결 확인**도 같은 검사를 합니다. 프로젝트 경로와 에디터 PID가 맞고 인증된 메인 스레드 응답이 올 때만 연결 성공으로 표시합니다. 검사 중에 게임을 시작하지 않습니다.
 
 ```powershell
 $project = 'D:\Game'
 $u = "$env:LOCALAPPDATA\Programs\UnityPilot\unitypilot.exe"
+& $u projects --discover
 & $u projects --installed
 & $u --project $project health --check
 ```
@@ -57,13 +58,25 @@ if ($LASTEXITCODE -eq 0) {
 
 `run`은 직접 시작한 플레이만 종료합니다. 이 예제는 실행 중 오류가 기록됐는지만 검사합니다. 점프 높이, 착지, 버튼 반응 등은 [시나리오](runtime.md)에 조건을 추가하세요.
 
+## 기존 프로젝트 업데이트
+
+1. [최신 Setup](https://github.com/jhi-sys/UnityPilot/releases/latest)을 엽니다. **글로벌 업데이트 · 설정**에서 CLI와 Codex 스킬 버전을 따로 확인합니다. **다른 CLI**는 스킬이 예전 포터블 파일을 가리킨다는 뜻입니다. 기존 배포본과 일치하는 스킬은 선택해서 다시 연결할 수 있습니다. 수정한 스킬은 그대로 둡니다.
+2. **선택한 항목 적용**으로 사용자 설치를 업데이트합니다. 프로젝트별 패키지는 이때 바뀌지 않습니다. 이 화면은 내려받은 Setup과 로컬 설치를 비교합니다. GitHub의 새 버전을 자동 조회하지 않습니다.
+3. 프로젝트 이름이나 경로를 `/`로 검색합니다. 실행 중인 UnityPilot 에디터, 관리 기록, Unity Hub 목록, 현재 폴더와 최근에 선택한 프로젝트를 모아 표시합니다. 찾지 못했다면 **프로젝트 추가**로 경로를 입력하세요.
+4. 대상 프로젝트를 Unity에서 저장하고 닫은 뒤 `R`로 새로고침합니다. **에디션 유지 업데이트**에서 예를 들어 `Full 1.0.0 → Full 1.3.0`을 확인합니다. 기본 선택은 **취소**입니다. ↓로 **업데이트**를 선택하고 Enter를 누르세요.
+5. **Unity 열고 연결 확인**으로 실제 연결까지 검사합니다. 되돌릴 때는 Unity를 닫고 **이전 패키지 복원**을 선택합니다. 복원하려면 이전 패키지 파일이 원래 경로에 있어야 합니다. 구버전으로 복원한 경우 해당 버전의 CLI가 필요할 수 있습니다.
+
+**에디터 감지**는 실행 중인 브리지가 응답했다는 뜻입니다. 실제 작업 가능 여부는 **실시간 연결 확인**으로 검사하세요. 실행 중인 패키지 버전과 디스크의 버전이 다르면 프로젝트를 다시 엽니다. Git, 레지스트리, 임베디드 패키지는 Unity에서 관리합니다.
+
+관리자는 언어와 최근 프로젝트 경로 최대 32개를 `%LOCALAPPDATA%\UnityPilot\managed\menu.json`에 보관합니다. 언어 변경은 **설정 및 도움말 → Language · 언어**에서 할 수 있습니다. `↑↓` 또는 `j/k`로 이동하고, 긴 설명은 `PgUp/PgDn`으로 읽습니다. `NO_COLOR` 환경 변수를 설정하면 색상을 끕니다.
+
 ## 팀 프로젝트와 포터블 설치
 
 - 열린 프로젝트에는 Unity Package Manager의 **Install package from disk**에서 `Packages/dev.unitypilot.bridge/package.json`을 선택합니다. ZIP에서 압축을 푼 패키지 폴더를 계속 유지하세요.
 - 팀 프로젝트에는 개인 PC의 절대 경로를 커밋하지 마세요. 먼저 Setup으로 사용자 도구를 설치하고 로컬 프로젝트 등록 단계는 건너뛰세요. 기본판은 **Install package from git URL**로 버전을 고정할 수 있습니다. Unity가 사용하는 Git 계정에 저장소 읽기 권한이 필요합니다. [Unity의 Git 의존성 안내](https://docs.unity3d.com/6000.0/Documentation/Manual/upm-git.html)
 
 ```text
-https://github.com/jhi-sys/UnityPilot.git?path=/Packages/dev.unitypilot.bridge#v1.2.0
+https://github.com/jhi-sys/UnityPilot.git?path=/Packages/dev.unitypilot.bridge#v1.3.0
 ```
 
 - Unity 프로젝트 **밖에서** `.\unitypilot.exe install --codex`를 실행하면 프로젝트를 수정하지 않고 사용자용 배포본과 스킬만 설치합니다. 결과의 `scope`가 `codex_only`인지 확인합니다.
@@ -74,9 +87,9 @@ https://github.com/jhi-sys/UnityPilot.git?path=/Packages/dev.unitypilot.bridge#v
 | 목적 | 실행할 작업 |
 |---|---|
 | 잠시 중지 | Unity에서 **Tools → UnityPilot → Stop local bridge**를 선택합니다. 자동 시작 설정은 모든 프로젝트에 적용됩니다. |
-| 에디션 전환 취소 | 해당 프로젝트를 닫고 **프로젝트에서 제거 → 이전 로컬 연결 복원 검토**로 이전 의존성을 확인합니다. |
+| 업데이트·에디션 전환 취소 | 해당 프로젝트를 닫고 **이전 패키지 복원**로 이전 의존성을 확인합니다. |
 | 한 프로젝트만 제거 | 프로젝트를 닫고 **프로젝트에서 제거**에서 정리 목록을 검토합니다. 확인 후 선택하면 Unity를 배치 모드로 열어 패키지 해석과 컴파일 결과를 다시 검사합니다. |
-| 사용자 설치 제거 | 연결한 프로젝트들을 먼저 해제하고 관리 메뉴도 닫습니다. 다운로드한 **UnityPilot-Setup.exe → 사용자 설치 제거**에서 남은 경로를 확인합니다. |
+| 사용자 설치 제거 | 연결한 프로젝트들을 먼저 해제하고 관리 메뉴도 닫습니다. 다운로드한 **UnityPilot-Setup.exe → 설정 및 도움말 → 사용자 설치 제거**에서 남은 경로를 확인합니다. |
 
 제거는 다른 프로젝트의 연결, 직접 만든 도구·녹화·보고서, 수정한 스킬 파일을 유지합니다. 소스의 직접 참조가 남으면 제거를 보류합니다. [제거 범위, 백업 및 자동화 명령](cli.md#제거와-복원)
 

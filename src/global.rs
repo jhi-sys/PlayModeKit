@@ -20,7 +20,7 @@ pub fn home() -> Res<PathBuf> {
 fn index() -> Res<PathBuf> {
     Ok(state()?.join("global.json"))
 }
-fn data() -> Res<Value> {
+pub(crate) fn data() -> Res<Value> {
     let v = load(&index()?, json!({"files":{},"skills":{},"active":{}}))?;
     if ["files", "skills", "active"]
         .iter()
@@ -43,7 +43,7 @@ fn safe(base: &Path, name: &str) -> Res<PathBuf> {
     guard(&p)?;
     Ok(p)
 }
-fn registered(v: &Value, relative: &str) -> Res<PathBuf> {
+pub(crate) fn registered(v: &Value, relative: &str) -> Res<PathBuf> {
     let p = safe(&home()?, relative)?;
     if v["files"][relative] != hash(fs::read(&p).map_err(ioerr)?) {
         return Err(conflict("Managed file changed. Re-run Setup."));
@@ -213,6 +213,9 @@ fn make_shortcut(link: &Path, root: &Path) -> Res<Vec<u8>> {
 }
 pub fn preflight(codex: bool, shortcut: bool) -> Res<()> {
     let v = data()?;
+    if crate::discovery::cli_version(&v).is_some_and(|old| crate::discovery::newer(&old, VERSION)) {
+        return Err(conflict("Newer CLI installed. Use the latest Setup."));
+    }
     for name in [CLI, MANAGER] {
         check_owned(&home()?.join(name), &v["files"][name])?;
     }
@@ -275,6 +278,22 @@ pub fn activate(base: &Path, kind: &str, codex: bool, shortcut: bool) -> Res<Val
     let exe = root.join(CLI);
     let dir = base.file_name().unwrap().to_string_lossy();
     let mut changed = v["active"][kind] != dir.as_ref();
+    // Keep the older skill's actual release when the user upgrades the CLI alone.
+    let prior = crate::discovery::cli_version(&v);
+    if let Some(previous) = prior {
+        for key in v["skills"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>()
+        {
+            if v["skillVersions"][&key].is_null() {
+                v["skillVersions"][&key] = json!(previous);
+            }
+        }
+    }
+    v["cliVersion"] = json!(VERSION);
     v["active"][kind] = json!(dir);
     for entry in WalkDir::new(base) {
         let f = entry.map_err(|e| err("package", e.to_string()))?;
@@ -314,6 +333,7 @@ pub fn activate(base: &Path, kind: &str, codex: bool, shortcut: bool) -> Res<Val
             v["skills"][display(&skill)][name] = json!(hash(&text));
             writes.push((skill.join(name), text.into_bytes()));
         }
+        v["skillVersions"][display(&skill)] = json!(VERSION);
         answer["skill"] = json!(skill);
     }
     preflight(codex, shortcut)?;

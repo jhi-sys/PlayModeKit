@@ -185,9 +185,12 @@ with HTTPServer(("127.0.0.1", 0), FakeEditor) as server:
     assert run("health", "--check", project=a, fail=True)["code"] == "restarted"
     server.editor_pid = 1234
     assert run("health", "--check", project=a)["verified"]
-    assert token.as_posix() in dry(a)["remove"]
+    info = run("projects", "--discover", project=a)["projects"][0]
+    assert info["online"] and info["runningVersion"] == VERSION and not info["mismatch"]
+    assert run("uninstall", "--dry-run", project=a, fail=True)["code"] == "busy"
     server.shutdown()
 
+assert token.as_posix() in dry(a)["remove"]
 assert not detach(a, "--backups")["retained"]
 assert not token.exists() and not instance.exists() and other.read_bytes() == b"other"
 print("PASS editor identity and scoped token cleanup")

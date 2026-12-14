@@ -31,7 +31,18 @@ $project = 'D:\Game'
 
 ### 업데이트와 복구
 
-새 Setup에서 **사용자 설치 · 업데이트 · 복구**를 실행한 뒤 바꿀 프로젝트만 닫아 전환합니다. 다른 프로젝트가 사용 중인 버전 폴더는 유지합니다.
+새 Setup에서 **글로벌 업데이트 · 설정 → 선택한 항목 적용**을 실행한 뒤 바꿀 프로젝트만 닫아 전환합니다. 다른 프로젝트가 사용 중인 버전 폴더는 유지합니다.
+
+`projects --installed`는 관리 기록을 반환합니다. `projects --discover`는 이 기록에 Unity Hub, 실행 중인 에디터, 최근 프로젝트와 현재 폴더까지 더한 읽기 전용 조회입니다. `--project`를 지정하면 한 프로젝트만 표시합니다. `system`에는 CLI, 설치된 에디션과 Codex 스킬 버전이 들어갑니다. `version`은 디스크의 패키지, `runningVersion`은 에디터가 응답한 버전입니다. `online`만으로 실제 작업 가능 여부를 판단하지 말고 `health --check`의 `verified`도 확인하세요.
+
+```powershell
+# 1.0.0 포터블 설치도 경로를 직접 지정해 확인할 수 있습니다.
+& $u --project $project projects --discover
+# 변경을 승인했고 Unity를 닫았다면 기존 에디션을 유지해 업데이트합니다.
+& $u --project $project install --update
+```
+
+`--update`는 사용자 설치에 같은 에디션의 새 패키지가 있을 때만 동작합니다. 원본 manifest를 프로젝트 밖에 백업하고 이전 로컬 참조를 기록합니다. 이전 패키지 폴더를 유지하면 [복원](#제거와-복원)할 수 있습니다. **에디션도 변경할 때**는 다음처럼 목적 에디션을 명시합니다.
 
 ```powershell
 & $u --project $project install --edition full --replace

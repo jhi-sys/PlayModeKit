@@ -72,6 +72,9 @@ def suite():
     health=invoke("health","--check")
     check(health["verified"] and health["roundTripMs"]>=0,"authenticated editor round trip")
     check(health["compatible"] and not health["playing"] and not health["compiling"] and health["ready"] and health["edition"]==("full" if args.full else "standard"),"live version and edition")
+    scan=invoke("projects","--discover")["projects"]
+    check(len(scan)==1 and scan[0]["online"] and scan[0]["version"]==health["bridgeVersion"]==scan[0]["runningVersion"]
+          and scan[0]["runningEdition"]==health["edition"] and not scan[0]["mismatch"],"live project discovery")
     if args.unity:
         dependency=json.loads((project/"Packages/manifest.json").read_bytes())["dependencies"]["dev.unitypilot.bridge"]
         location=Path(dependency.removeprefix("file:"))

@@ -4,12 +4,12 @@
 
 **Edit Unity scenes from Codex CLI and check what actually happens in Play Mode.**
 
-[![Release v1.2.0](https://img.shields.io/badge/release-v1.2.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.2.0)
+[![Release v1.3.0](https://img.shields.io/badge/release-v1.3.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.3.0)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)
 [![Tested on Unity 6000.6.10f1](https://img.shields.io/badge/tested_on-Unity_6000.6.10f1-333333)](docs/verification.md)
 [![License MIT](https://img.shields.io/badge/license-MIT-16805e)](LICENSE)
 
-**[Download Windows Setup · 5.14 MB](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Setup.exe)** · [Quick start](#quick-start) · [Compare tools](#which-tool-fits) · [한국어](README.md)
+**[Download Windows Setup](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)** · [Quick start](#quick-start) · [Compare tools](#which-tool-fits) · [한국어](README.md)
 
 </div>
 
@@ -19,8 +19,12 @@ Use `watch` to observe a session you started. Use `run` to start a test, evaluat
 
 ## Quick start
 
-1. **Once per user**, open [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Setup.exe). Choose **English → Install / repair** with ↑↓ and Enter. The Codex skill and Start menu shortcut are selected by default.
-2. **For each project**, save and close it. Open **UnityPilot → Projects** from Start, pick the project folder, then choose **Install → Standard → Apply**.
+![UnityPilot showing an available update for Full 1.0.0 and an up-to-date Standard project](docs/images/manager-en.png)
+
+**Upgrading an existing installation?** Open the [new Setup](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe) and select **Update user setup → Apply changes**. Search with `/`. Save and close the project in Unity, press `R` and choose **Update · keep edition**. [Upgrade from 1.0.0 or restore your previous package](docs/setup.en.md#upgrading-an-existing-project)
+
+1. **Once per user**, open [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe). Choose **English → Install for this user** with ↑↓ and Enter. The Codex skill and Start menu shortcut are selected by default.
+2. **For each project**, save and close it. Open **UnityPilot** from Start. Pick your project or choose **Add project**. Select **Install bridge → Standard → Apply**.
 3. **Check the connection.** Open the project in Unity. Once compilation finishes, choose **Tools → UnityPilot → Check connection**. Confirm the path and Editor PID.
 4. **Start a fresh Codex session in the project directory** and paste this request.
 
@@ -32,7 +36,7 @@ Save logs and a screenshot on failure. If the game is already running, leave it 
 
 Start with **Standard** for editing, tests and runtime checks. Choose **Full** to run trusted C# snippets directly in the Editor. Setup includes both editions.
 
-[Setup guide](docs/setup.en.md) · [Shared projects and Git](docs/setup.en.md#shared-projects-and-portable-installs) · [Remove or restore](docs/setup.en.md#remove-or-restore) · [SHA-256](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/SHA256SUMS)
+[Setup guide](docs/setup.en.md) · [Shared projects and Git](docs/setup.en.md#shared-projects-and-portable-installs) · [Remove or restore](docs/setup.en.md#remove-or-restore) · [SHA-256](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/SHA256SUMS)
 
 ## Which tool fits?
 
@@ -45,6 +49,8 @@ Start with **Standard** for editing, tests and runtime checks. Choose **Full** t
 ### How long does a status check take?
 
 We read **Play Mode and compilation state** in the same Unity 6000.6.10f1 Editor on Windows x64. Timings are medians of 180 calls each. Sizes cover the CLI executable alone.
+
+This comparison uses the v1.2.0 benchmark. See the [v1.3.0 verification results](docs/verification.md) for the current release.
 
 | Metric | UnityPilot 1.2.0 | isuzu 4.4.2 | Unity CLI 1.3.0 |
 |---|---:|---:|---:|
@@ -70,8 +76,8 @@ The runtime examples target the test scene. Adapt [watch paths and input hooks](
 ## Docs and downloads
 
 - **Codex** · [Skill](skills/unitypilot/SKILL.md) · [Setup and CLI examples](docs/setup.en.md) · [Add a project tool](docs/extensions.md)
-- **Verification** · [Runtime plans](skills/unitypilot/references/runtime.md) · [46 Standard checks](docs/results/standard.json) · [42 Full checks](docs/results/full.json) · [Build and tests, Korean](docs/verification.md#소스에서-재현)
-- **Portable** · [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Full-win-x64.zip) · [Releases](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.2.0)
+- **Verification** · [Runtime plans](skills/unitypilot/references/runtime.md) · [47 Standard checks](docs/results/standard-1.3.0.json) · [43 Full checks](docs/results/full-1.3.0.json) · [Build and tests, Korean](docs/verification.md#소스에서-재현)
+- **Portable** · [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Full-win-x64.zip) · [Releases](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.3.0)
 
 <details>
 <summary>Optional project instructions for AGENTS.md</summary>

@@ -48,19 +48,44 @@ pub fn diagnose(project: Option<&Path>) -> Value {
             None => "missing",
         });
     }
-    let Some(root) = project else { return result };
+    if let Some(root) = project {
+        result
+            .as_object_mut()
+            .unwrap()
+            .extend(inspect(root).as_object().unwrap().clone());
+    }
+    result
+}
+// A confirmation is valid only for the reviewed package and manifest.
+// Portable distributions can be replaced without a manifest edit.
+pub fn review(info: &Value) -> String {
+    lifecycle::hash(json!([info["revision"], info["bridgeVersion"], info["edition"]]).to_string())
+}
+pub fn inspect(root: &Path) -> Value {
+    let mut result = json!({});
     result["project"] = json!(display(root));
-    let Ok(manifest) = read_json(&root.join("Packages/manifest.json")) else {
+    let Ok(raw) = fs::read(root.join("Packages/manifest.json")) else {
+        result["bridge"] = json!("manifest_unavailable");
+        return result;
+    };
+    result["revision"] = json!(lifecycle::hash(&raw));
+    let Ok(manifest) =
+        serde_json::from_slice::<Value>(raw.strip_prefix(&[239, 187, 191]).unwrap_or(&raw))
+    else {
         result["bridge"] = json!("manifest_unavailable");
         return result;
     };
     let pkg = if root.join(REL).is_dir() {
+        result["source"] = json!("embedded");
         root.join(REL)
     } else if let Some(uri) = manifest["dependencies"][PACKAGE].as_str() {
         let Some(path) = local_package(root, uri) else {
+            result["source"] = json!("upm");
             result["bridge"] = json!("managed_by_upm");
             return result;
         };
+        result["source"] = json!("local");
+        result["package"] = json!(display(&path));
         path
     } else {
         result["bridge"] = json!("missing");
@@ -199,10 +224,26 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     if shortcut && !user {
         return Err(usage("--shortcut requires --global"));
     }
+    let update = flag(&mut a, "--update");
+    let expected = take(&mut a, "--expect")?;
     let replace = flag(&mut a, "--replace");
     let custom = take(&mut a, "--package")?;
-    let selected = take(&mut a, "--edition")?;
+    let mut selected = take(&mut a, "--edition")?;
     end(&a)?;
+    if (update
+        && (project.is_none()
+            || user
+            || codex
+            || custom.is_some()
+            || selected.is_some()
+            || replace))
+        || (expected.is_some() && (user || codex || project.is_none() || custom.is_some()))
+    {
+        return Err(usage(
+            "Use --project ROOT install --update without edition or global options",
+        ));
+    }
+    let replace = replace || update;
     if user && replace || (project.is_none() && !user && (!codex || replace)) {
         return Err(usage(
             "Use --project ROOT before install, or install --global",
@@ -235,6 +276,32 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     } else {
         project.map(Project::open).transpose()?
     };
+    if let Some(p) = project.as_ref() {
+        if let Some(expected) = expected {
+            let current = inspect(&p.root);
+            if current["revision"] != p.revision() || expected != review(&current) {
+                return Err(conflict(
+                    "The manifest or package changed. Refresh the project and review the new version.",
+                ));
+            }
+        }
+        if update {
+            p.closed()?;
+            let pkg = p
+                .uri
+                .as_deref()
+                .and_then(|s| local_package(&p.root, s))
+                .ok_or_else(|| conflict("No local bridge to update"))?;
+            let info = read_json(&pkg.join("package.json"))?;
+            let old = info["version"].as_str().unwrap_or_default();
+            if info["name"] != PACKAGE || !discovery::newer(VERSION, old) {
+                return Err(conflict(
+                    "Only a recognized, older local bridge can be updated.",
+                ));
+            }
+            selected = Some(edition(&pkg).into());
+        }
+    }
     let exe = env::current_exe().map_err(ioerr)?;
     let managed = exe.parent() == Some(global::home()?.as_path());
     let requested = selected.as_deref().unwrap_or("standard");
@@ -257,6 +324,11 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
         return Err(usage("Use a matching UnityPilot bridge package"));
     }
     let kind = edition(&pkg);
+    if selected.as_deref().is_some_and(|required| kind != required) {
+        return Err(conflict(
+            "Package edition mismatch. Repair the user install.",
+        ));
+    }
     let deploy = user || codex;
     if let Some(p) = &project {
         if replace

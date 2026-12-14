@@ -4,12 +4,12 @@
 
 **Codex CLI로 Unity 씬을 편집하고, 플레이 중에 게임이 의도대로 동작하는지 확인하세요.**
 
-[![Release v1.2.0](https://img.shields.io/badge/release-v1.2.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.2.0)
+[![Release v1.3.0](https://img.shields.io/badge/release-v1.3.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.3.0)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)
 [![Tested on Unity 6000.6.10f1](https://img.shields.io/badge/tested_on-Unity_6000.6.10f1-333333)](docs/verification.md)
 [![License MIT](https://img.shields.io/badge/license-MIT-16805e)](LICENSE)
 
-**[Windows 설치 파일 다운로드 · 5.14 MB](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Setup.exe)** · [빠른 시작](#빠른-시작) · [세 도구 비교](#어떤-도구를-선택할까) · [English](README.en.md)
+**[Windows 설치 파일 다운로드](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)** · [빠른 시작](#빠른-시작) · [세 도구 비교](#어떤-도구를-선택할까) · [English](README.en.md)
 
 </div>
 
@@ -19,8 +19,12 @@
 
 ## 빠른 시작
 
-1. **한 번 설치합니다.** [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Setup.exe)를 열고 **한국어 → 설치 / 복구**를 선택하세요. ↑↓로 이동하고 Enter로 선택합니다. 기본 설정에 Codex 스킬과 시작 메뉴 바로가기가 포함됩니다.
-2. **프로젝트마다 등록합니다.** 작업을 저장하고 대상 프로젝트를 닫습니다. 시작 메뉴 **UnityPilot → 프로젝트 추가 · 관리 · 연결 확인**에서 폴더를 선택하고 **설치 · 업데이트 · 복구 · 에디션 전환 → Standard → 적용**을 누르세요.
+![UnityPilot 프로젝트 목록에서 Full 1.0.0 업데이트와 Standard 설치 상태를 확인하는 예시](docs/images/manager-ko.png)
+
+**기존 사용자라면** [새 Setup](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)에서 **글로벌 업데이트 · 설정 → 선택한 항목 적용**을 먼저 실행하세요. `/`로 프로젝트를 찾고, Unity에서 저장 후 닫은 뒤 `R`을 누르면 **에디션 유지 업데이트**를 선택할 수 있습니다. [1.0.0에서 업데이트하고 복원하기](docs/setup.md#기존-프로젝트-업데이트)
+
+1. **한 번 설치합니다.** [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Setup.exe)를 열고 **한국어 → 설치 시작**를 선택하세요. ↑↓로 이동하고 Enter로 선택합니다. 기본 설정에 Codex 스킬과 시작 메뉴 바로가기가 포함됩니다.
+2. **프로젝트마다 등록합니다.** 작업을 저장하고 대상 프로젝트를 닫습니다. 시작 메뉴에서 **UnityPilot**을 열고 프로젝트를 선택하세요. 목록에 없다면 **프로젝트 추가**를 누르세요. **브리지 설치 → Standard → 적용**을 선택합니다.
 3. **연결을 확인합니다.** Unity에서 프로젝트를 열고 컴파일이 끝나면 **Tools → UnityPilot → Check connection**을 실행합니다. 표시된 프로젝트 경로와 에디터 PID를 확인하세요.
 4. **프로젝트 폴더에서 새 Codex 세션을 열고** 아래 요청을 붙여 넣으세요.
 
@@ -32,7 +36,7 @@ Edit Mode라면 컴파일 오류가 없는지 확인하고 5초간 플레이해 
 
 **Standard**로 편집, 테스트, 런타임 검증을 시작하세요. **Full**은 신뢰한 C# 코드를 에디터에서 직접 실행할 때 필요합니다. Setup 하나에 두 에디션이 모두 들어 있습니다.
 
-[설치와 첫 검증](docs/setup.md) · [팀 프로젝트의 Git 설치](docs/setup.md#팀-프로젝트와-포터블-설치) · [제거와 복원](docs/setup.md#중지와-제거) · [SHA-256](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/SHA256SUMS)
+[설치와 첫 검증](docs/setup.md) · [팀 프로젝트의 Git 설치](docs/setup.md#팀-프로젝트와-포터블-설치) · [제거와 복원](docs/setup.md#중지와-제거) · [SHA-256](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/SHA256SUMS)
 
 ## 어떤 도구를 선택할까
 
@@ -43,6 +47,8 @@ Edit Mode라면 컴파일 오류가 없는지 확인하고 5초간 플레이해 
 | 여러 MCP 클라이언트나 macOS·Linux에서 편집 | **[isuzu-shiranui/UnityMCP](https://github.com/isuzu-shiranui/UnityMCP/blob/v4.4.2/README.en.md)** | 에디터가 MCP를 직접 제공하고 네이티브 CLI도 있습니다. 기존 MCP 연결을 잘 쓰고 있다면 속도만으로 옮길 이점은 작습니다. |
 
 ### 같은 에디터에서 얼마나 걸렸나
+
+아래 표는 v1.2.0에서 측정한 비교 기록입니다. [v1.3.0 검증 결과](docs/verification.md)도 확인할 수 있습니다.
 
 Windows x64, Unity 6000.6.10f1에서 **재생·컴파일 상태를 읽는 시간**을 측정했습니다. 시간은 각각 180회의 중앙값이고 크기는 CLI 실행 파일만 비교했습니다.
 
@@ -70,8 +76,8 @@ Codex가 셸 명령을 한 번씩 실행할 때 UnityPilot의 조회 시간은 i
 ## 문서와 다운로드
 
 - **Codex** · [스킬](skills/unitypilot/SKILL.md) · [CLI와 자동화](docs/cli.md) · [프로젝트 전용 도구 추가](docs/extensions.md)
-- **검증** · [런타임 계획](docs/runtime.md) · [기본판 46개와 Full 42개 통합 검사](docs/verification.md) · [소스 빌드](docs/verification.md#소스에서-재현)
-- **포터블** · [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Full-win-x64.zip) · [릴리스](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.2.0)
+- **검증** · [런타임 계획](docs/runtime.md) · [기본판 47개와 Full 43개 통합 검사](docs/verification.md) · [소스 빌드](docs/verification.md#소스에서-재현)
+- **포터블** · [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.3.0/UnityPilot-Full-win-x64.zip) · [릴리스](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.3.0)
 
 <details>
 <summary>선택 사항 · 프로젝트의 AGENTS.md에 사용 지침 추가</summary>
