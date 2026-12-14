@@ -155,7 +155,7 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 |---|---|
 | `run PLAN` | Edit Mode에서 시작합니다. 씬 로드 전부터 로그를 수집하고 검증 후 직접 시작한 플레이만 종료합니다. `--keep`은 플레이를 유지합니다. |
 | `watch [PLAN]` | 이미 실행 중이며 정지하지 않은 Play Mode에 연결합니다. 연결 이전 로그는 `logs`로 확인합니다. |
-| `events`, `report`, `cancel` | 현재 도메인의 기록, 결과 조회와 감시 취소에 사용합니다. `cancel`은 플레이 자체를 종료하지 않습니다. |
+| `events`, `report`, `cancel` | 현재 도메인의 기록, 결과 조회와 감시 취소에 사용합니다. `cancel --session ID`로 본인이 시작한 감시만 취소하세요. 매칭되지 않으면 `cancelled: false`를 반환합니다. ID를 생략하면 현재 감시가 취소되며 플레이 자체는 계속됩니다. |
 | `play --paused`, `step --count 30`, `resume`, `stop` | 프레임을 직접 진행해 관찰합니다. 실시간 감시와 구분하세요. |
 | `player EXE PLAN` | 자체 관찰기가 들어 있는 Windows Development Build를 시작합니다. 결과와 Player.log 경로를 반환하고 제한 시간이 지나면 직접 실행한 자식 프로세스를 종료합니다. |
 | `tail FILE` | 기존 로그 끝부분을 최대 1 MiB 범위에서 읽습니다. |
@@ -177,7 +177,16 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 - `apply`는 한 번의 Editor 요청과 Undo 그룹으로 처리합니다. 선택 사항인 최상위 `scene`은 활성 씬 경로가 일치할 때만 실행하게 합니다. `operations`의 각 행은 `tool`, `args`를 받습니다. `repeat`는 1~1000이며 문자열 인자의 `{i}`는 0부터 시작하는 번호입니다. 생성 시 `grid`는 XZ 평면 배치, `components`는 컴포넌트별 초기 속성입니다. 컴포넌트를 합쳐 최대 2000개입니다.
 - 허용 작업은 `gameobject_create`, `gameobject_duplicate`, `gameobject_reparent`, `gameobject_set_transform`, `gameobject_set_active`, `gameobject_add_component`, 씬 대상 `inspect_write`입니다.
 - `--dry-run`은 구조, 인자 바인딩, 현재 대상과 컴포넌트 타입을 검사합니다. 기존 오브젝트의 `inspect_write`는 직렬화 버퍼에서 속성 경로와 값 변환까지 확인한 뒤 적용하지 않고 버립니다. 새 컴포넌트 초기화와 아직 없는 대상 등 실행 시 확인할 사항은 `deferredCount`와 최대 8개의 `deferred` 예시로 반환합니다. 전체 계획을 시뮬레이션하지 않으므로 이름이나 부모 변경 후 경로에 의존하는 편집은 단계를 나눠 다시 조회하세요. 실패하면 현재 Undo 그룹을 되돌립니다. 사용자 스크립트가 수행한 파일 쓰기 같은 부수 효과는 되돌릴 수 없습니다. 저장은 별도 `call scene_save`로 수행합니다.
-- `batch`는 한 프로세스와 재사용 가능한 연결에서 최대 500개 도구를 순차 호출합니다. 실패 시 앞서 완료된 작업을 반환하며 자동으로 되돌리지 않습니다. 긴 작업의 ID가 남았을 때는 `job ID --wait`로 추적합니다.
+- 다른 편집자가 함께 작업한다면 아래처럼 `apply` 최상위 `expect`에 기존 씬 속성과 기대값을 지정하세요. 최대 128개의 스칼라 조건을 첫 변경 전에 확인합니다. 값이 달라지면 `conflict`가 반환됩니다. `--dry-run`과 실제 실행 사이에 씬을 잠그지는 않습니다.
+
+```json
+{
+  "expect": [{"object_path":"/Player","component_type":"Stats","property_path":"health","value":100}],
+  "operations": [{"tool":"inspect_write","args":{"object_path":"/Player","component_type":"Stats","property_path":"health","value":120}}]
+}
+```
+
+- `batch`는 한 프로세스와 재사용 가능한 연결에서 최대 500개 도구를 순차 호출합니다. v1.5 브리지는 씬 `inspect_read`와 `play_mode_status`로만 구성된 목록을 최대 32건씩 묶어 전달합니다. 약 3ms를 쓴 뒤 다음 호출부터 별도 요청으로 넘기므로 여러 프레임에 걸칠 수 있습니다. 구버전 브리지에서는 순차 호출로 돌아갑니다. 실패 시 앞서 완료된 작업을 반환하며 자동으로 되돌리지 않습니다. 긴 작업의 ID가 남았을 때는 `job ID --wait`로 추적합니다.
 
 ## 오프라인 분석
 
@@ -189,12 +198,12 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 & $u graph missing --limit 30
 ```
 
-`Assets` 아래의 경로, 메타 GUID와 대표적인 Unity 텍스트 에셋의 직접 참조를 읽습니다. 캐시는 `Library/UnityPilot/graph-v1.json`에 저장되며 파일 크기와 수정 시간이 같은 항목은 재사용합니다. 필요하면 `--rebuild`를 추가합니다. `missing`은 후보 목록입니다. 패키지, 바이너리 직렬화, 런타임 로딩, 동적 참조는 판정 범위 밖입니다. 자동 삭제에는 사용하지 마세요.
+`Assets` 아래의 경로, 메타 GUID와 대표적인 Unity 텍스트 에셋의 직접 참조를 읽습니다. 캐시는 `Library/UnityPilot/graph-v1.json`에 저장되며 파일 크기와 수정 시간이 같은 항목은 재사용합니다. 파일 크기와 수정 시각을 보존하는 복원·동기화 뒤에는 `--rebuild`를 추가합니다. `missing`은 후보 목록입니다. 패키지, 바이너리 직렬화, 런타임 로딩, 동적 참조는 판정 범위 밖입니다. 자동 삭제에는 사용하지 마세요.
 
 ## 출력과 운영
 
 - 기본 출력은 UTF-8 JSON 한 줄입니다. 성공은 `ok: true`와 `result`, 실패는 `ok: false`와 `error`입니다. 종료 코드 0은 성공, 1은 검증 또는 작업 실패, 2는 입력 오류, 3은 연결 또는 선택 실패, 4는 시간 제한입니다.
-- 전역 옵션은 명령 앞에 둡니다. `--budget` 기본값은 16384바이트입니다. 큰 결과는 임시 파일에 기록하고 경로와 미리보기를 전달합니다. `--out FILE`은 지정한 파일을 덮어씁니다. 스트리밍 이벤트에는 이 크기 제한이 적용되지 않습니다.
+- 전역 옵션은 명령 앞에 둡니다. `--budget` 기본값은 16384바이트입니다. 큰 결과는 임시 파일에 기록하고 경로와 미리보기를 전달합니다. `--out FILE`은 실행 전에 임시 파일을 같은 폴더에 확보하고 완료 후 대상 파일을 교체합니다. 상위 폴더는 미리 만들어야 합니다. `error.operationStarted: false`는 출력 준비 단계에서 멈춘 경우입니다. `stage: output_delivery`에서 `operationExit: 0`이면 작업 자체는 성공했으므로 재실행하지 마세요. 잘린 결과는 `summary`에 실패 이유, 대상과 실제 값 등 핵심 필드를 예산에 맞게 먼저 담습니다. 스트리밍 이벤트에는 이 크기 제한이 적용되지 않습니다.
 - `--timeout`의 기본값은 120초입니다. 플레이 정리에는 최대 30초를 추가로 사용합니다. 연결이 끊긴 쓰기 요청은 자동 재전송하지 않습니다. 프로세스를 강제 종료한 경우 `status`, `report`로 남은 상태를 확인하세요.
 - Unity의 **Tools → PlayModeKit** 메뉴에서 로컬 브리지와 시작 시 실행 설정을 관리합니다. 에디터의 루프백 HTTP 서버는 기본 28200~28999 범위를 사용합니다. `%LOCALAPPDATA%\UnityPilot`의 토큰과 인스턴스 파일은 자격 증명입니다. 공유하지 마세요. 로컬 프로젝트와 도구 정의를 신뢰할 수 있을 때만 사용하세요.
 - [에디터 도구](upstream/tools.md) · [입력 기능](upstream/input-tools.md) · [JSON 도구 정의](upstream/defined-tools.md) 문서는 원본 참고용입니다. 실제 사용 가능한 스키마는 `tools NAME`으로 확인합니다. Full에서 C# 스니펫은 `call execute_code --file snippet.cs`로 실행합니다.

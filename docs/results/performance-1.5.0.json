@@ -1,0 +1,248 @@
+{
+  "platform": "Windows x64, Unity 6000.6.10f1 D3D11 Editor, isolated fixture, Standard",
+  "gc": {
+    "method": "6 x 300 frames per mode, 32 aliases of the same integer updated once per frame, no streaming",
+    "1.4.0": {
+      "off": {
+        "gcBytesPerFrame": [
+          7957,
+          7957,
+          7957,
+          7957,
+          7957,
+          7957
+        ],
+        "medianBytesPerFrame": 7957.0
+      },
+      "hz30": {
+        "gcBytesPerFrame": [
+          7957,
+          7957,
+          7957,
+          7957,
+          7957,
+          7957
+        ],
+        "medianBytesPerFrame": 7957.0
+      },
+      "every": {
+        "gcBytesPerFrame": [
+          74389,
+          74389,
+          74389,
+          74389,
+          74389,
+          74389
+        ],
+        "medianBytesPerFrame": 74389.0
+      }
+    },
+    "1.5.0": {
+      "off": {
+        "gcBytesPerFrame": [
+          7957,
+          7957,
+          7957,
+          7957,
+          7957,
+          7957
+        ],
+        "medianBytesPerFrame": 7957.0
+      },
+      "hz30": {
+        "gcBytesPerFrame": [
+          7957,
+          7957,
+          7957,
+          7957,
+          7957,
+          7957
+        ],
+        "medianBytesPerFrame": 7957.0
+      },
+      "every": {
+        "gcBytesPerFrame": [
+          8597,
+          8597,
+          8597,
+          8597,
+          8597,
+          8597
+        ],
+        "medianBytesPerFrame": 8597.0
+      }
+    }
+  },
+  "graphRefsMs": {
+    "method": "5,000 text prefab stubs with meta files in one directory, warm cache, 14 paired runs per CLI, alternating order",
+    "1.4.0": {
+      "n": 14,
+      "median": 338.747,
+      "p95": 415.374,
+      "min": 330.804,
+      "max": 415.374
+    },
+    "1.5.0": {
+      "n": 14,
+      "median": 42.89,
+      "p95": 54.399,
+      "min": 39.336,
+      "max": 54.399
+    }
+  },
+  "batchMs": {
+    "method": "30 matching reads per batch on the same v1.5 Editor bridge, 30 randomized pairs of v1.4 and v1.5 CLI processes",
+    "inspect_read": {
+      "1.4.0": {
+        "n": 30,
+        "median": 25.389,
+        "p95": 30.149,
+        "min": 22.514,
+        "max": 46.614
+      },
+      "1.5.0": {
+        "n": 30,
+        "median": 13.362,
+        "p95": 17.375,
+        "min": 11.982,
+        "max": 22.292
+      }
+    },
+    "play_mode_status": {
+      "1.4.0": {
+        "n": 30,
+        "median": 23.734,
+        "p95": 28.29,
+        "min": 21.035,
+        "max": 29.8
+      },
+      "1.5.0": {
+        "n": 30,
+        "median": 11.993,
+        "p95": 15.641,
+        "min": 10.696,
+        "max": 15.975
+      }
+    }
+  },
+  "streamBurst": {
+    "method": "6 x 0.65 s at 32 changing watches, 512 records, fixed 100 ms polling vs adaptive polling, same v1.5 bridge, alternating order",
+    "fixed": [
+      {
+        "lost": 9152,
+        "received": 4288,
+        "samples": 420,
+        "chunks": 45,
+        "p95": 2.704
+      },
+      {
+        "lost": 10560,
+        "received": 5056,
+        "samples": 488,
+        "chunks": 53,
+        "p95": 1.688
+      },
+      {
+        "lost": 9216,
+        "received": 4960,
+        "samples": 443,
+        "chunks": 53,
+        "p95": 2.073
+      },
+      {
+        "lost": 10080,
+        "received": 4640,
+        "samples": 460,
+        "chunks": 48,
+        "p95": 1.831
+      },
+      {
+        "lost": 10528,
+        "received": 4672,
+        "samples": 475,
+        "chunks": 48,
+        "p95": 1.748
+      },
+      {
+        "lost": 9952,
+        "received": 4704,
+        "samples": 458,
+        "chunks": 49,
+        "p95": 1.881
+      }
+    ],
+    "adaptive": [
+      {
+        "lost": 0,
+        "received": 12736,
+        "samples": 398,
+        "chunks": 90,
+        "p95": 4.314
+      },
+      {
+        "lost": 0,
+        "received": 12576,
+        "samples": 393,
+        "chunks": 94,
+        "p95": 3.093
+      },
+      {
+        "lost": 0,
+        "received": 12096,
+        "samples": 378,
+        "chunks": 93,
+        "p95": 2.926
+      },
+      {
+        "lost": 0,
+        "received": 12896,
+        "samples": 403,
+        "chunks": 91,
+        "p95": 3.337
+      },
+      {
+        "lost": 0,
+        "received": 12704,
+        "samples": 397,
+        "chunks": 92,
+        "p95": 3.203
+      },
+      {
+        "lost": 0,
+        "received": 12192,
+        "samples": 381,
+        "chunks": 88,
+        "p95": 3.668
+      }
+    ]
+  },
+  "strictStream": {
+    "method": "600 s, 4 changing watches, 30 Hz cap, history 512, checked sequence boundaries and count for every received chunk",
+    "result": {
+      "passed": true,
+      "reason": null,
+      "samples": 17510,
+      "measuredSeconds": 600.00085,
+      "performance": {
+        "fps": 697.16,
+        "intervals": 418296,
+        "p95Ms": 1.453,
+        "p99Ms": 1.747,
+        "window": 8192,
+        "worstMs": 133.581
+      },
+      "evidence": {
+        "droppedLogs": 0,
+        "historyOverwritten": 69528,
+        "streamComplete": true,
+        "streamLost": 0
+      },
+      "exit": 0,
+      "lines": 5837,
+      "received": 70040,
+      "lost": 0,
+      "latest": 70040,
+      "wall": 600.1719999999987
+    }
+  }
+}

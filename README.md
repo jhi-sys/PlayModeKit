@@ -4,12 +4,12 @@
 
 **Codex CLI로 Unity 씬을 편집하고, 플레이 중에 게임이 의도대로 동작하는지 확인하세요.**
 
-[![Release v1.4.0](https://img.shields.io/badge/release-v1.4.0-2563eb)](https://github.com/jhi-sys/PlayModeKit/releases/tag/v1.4.0)
+[![Release v1.5.0](https://img.shields.io/badge/release-v1.5.0-2563eb)](https://github.com/jhi-sys/PlayModeKit/releases/tag/v1.5.0)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)
 [![Tested on Unity 6000.6.10f1](https://img.shields.io/badge/tested_on-Unity_6000.6.10f1-333333)](docs/verification.md)
 [![License MIT](https://img.shields.io/badge/license-MIT-16805e)](LICENSE)
 
-**[Windows 설치 파일 다운로드](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Setup.exe)** · [빠른 시작](#빠른-시작) · [세 도구 비교](#어떤-도구를-선택할까) · [English](README.en.md)
+**[Windows 설치 파일 다운로드](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.5.0/PlayModeKit-Setup.exe)** · [빠른 시작](#빠른-시작) · [세 도구 비교](#어떤-도구를-선택할까) · [English](README.en.md)
 
 </div>
 
@@ -17,9 +17,17 @@
 
 이미 시작한 플레이에는 `watch`로 연결합니다. 자동 테스트는 `run`으로 시작해 조건을 검사하고, 실패하면 로그와 화면을 남길 수 있습니다. 같은 검사를 JSON 파일로 저장하면 다음 수정 후에도 그대로 실행할 수 있습니다.
 
+## v1.5.0에서 달라진 점
+
+- **동작을 더 정확히 검증합니다.** 같은 프레임에 도착한 이벤트는 실제 발생 시각으로 판정합니다. 긴 문자열과 큰 정수를 원본으로 비교합니다.
+- **전체 기록이 필요한 실행에 `--strict-evidence`를 붙이세요.** 이벤트가 누락되면 실패를 반환합니다. 기본 `--stream`에서는 동작의 성공과 기록 누락을 따로 보고합니다.
+- **동시에 편집할 때는 `apply`의 [기대값 조건](docs/cli.md)을 사용하세요.** 확인한 값이 달라졌다면 씬을 변경하기 전에 멈춥니다.
+
+[격리된 테스트](docs/verification.md)에서 매 프레임 32개 값이 바뀔 때 GC 할당 중앙값은 **74,389 → 8,597 B/프레임**, 캐시가 있는 에셋 5,000개 역참조 조회는 **339 → 43ms**였습니다. v1.4.0과 비교한 결과이며 실제 프로젝트에 따라 달라집니다.
+
 ## 빠른 시작
 
-**Windows x64**에서 [PlayModeKit-Setup.exe](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Setup.exe) 하나로 시작할 수 있습니다. 별도 Rust, Python, Node.js 설치가 필요 없습니다. 설치 파일은 서명되지 않았습니다. 실행 전에 [SHA-256 확인 방법](docs/setup.md#요구-사항)을 참고하세요.
+**Windows x64**에서 [PlayModeKit-Setup.exe](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.5.0/PlayModeKit-Setup.exe) 하나로 시작할 수 있습니다. 별도 Rust, Python, Node.js 설치가 필요 없습니다. 설치 파일은 서명되지 않았습니다. 실행 전에 [SHA-256 확인 방법](docs/setup.md#요구-사항)을 참고하세요.
 
 1. **PC에서 한 번** · Setup을 열고 **한국어 → 설치 시작**을 선택합니다. ↑↓로 이동하고 Enter로 선택하세요. Codex 스킬과 시작 메뉴 바로가기가 기본 선택됩니다.
 2. **프로젝트마다** · 작업을 저장하고 Unity에서 대상 프로젝트를 닫습니다. 시작 메뉴의 **PlayModeKit**에서 `/`로 프로젝트를 찾거나 **프로젝트 추가**에 폴더를 끌어놓습니다. **브리지 설치**에서 개인용은 **개인 프로젝트**, 팀용은 **팀 프로젝트**를 고르고 **적용**합니다.
@@ -42,13 +50,13 @@ Edit Mode라면 컴파일 오류가 없는지 확인한 뒤 5초간 플레이해
 
 | 주로 하는 일 | 추천 | 선택 기준 |
 |---|---|---|
-| Codex로 수정하고 같은 플레이 동작을 반복 검증 | **UnityPilot** | 입력, 제한 시간, 게임 상태, 실패 증거를 한 계획으로 관리합니다. Windows x64용이며 프로젝트마다 브리지를 연결합니다. |
+| Codex로 수정하고 같은 플레이 동작을 반복 검증 | **PlayModeKit** | 입력, 제한 시간, 게임 상태, 실패 증거를 한 계획으로 관리합니다. Windows x64용이며 프로젝트마다 브리지를 연결합니다. |
 | 에디터·모듈 설치부터 CI 빌드까지 관리 | **[공식 Unity CLI와 MCP](https://docs.unity.com/en-us/unity-cli/replace-mcp-server-unity-cli)** | Unity가 제공하는 관리 명령과 Pipeline을 함께 씁니다. 에디터 제어에는 Unity 6 이상이 필요합니다. |
 | 여러 MCP 클라이언트나 macOS·Linux에서 편집 | **[isuzu-shiranui/UnityMCP](https://github.com/isuzu-shiranui/UnityMCP/blob/v4.4.2/README.en.md)** | 에디터가 MCP를 직접 제공하고 네이티브 CLI도 있습니다. 기존 MCP 연결을 잘 쓰고 있다면 속도만으로 옮길 이점은 작습니다. |
 
 ### 같은 에디터에서 얼마나 걸렸나
 
-아래는 이전 이름인 UnityPilot v1.2.0의 측정 기록입니다. v1.4.0의 성능 향상률로 해석할 수 없습니다. [v1.4.0 검증 결과](docs/verification.md)도 확인할 수 있습니다.
+아래는 이전 이름인 UnityPilot v1.2.0의 측정 기록입니다. v1.5.0의 성능 향상률로 해석할 수 없습니다. [v1.5.0 검증 결과](docs/verification.md)도 확인할 수 있습니다.
 
 Windows x64, Unity 6000.6.10f1에서 **재생·컴파일 상태를 읽는 시간**을 측정했습니다. 시간은 각각 180회의 중앙값이고 크기는 CLI 실행 파일만 비교했습니다.
 
@@ -76,8 +84,8 @@ Codex가 셸 명령을 한 번씩 실행할 때 UnityPilot의 조회 시간은 i
 ## 문서와 다운로드
 
 - **Codex** · [스킬](skills/playmodekit/SKILL.md) · [CLI와 자동화](docs/cli.md) · [프로젝트 전용 도구 추가](docs/extensions.md)
-- **검증** · [런타임 계획](docs/runtime.md) · [기본판 47개와 Full 43개 통합 검사](docs/verification.md) · [소스 빌드](docs/verification.md#소스에서-재현)
-- **포터블** · [Standard ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.4.0/PlayModeKit-Full-win-x64.zip) · [릴리스](https://github.com/jhi-sys/PlayModeKit/releases/tag/v1.4.0)
+- **검증** · [런타임 계획](docs/runtime.md) · [기본판 67개와 Full 63개 통합 검사](docs/verification.md) · [소스 빌드](docs/verification.md#소스에서-재현)
+- **포터블** · [Standard ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.5.0/PlayModeKit-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.5.0/PlayModeKit-Full-win-x64.zip) · [릴리스](https://github.com/jhi-sys/PlayModeKit/releases/tag/v1.5.0)
 - **참여** · [기여 안내](CONTRIBUTING.md) · [비공개 보안 제보](SECURITY.md)
 
 <details>
