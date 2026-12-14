@@ -1,18 +1,18 @@
 # RAVE, 공식 Unity MCP, isuzu UnityMCP 비교
 
-[README](../README.md) · [English](comparison.en.md) · [원본 표본](results/reads-1.6.2.json) · [실험 재현](../tests/compare/README.md)
+[README](../README.md) · [English](comparison.en.md) · [원본 표본](results/reads-1.6.3.json) · [실험 재현](../tests/compare/README.md)
 
-## RAVE 1.6.2와 연결된 MCP 두 가지
+## RAVE 1.6.3와 연결된 MCP 두 가지
 
 Codex가 씬 경로를 이미 알고 있을 때, 64개 오브젝트의 로컬 X 좌표를 모두 가져오는 시간을 쟀습니다. 같은 에디터에서 재생 상태도 한 번씩 확인했습니다. 아래 수치는 각각 12회와 30회의 중앙값입니다.
 
 | 측정 경로 | 좌표 64개 | 재생 상태 1회 |
 |---|---:|---:|
-| RAVE Standard 1.6.2 · CLI | **18.572 ms** | 12.795 ms |
-| isuzu UnityMCP 4.4.2 · HTTP | 43.174 ms | **0.766 ms** |
-| Unity CLI 1.3.0 · MCP 표준 입출력 · Pipeline 1.1.0 | 7,002.601 ms | 3.727 ms |
+| RAVE Standard 1.6.3 · CLI | **17.663 ms** | 10.431 ms |
+| isuzu UnityMCP 4.4.2 · HTTP | 44.259 ms | **0.598 ms** |
+| Unity CLI 1.3.0 · MCP 표준 입출력 · Pipeline 1.1.0 | 7,020.074 ms | 3.024 ms |
 
-좌표 64개를 읽을 때 RAVE는 isuzu보다 24.602 ms(57.0%) 짧게 걸렸습니다. 반대로 상태를 한 번만 확인하면 프로세스가 이미 떠 있는 두 MCP 경로가 빨랐습니다. 단순 조회가 대부분인 팀은 이 결과만으로 도구를 바꿀 이유가 적습니다.
+좌표 64개를 읽을 때 RAVE는 isuzu보다 26.596 ms(60.1%) 짧게 걸렸습니다. 반대로 상태를 한 번만 확인하면 프로세스가 이미 떠 있는 두 MCP 경로가 빨랐습니다. 단순 조회가 대부분인 팀은 이 결과만으로 도구를 바꿀 이유가 적습니다.
 
 ### 같은 작업을 어떻게 요청했나요?
 
@@ -26,13 +26,15 @@ Codex가 씬 경로를 이미 알고 있을 때, 64개 오브젝트의 로컬 X 
 
 | 경로 | 요청 | 생성 시간 중앙값 | JSON 인자 합계 |
 |---|---|---:|---:|
-| RAVE CLI | `apply` 1회, `repeat`와 `grid`로 배치 | 76.228 ms | 137 B |
-| isuzu MCP | 위치를 지정한 `gameobject_create` 100회 순차 실행 | 355.382 ms | 6,790 B |
-| 공식 Unity MCP | 좌표 배열을 지정한 `gameobject_create_many` 1회 | 52.530 ms | 960 B |
+| RAVE CLI | `apply` 1회, `repeat`와 `grid`로 배치 | **40.129 ms** | 137 B |
+| isuzu MCP | 위치를 지정한 `gameobject_create` 100회 순차 실행 | 305.848 ms | 6,790 B |
+| 공식 Unity MCP | 좌표 배열을 지정한 `gameobject_create_many` 1회 | 45.791 ms | 960 B |
 
-두 번 예열한 뒤 도구별 12회 측정했습니다. 공식 도구가 가장 빨랐고, 입력이 가장 짧았던 RAVE는 isuzu보다 78.55% 짧게 걸렸습니다. 전체 좌표를 규칙으로 표현할 수 있는 작업입니다. 불규칙한 배치에서는 같은 절감률을 기대하기 어렵습니다.
+두 번의 독립 실행에서 도구별로 매번 두 차례 예열하고 12회 측정했습니다. 24개 표본의 중앙값 기준으로 RAVE는 공식 Unity MCP보다 12.4%, isuzu보다 86.9% 짧게 걸렸습니다. [버전별 재측정](verification.md)에서 v1.6.2는 67.59 ms, v1.6.3은 40.13 ms였습니다.
 
-입력 크기는 [실험 코드](../tests/compare/grid.py)에 있는 JSON 인자를 공백 없이 UTF-8로 직렬화한 길이의 합입니다. RAVE의 `apply` 계획에는 내부 도구 이름이 포함됩니다. 셸과 RPC 포장, 응답, 프롬프트와 토큰은 제외합니다. [생성 표본과 응답 크기](results/grid-1.6.2.json)
+기존 `apply` 명령을 그대로 사용합니다. v1.6.3은 단순 반복 생성 시 종류를 한 번만 해석하고 하나의 실행 취소 그룹에 생성 기록을 모읍니다. 마지막 큐브만 선택하며 각 오브젝트의 상세 JSON을 만들지 않습니다. 컴포넌트 초기화가 있으면 개별 선택을 유지합니다. 부모나 개별 변환을 지정하면 기존 처리 경로를 사용합니다.
+
+입력 크기는 [실험 코드](../tests/compare/grid.py)에 있는 JSON 인자를 공백 없이 UTF-8로 직렬화한 길이의 합입니다. RAVE의 `apply` 계획에는 내부 도구 이름이 포함됩니다. 셸과 RPC 포장, 응답, 프롬프트와 토큰은 제외합니다. [생성 표본과 응답 크기](results/grid-1.6.3.json)
 
 ### RAVE 자체 검사
 

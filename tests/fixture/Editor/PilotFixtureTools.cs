@@ -23,6 +23,24 @@ public static class PilotFixtureTools
         EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene("Assets/Pilot.unity",true)};
         return new JObject { ["saved"]=saved };
     }
+    [McpTool("fixture_history", "Inspect or step the isolated Editor undo history")]
+    public static JObject History([McpArg("action", "undo, redo or inspect")] string action = "inspect")
+    {
+        if (action == "undo") Undo.PerformUndo();
+        else if (action == "redo") Undo.PerformRedo();
+        else if (action != "inspect") throw new System.ArgumentException(nameof(action));
+
+        var last = GameObject.Find("Bulk99");
+        var small = GameObject.Find("Bulk2");
+        return new JObject
+        {
+            ["noCollider"] = small && !small.GetComponent<Collider>(),
+            ["selected"] = Selection.activeGameObject ? Selection.activeGameObject.name : null,
+            ["prior"] = GameObject.Find("Prior") != null,
+            ["placed"] = last && last.transform.localPosition == new Vector3(18, 0, 18),
+            ["cube"] = last && last.GetComponent<BoxCollider>() && last.GetComponent<MeshFilter>(),
+        };
+    }
     [McpTool("fixture_error", "Log an intentional test error")]
     public static JObject Error()
     {

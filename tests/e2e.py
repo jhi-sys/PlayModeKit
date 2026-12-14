@@ -58,6 +58,49 @@ def prepare():
         time.sleep(1)
     if proc.poll() is None:proc.terminate()
     raise RuntimeError(f"Editor unavailable. See {artifacts}/unity.log")
+def bulk_regressions():
+    def history(action="inspect"):
+        return invoke("call","fixture_history","--action",action)
+    def apply(*ops,expected=0):
+        return invoke("apply","-",data={"operations":list(ops)},expected=expected)
+    def total():
+        return invoke("query","--name","Bulk","--limit","0")["total"]
+    create={"tool":"gameobject_create","args":{"name":"Prior"}}
+    bulk=dict(create,args={"name":"Bulk{i}","primitive":"Cube"},repeat=100,grid={"columns":10,"spacing":2})
+    apply(create)
+    check(history()["selected"]=="Prior","single create selection")
+    result=apply(bulk)
+    state=history()
+    check(state["selected"]=="Bulk99" and state["cube"] and state["placed"] and total()==100 and
+          result["applied"]==100 and result["pathsSample"]==[f"/Bulk{i}" for i in range(5)],"bulk selection, transforms and path sample")
+    check(history("undo")["prior"] and total()==0,"one undo removes just the grid")
+    state=history("redo")
+    check(state["placed"] and state["cube"] and total()==100,"one redo restores the grid")
+    history("undo")
+    bad={"tool":"gameobject_add_component","args":{"object_path":"/Bulk99","component_type":"MissingPilotComponent"}}
+    check(apply(bulk,bad,expected=1)["code"]=="apply_failed" and history()["prior"] and total()==0,
+          "later failure rolls back all repeated objects")
+    fail=dict(bulk,components={"Rigidbody":{"missingProperty":2}})
+    check(apply(fail,expected=1)["code"]=="apply_failed" and total()==0,"invalid component rolls back repeated create")
+    huge=dict(bulk,grid={"columns":2,"spacing":3e38})
+    check(apply(huge,expected=2)["code"]=="invalid_params" and total()==0,"reject overflowing grid before creation")
+    check(not history("undo")["prior"],"failed batches preserve earlier undo")
+    small=dict(bulk,repeat=3,args=dict(bulk["args"],collider=False),components={"Rigidbody":{"m_Mass":7}})
+    def mass():
+        return invoke("call","inspect_read","--object-path","/Bulk2","--component-type","Rigidbody","--property-path","m_Mass")["property"]["value"]
+    check(apply(small)["applied"]==6 and mass()==7 and history()["selected"]=="Bulk2","repeated component initialization")
+    history("undo")
+    check(total()==0 and history("redo")["noCollider"] and total()==3 and mass()==7,"redo preserves collider removal and component values")
+    history("undo")
+    plain=dict(create,args={"name":"Bulk{i}"},repeat=2)
+    check(apply(plain)["pathsSample"]==["/Bulk0","/Bulk1"] and history()["selected"]=="Bulk1","repeated empty objects without a grid")
+    history("undo")
+    check(apply(dict(bulk,args={"name":"Bulk{i}","primitive":"BadType"}),expected=1)["code"]=="apply_failed" and total()==0,
+          "reject invalid repeated primitive without mutation")
+    parented=dict(bulk,repeat=2,args=dict(bulk["args"],parent_path="/Prior"))
+    check(apply(create,parented)["pathsSample"]==["/Prior","/Prior/Bulk0","/Prior/Bulk1"],"parented repeat uses normal binding")
+    check(not history("undo")["prior"] and total()==0,"mixed apply undoes in one step")
+
 def editing_regressions():
     a={"object_path":"/PilotTarget","component_type":"PilotTarget","property_path":"count"}
     calls=[{"tool":"inspect_read","args":a} for _ in range(65)]
@@ -155,6 +198,7 @@ def suite():
     check(dry("inspect_write",dict(target,values={"count":"invalid"}),2)["code"]=="invalid_params","reject invalid value")
     check(not dry("inspect_write",dict(target,values={"count":42}))["deferred"] and
           invoke("call","inspect_read","--object-path","/PilotTarget","--component-type","PilotTarget","--property-path","count")["property"]["value"]==0,"serialized preview untouched")
+    bulk_regressions()
     snap=invoke("query","--name","Unit99","--limit","0")
     check(snap["canDiff"] and not invoke("query","--limit","1")["canDiff"],"snapshot coverage")
     check("sinceExpired" in invoke("query","--since","expired"),"expired snapshot explicit")
@@ -167,7 +211,7 @@ def suite():
     bench["gridMs"]=round((time.perf_counter()-t)*1000,3)
     check(grid["applied"]==200 and invoke("call","inspect_read","--object-path","/Unit99","--component-type","Rigidbody","--property-path","m_Mass")["property"]["value"]==2,"grid and mass")
     change=invoke("query","--name","Unit99","--since",snap["snapshotId"])
-    check(len(change["added"])==1 and change["canDiff"],"unpaged delta with default CLI args")
+    check("sinceExpired" not in change and len(change["added"])==1 and change["canDiff"],"unpaged delta with default CLI args")
     invoke("call","fixture_setup")
     check(invoke("play","--paused")["isPaused"],"play paused")
     check(invoke("step","--count","3","--changes","--paths","@scene:/PilotTarget/Transform/position")["steppedFrames"]==3,"stepping")

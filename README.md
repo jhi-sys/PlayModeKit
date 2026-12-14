@@ -7,33 +7,35 @@
 </p>
 <p align="center">
   <a href="docs/agent-setup.md"><strong>에이전트용 CLI</strong></a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/RAVE-Setup.exe">Setup.exe</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.2">v1.6.2</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.3">v1.6.3</a> ·
   <a href="README.en.md">English</a>
 </p>
 
-## Unity MCP 대신 RAVE?
+## Unity MCP 대신 RAVE를 쓰는 이유
 
-Codex에 **대량 편집, 변경분 확인, 플레이 검증**을 함께 맡길 때 RAVE가 유용합니다. 별도 MCP 서버 설정 없이 같은 작업 계획을 다시 실행할 수 있습니다.
+Codex에 **씬 편집부터 플레이 검증까지** 맡길 수 있습니다. 별도 MCP 서버 설정 없이 같은 작업을 반복할 수 있습니다. 변경분만 확인하고 편집 전체를 한 번에 취소할 수도 있습니다.
 
-| 도구 | 좌표 64개 조회 | 큐브 100개 생성 |
+**v1.6.3에서 큐브 100개를 배치하는 시간이 40.6% 줄었습니다.** 같은 10×10 격자를 만드는 데 [이전 버전은 67.59 ms, 이번 버전은 40.13 ms](docs/verification.md)가 걸렸습니다.
+
+| 도구 | 큐브 100개 생성 | 좌표 64개 조회 |
 |---|---:|---:|
-| **RAVE** | **18.57 ms** | 76.23 ms |
-| isuzu MCP | 43.17 ms | 355.38 ms |
-| Unity MCP | 7.00 s | **52.53 ms** |
+| **RAVE** | **40.13 ms** | **17.66 ms** |
+| Unity MCP | 45.79 ms | 7.02 s |
+| isuzu MCP | 305.85 ms | 44.26 ms |
 
-RAVE는 isuzu MCP보다 조회 시간이 **57%**, 생성 시간이 **79%** 짧았습니다. 생성은 공식 Unity MCP가 가장 빨랐고 단일 상태 조회는 두 MCP가 더 빨랐습니다.
+이 격자에서 RAVE의 생성 시간은 공식 Unity MCP보다 **12.4%**, isuzu MCP보다 **86.9%** 짧았습니다. `repeat`와 `grid`로 배치 규칙을 지정해 JSON 인자도 **137 B**면 충분했습니다. 공식 MCP는 960 B, isuzu는 6,790 B였습니다.
 
-**반복 작업은 짧은 명령으로 표현합니다.** 큐브 100개를 10×10으로 배치할 때 RAVE는 `repeat`와 `grid`로 규칙을 지정합니다. JSON 인자는 RAVE **137 B**, 공식 Unity MCP 960 B, isuzu MCP 6,790 B였습니다.
+좌표 64개 조회는 isuzu보다 **60.1%** 짧게 걸렸습니다. 단일 상태 조회는 이미 연결된 두 MCP가 더 빨랐습니다. 좌표 조회에서 공식 MCP는 위치 벡터를, 나머지는 X값만 반환했습니다.
 
-Windows x64 · Unity 6000.6.10f1 · 작업별 12회 중앙값. 공식 MCP는 위치 벡터를, 나머지는 X값만 반환했습니다. [측정 조건과 원본 데이터](docs/comparison.md)
+Windows x64 · Unity 6000.6.10f1 · 생성 24회, 조회 12회 중앙값 · [측정 조건과 원본 데이터](docs/comparison.md)
 
 ### RAVE 자체 테스트에서 확인한 것
 
-- **변경분만 다시 읽기** — 큐브 100개 중 하나를 끈 뒤 `query --since`로 변경분만 요청하자 응답 크기가 [15,262 B에서 422 B로](docs/results/grid-1.6.2.json) **97%** 줄었습니다.
+- **변경분만 다시 읽기** — 큐브 100개 중 하나를 끈 뒤 `query --since`로 변경분만 요청하자 응답 크기가 [15,262 B에서 422 B로](docs/results/grid-1.6.3.json) **97%** 줄었습니다.
 - **내 편집 보호** — 미리보기 뒤 `expect`로 지정한 값이 달라지면 `apply`가 충돌을 감지해 [첫 변경 전에 중단](docs/verification.md#rave-편집과-실행-검증)합니다.
-- **플레이 검증** — `watch`로 [3분간 상태 변화 20,924건](docs/results/stream-1.6.2.json)을 순번 누락 없이 받았습니다. `--strict-evidence`를 켜면 누락도 실패로 판정합니다.
-- **개발 빌드까지 검사** — Windows 개발 빌드에서 이동을 검증하고 테스트용 오류를 잡았습니다. [일반 빌드에는 관찰기 DLL이 포함되지 않았습니다.](docs/verification.md#rave-편집과-실행-검증)
+- **플레이 검증** — v1.6.2에서 `watch`로 [3분간 상태 변화 20,924건](docs/results/stream-1.6.2.json)을 순번 누락 없이 받았습니다. `--strict-evidence`를 켜면 누락도 실패로 판정합니다.
+- **개발 빌드까지 검사** — Windows 개발 빌드에서 이동을 검증하고 테스트용 오류를 잡았습니다. [일반 빌드에는 관찰기 DLL이 포함되지 않았습니다.](docs/results/standard-1.6.3.json)
 
 ## 빠른 시작
 
