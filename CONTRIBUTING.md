@@ -11,6 +11,7 @@ Use Windows x64, Git, Python 3.11+, stable Rust MSVC with rustfmt and Clippy, an
 ```powershell
 .\build.ps1
 python tests/package.py
+python tests/cleanup.py
 python tests/install.py
 python tests/updates.py
 python tests/lifecycle.py
@@ -22,6 +23,19 @@ python tests/terminal.py
 - Add a regression test. Test terminal changes at a small size, in both languages, and with `NO_COLOR`. Update the relevant guides. Add any new distributed file to `scripts/package-files.txt` and version control.
 - Keep `dev.unitypilot.bridge`, existing assembly identifiers and serialized project data compatible. Do not include real projects, credentials or raw logs in a PR.
 - The public workflow runs without an Editor. Maintainers run the [Unity checks](docs/verification.md#소스에서-재현) on reviewed code in an isolated environment with a licensed Editor. Test fixtures can replace their own scene.
+
+## Test workspaces
+
+Lifecycle, terminal and fresh Editor runs use isolated directories under `.build/runs/`. A successful run removes its own workspace. The Editor suite saves small reports under `.build/reports/`. Use `--keep-artifacts` to retain a fixture for manual inspection. Attaching to an existing Editor never schedules its directory for removal.
+
+The next test run or cleanup discards marked failures after seven days. Unmarked folders, deliberately retained runs, reports, tools and releases are left alone. Close Cargo and test processes before deep cleanup.
+
+```powershell
+.\scripts\clean.ps1 -DryRun        # Preview expired workspaces
+.\scripts\clean.ps1                # Remove expired workspaces
+.\scripts\clean.ps1 -Deep -DryRun  # Also preview target/debug
+.\scripts\clean.ps1 -Deep          # Also remove Cargo debug output
+```
 
 ## Releases
 

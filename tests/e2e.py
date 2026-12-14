@@ -1,7 +1,8 @@
 """Real Editor regression suite. The only mutable targets are dedicated disposable fixtures."""
 import zipfile, tomllib
-import argparse, json, os, statistics, subprocess, time, shutil, tempfile
+import argparse, json, os, statistics, subprocess, time, shutil
 from pathlib import Path
+from workspace import Run, inside
 ROOT=Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 parser=argparse.ArgumentParser()
@@ -10,13 +11,25 @@ parser.add_argument("--tag",default="",help="Optional suffix for a fresh fixture
 parser.add_argument("--soak-seconds",type=int,default=0,help="Add optional profiler and strict-stream checks on a fresh fixture")
 parser.add_argument("--extended","--full",dest="full",action="store_true")
 parser.add_argument("--builds",action="store_true")
+parser.add_argument("--keep-artifacts",action="store_true",help="Keep the named project and all player builds for manual replay")
 parser.add_argument("--cli",default=ROOT/"target/release/rave.exe",type=Path)
 args=parser.parse_args()
 cli=args.cli.resolve()
 if args.tag and not args.tag.isalnum(): raise SystemExit("Invalid fixture tag")
-project=ROOT/".build"/(("full-test" if args.full else "project")+args.tag)
+if args.soak_seconds and (not args.unity or not 1<=args.soak_seconds<=3600):
+    raise SystemExit("Use --soak-seconds 1..3600 with --unity")
+workspace=Run("e2e") if args.unity and not args.keep_artifacts else None
+base=workspace.path if workspace else ROOT/".build"
+base.mkdir(exist_ok=True)
+inside(ROOT,base)
+project=base/(("full-test" if args.full else "project")+args.tag)
 artifacts=project.parent/(project.name+"-artifacts")
-artifacts.mkdir(exist_ok=True,parents=True)
+if args.unity and (project.exists() or artifacts.exists()):
+    raise SystemExit("Choose a fresh --tag for this fixture")
+if not args.unity:
+    inside(ROOT,project)
+artifacts.mkdir(exist_ok=not args.unity,parents=True)
+inside(ROOT,artifacts)
 passed=[]
 def check(t,label):
     if not t: raise AssertionError(label)
@@ -256,8 +269,6 @@ def suite():
     (artifacts/"results.json").write_text(json.dumps(result,indent=2))
     print("PASS",len(passed),bench)
 if __name__=="__main__":
-    if args.soak_seconds and (not args.unity or not 1<=args.soak_seconds<=3600):
-        raise SystemExit("Use --soak-seconds 1..3600 with --unity")
     proc=prepare() if args.unity else None
     try:
         suite()
@@ -269,4 +280,18 @@ if __name__=="__main__":
             try:invoke("call","fixture_quit")
             except Exception:pass
             try:proc.wait(timeout=30)
-            except subprocess.TimeoutExpired:proc.terminate()
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                proc.wait(timeout=30)
+                raise
+    if workspace:
+        reports=ROOT/".build/reports"
+        reports.mkdir(exist_ok=True)
+        inside(ROOT,reports)
+        report=reports/(project.name+"-"+workspace.path.name)
+        report.mkdir()
+        for name in ("results.json","failure.png","load.json"):
+            if (artifacts/name).is_file():
+                shutil.copyfile(artifacts/name,report/name)
+        print("Reports",report,flush=True)
+        workspace.finish()

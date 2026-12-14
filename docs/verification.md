@@ -2,6 +2,12 @@
 
 Windows x64, Unity 6000.6.10f1, Rust 1.100.1 MSVC, CPU/GPU 카운터를 제공하는 D3D11 에디터를 사용했습니다. 사용자 게임과 분리된 작은 씬에 카메라, 큐브, 입력을 받는 컴포넌트와 uGUI 버튼을 넣었습니다.
 
+## RAVE v1.7.1 · 배포 및 정리 검증
+
+- **Unity** — Core 81개와 Extended 77개 검사를 통과했습니다. Core의 Windows 개발 빌드에서 이동과 의도한 오류를 확인했고 일반 빌드에서는 관찰기 DLL이 제외됐습니다. Extended에서 Roslyn 실행을 확인했습니다.
+- **업데이트** — [v1.6.3](https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe)과 [v1.7.0](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Setup.exe)의 설치 파일을 각각 `dist/v1.6.3/`, `dist/v1.7.0/`에 두고 `python tests/edition_upgrade.py`를 실행했습니다. 네 조합 모두 에디션을 유지했고 프로젝트 매니페스트를 원본과 동일하게 복원했습니다.
+- **배포 파일** — [패키지 검사](../tests/package.py)는 ZIP과 설치 관리자에 같은 파일이 들어가는지, 제외한 검증 자료 링크가 해당 릴리스 태그를 가리키는지 확인합니다. [정리 검사](../tests/cleanup.py)는 보존 설정, 만료 기간, 잠금 파일, 외부 폴더 연결을 검사합니다.
+
 ## RAVE v1.7.0 · Core와 Extended
 
 - **에디션별 검사** — [Core 81개](results/core-1.7.0.json), [Extended 77개](results/extended-1.7.0.json), Rust 테스트 17개를 통과했습니다. Core에서 Windows 개발 빌드와 일반 빌드를 확인했습니다. Extended에서는 Roslyn으로 `6 * 7`을 실행해 42를 받았습니다.
@@ -60,7 +66,7 @@ These tests exercise RAVE only. [Three-client measurements](comparison.en.md) co
 
 ### Reproduce the double input
 
-Use a disposable test project only. [Build from source](#소스에서-재현) and run `python tests/e2e.py --unity $editor --tag Replay`. Open `.build/projectReplay` in Unity. In its copy of `Assets/PilotTarget.cs`, repeat the subscription inside `OnEnable` and the matching unsubscription inside `OnDisable`. Wait for compilation. Run these commands in the repository root, remove the duplicate lines in the test project, then rerun the commands.
+Use a disposable test project only. [Build from source](#소스에서-재현) and run `python tests/e2e.py --unity $editor --tag Replay --keep-artifacts`. Open `.build/projectReplay` in Unity. In its copy of `Assets/PilotTarget.cs`, repeat the subscription inside `OnEnable` and the matching unsubscription inside `OnDisable`. Wait for compilation. Run these commands in the repository root, remove the duplicate lines in the test project, then rerun the commands.
 
 ```powershell
 $project = (Resolve-Path .build/projectReplay).Path
@@ -125,7 +131,7 @@ GC 할당은 에디터 전체 수치입니다. 관찰을 끈 기준선은 양쪽
 
 ```powershell
 $editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe'
-python tests/e2e.py --unity $editor --tag Load15 --soak-seconds 600
+python tests/e2e.py --unity $editor --tag Load15 --soak-seconds 600 --keep-artifacts
 ```
 
 ## PlayModeKit v1.4.0 검증 결과
@@ -139,7 +145,7 @@ python tests/e2e.py --unity $editor --tag Load15 --soak-seconds 600
 | 제거 | 독립된 A·B 프로젝트 | A에서 실제 제거 후 패키지 해석과 재컴파일, B에서 인증된 상태 조회 |
 | 키보드 | Windows 가상 터미널 | 언어 전환, 좁은 창, 한글 검색과 경로 입력, 취소, 에디션 유지 업데이트, 복원, 팀 설치와 연결 진단 |
 
-[예외 발생 예제](../examples/thread.json)에서는 워커 스레드의 오류를 의도적으로 발생시켜 로그와 [실패 시점의 화면](results/failure-1.4.0.png)을 확인했습니다. 런타임 동작을 검사하는 [이동 예제](../examples/probe.json)는 입력 이후 들어온 이벤트와 실제 위치 변화를 확인합니다. Windows 개발용 플레이어는 정상 동작과 실패를 모두 검사했습니다. 일반 빌드에서는 관찰기 어셈블리가 빠지는지 검사했습니다.
+[예외 발생 예제](../examples/thread.json)에서는 워커 스레드의 오류를 의도적으로 발생시켜 로그와 [실패 시점의 화면](results/failure.png)을 확인했습니다. 런타임 동작을 검사하는 [이동 예제](../examples/probe.json)는 입력 이후 들어온 이벤트와 실제 위치 변화를 확인합니다. Windows 개발용 플레이어는 정상 동작과 실패를 모두 검사했습니다. 일반 빌드에서는 관찰기 어셈블리가 빠지는지 검사했습니다.
 
 CLI 파일은 965,120바이트, 관리자는 490,496바이트입니다. 통합 검사 중 다른 에디터가 동시에 실행된 환경에서 상태 조회 30회의 중앙값은 Standard 19.768ms, Full 18.514ms였습니다. [세 도구 비교](comparison.md)는 이전 제품명으로 수행한 v1.2.0의 별도 실험입니다. 위 검사 수에는 공통 항목이 포함되며 사용자 게임, 타 플랫폼 및 Codex의 자연어 이해 성공률은 검증 범위 밖입니다.
 
@@ -215,11 +221,17 @@ python tests/lifecycle.py --unity $editor
 # 아래 터미널 검사는 테스트 전용 pywinpty가 필요합니다.
 python tests/terminal.py
 python tests/e2e.py --unity $editor --builds
-python tests/e2e.py --unity $editor --full
+python tests/e2e.py --unity $editor --extended
 ```
 
-`tests/lifecycle.py`는 `.build/ab-*`에 새 프로젝트 두 개를 만듭니다. 자동 제거 검사는 기본 Unity Hub 위치의 6000.6.10f1을 사용합니다. 에디터 없이 설치만 검증하려면 `python tests/lifecycle.py`를 실행하세요.
+`tests/lifecycle.py`는 이름이 같은 두 프로젝트를 격리해 설치와 제거를 검사합니다. 자동 제거 검사에는 기본 Unity Hub 위치의 6000.6.10f1을 사용합니다. 에디터 없이 설치만 검증하려면 `python tests/lifecycle.py`를 실행하세요.
 
-`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.6.2`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
+`tests/e2e.py --unity`는 현재 버전의 ZIP을 임시 사용자 폴더에 설치합니다. 배치 모드에서 서버를 시작하려면 `-unityPilotServer`가 필요합니다. `fixture_setup`은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
 
-프로파일을 다시 측정하려면 기본판 테스트 프로젝트를 Unity로 연 뒤 테스트 씬을 활성화하고 Edit Mode에서 `python tests/measure.py`를 실행합니다. 결과는 `.build/project-artifacts` 아래에 생성됩니다. GUI 장치가 없는 에디터는 첫 Play 전환에서 그래픽 오류를 기록할 수 있어 D3D11을 사용했습니다. 개발용 플레이어의 `--headless` 검사는 별도로 통과했습니다.
+### 검증 자료 관리
+
+- 자동 검사는 `.build/runs/` 안에 새 작업 폴더를 만듭니다. 성공하면 해당 폴더만 제거합니다. Unity 통합 검사는 결과 JSON, 실패 화면과 선택적 부하 측정 JSON을 `.build/reports/` 아래에 남깁니다.
+- 실패한 폴더는 7일 동안 보존합니다. 그 뒤 다음 자동 검사나 `.\scripts\clean.ps1` 실행 시 정리됩니다. [정리 범위와 미리보기](../CONTRIBUTING.md#test-workspaces)
+- 직접 재현할 때는 `--keep-artifacts`를 추가하세요. Unity 테스트 프로젝트는 `.build/project` 또는 `.build/full-test`에, 로그와 빌드는 이름 뒤에 `-artifacts`를 붙인 폴더에 남습니다. 기존 경로가 있으면 `--tag B`처럼 새 접미사를 선택하세요. 해당 프로젝트를 직접 열고 같은 태그로 `--unity` 없이 실행하면 자동 삭제되지 않습니다.
+
+프로파일을 다시 측정하려면 `--keep-artifacts`로 만든 태그 없는 Core 프로젝트를 Unity로 연 뒤 테스트 씬을 활성화하고 Edit Mode에서 `python tests/measure.py`를 실행합니다. 결과는 `.build/project-artifacts` 아래에 생성됩니다. GUI 장치가 없는 에디터는 첫 Play 전환에서 그래픽 오류를 기록할 수 있어 D3D11을 사용했습니다. 개발용 플레이어의 `--headless` 검사는 별도로 통과했습니다.

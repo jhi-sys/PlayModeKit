@@ -7,7 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tempfile
+from workspace import Run
 import time
 import tomllib
 import zipfile
@@ -19,10 +19,11 @@ SETUP = DIST / "RAVE-Setup.exe"
 KEY = "dev.unitypilot.bridge"
 parser = argparse.ArgumentParser()
 parser.add_argument("--unity", type=Path, help="Optional Unity 6000.6.10f1 Editor")
-unity = parser.parse_args().unity
-(ROOT / ".build").mkdir(exist_ok=True)
-work = Path(tempfile.mkdtemp(prefix="ab-", dir=ROOT / ".build"))
-print("Fixture", work)
+parser.add_argument("--keep-artifacts", action="store_true")
+options = parser.parse_args()
+unity = options.unity
+workspace = Run("ab", options.keep_artifacts)
+work = workspace.path
 app, codex, roaming = work / "local", work / "codex", work / "roaming"
 env = dict(os.environ, LOCALAPPDATA=str(app), CODEX_HOME=str(codex), APPDATA=str(roaming))
 home = app / "Programs/RAVE"
@@ -244,3 +245,4 @@ assert plan["canRemove"] and plan["preserve"], plan
 run("uninstall", "--global", "--confirm", plan["planId"], exe=portable)
 assert not cli.exists() and not link.exists() and skill.read_bytes() == b"custom"
 print("PASS reinstall, global removal and custom skill preservation")
+workspace.finish()

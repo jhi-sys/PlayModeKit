@@ -2,12 +2,14 @@
 
 import hashlib
 import json
+import posixpath
+import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import tomllib
 import zipfile
-import struct
 import zlib
 from pathlib import Path
 
@@ -39,6 +41,27 @@ for member in sources:
         raise SystemExit(f"Invalid release input: {member}")
     if any(s in member for s in ("..", "\\", ":")) or Path(member).is_absolute():
         raise SystemExit(f"Unsafe release path: {member}")
+
+
+def stage_document(member, dest):
+    """Keep guides offline and pin evidence links to the corresponding release."""
+
+    def link(match):
+        target, sep, fragment = match[1].partition("#")
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(member), target))
+        if (
+            path.startswith(("docs/results/", "tests/"))
+            or path == "docs/verification.md"
+        ):
+            if not (root / path).is_file():
+                raise SystemExit(f"Broken evidence link in {member}: {target}")
+            return f"](https://github.com/jhi-sys/RAVE/blob/v{version}/{path}{sep}{fragment})"
+        return match[0]
+
+    text = (root / member).read_bytes().decode("utf-8")
+    dest.write_bytes(re.sub(r"\]\(([^():\s]+)\)", link, text).encode("utf-8"))
+
+
 # Both installer editions share unchanged files in a single compressed table.
 payload = bytearray()
 index = {}
@@ -54,16 +77,25 @@ for full in (False, True):
         shutil.copy2(manager, out / manager.name)
         for member in sources:
             dest = Path(member)
-            if member.startswith("extras/full/"):
+            if member.startswith("extras/extended/"):
                 if not full:
                     continue
-                dest = pkg / Path(member).relative_to("extras/full")
+                dest = pkg / Path(member).relative_to("extras/extended")
             (out / dest).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(root / member, out / dest)
+            if member.endswith(".md") and (
+                member.startswith("docs/") or "/" not in member
+            ):
+                stage_document(member, out / dest)
+            else:
+                shutil.copyfile(root / member, out / dest)
         if (out / pkg / "Editor/Handlers/CodeExecutor.cs").is_file() != full:
             raise SystemExit("Unexpected edition")
         meta = json.loads((out / pkg / "package.json").read_bytes())
-        if meta["name"] != pkg.name or meta["version"] != version or meta["displayName"] != "RAVE " + edition:
+        if (
+            meta["name"] != pkg.name
+            or meta["version"] != version
+            or meta["displayName"] != "RAVE " + edition
+        ):
             raise SystemExit("Bridge metadata does not match edition or CLI version")
         staged = Path(temp) / archive.name
         with zipfile.ZipFile(

@@ -9,10 +9,10 @@
 <p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="docs/agent-setup.md">Agent setup</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Setup.exe">Setup.exe</a> ·
   <a href="#rave-core-and-rave-extended">Editions</a> ·
   <a href="docs/comparison.en.md">Benchmarks</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.7.0">v1.7.0</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.7.1">v1.7.1</a> ·
   <a href="README.md">한국어</a>
 </p>
 
@@ -25,7 +25,7 @@
 
 ## Why RAVE?
 
-- **Run on demand.** No extra runtime or separate MCP server setup. The [974.5 KiB Rust CLI](docs/results/core-1.7.0.json) ran `rave --version` in 9.10 ms (median of 30 launches on Windows x64).
+- **Run on demand.** No extra runtime or separate MCP server setup. On v1.7.0, the [974.5 KiB Rust CLI](docs/results/core-1.7.0.json) ran `rave --version` in 9.10 ms (median of 30 launches on Windows x64).
 - **Read only the changes.** With one of 100 cubes disabled, `query --since` on v1.6.3 cut the reply [from 15,262 B to 422 B](docs/results/grid-1.6.3.json). Agents can act on JSON results and exit codes.
 - **Verify gameplay.** On v1.6.2, `watch` received [20,924 changes in three minutes](docs/results/stream-1.6.2.json) with no sequence gaps. `--strict-evidence` treats missing events as failures. We also verified movement and caught an injected error in a [Windows development build](docs/results/core-1.7.0.json).
 - **Undo a plan in one step.** Preview with `apply --dry-run`. If a value guarded by `expect` changes, RAVE stops before the first write. A failure during the edit [rolls back only that plan](docs/verification.md).
@@ -84,9 +84,9 @@ For a keyboard menu, use [Windows Setup](docs/setup.en.md#install). Once install
 | Run C# snippets (`execute_code`) | — | ✅ |
 | Run C# files as `script` tools | — | ✅ |
 | Bundled Roslyn compiler | — | ✅ |
-| Download v1.7.0 ZIP | [1.58 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Core-win-x64.zip) | [5.08 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Extended-win-x64.zip) |
+| Download v1.7.1 ZIP | [1.40 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Core-win-x64.zip) | [4.90 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Extended-win-x64.zip) |
 
-[SHA-256 checksums](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/SHA256SUMS) · [Upgrade an existing project](docs/setup.en.md#upgrading-an-existing-project)
+[SHA-256 checksums](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/SHA256SUMS) · [Upgrade an existing project](docs/setup.en.md#upgrading-an-existing-project)
 
 > **Extended runs C# with Unity Editor privileges.** Run only reviewed code in trusted projects. [Security guide](SECURITY.md)
 

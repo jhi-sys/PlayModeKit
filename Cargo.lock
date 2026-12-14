@@ -149,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "rave-editor-cli"
-version = "1.7.0"
+version = "1.7.1"
 dependencies = [
  "miniz_oxide",
  "semver",
