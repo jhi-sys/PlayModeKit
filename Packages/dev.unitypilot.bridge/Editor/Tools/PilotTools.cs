@@ -7,7 +7,7 @@ namespace UnityPilot.Editor.Tools
 {
     internal static class PilotTools
     {
-        [McpTool("pilot_monitor","Run a bounded real-time observation or fetch its journal. Prefer playmodekit run/watch.")]
+        [McpTool("pilot_monitor","Run a bounded real-time observation or fetch its journal. Prefer rave run/watch.")]
         public static JObject Monitor(
             [McpArg("action","arm, start, events, poll, report or cancel")] string action,
             [McpArg("plan","Scenario JSON")] JObject plan = null,

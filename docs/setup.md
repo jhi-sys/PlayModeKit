@@ -1,10 +1,10 @@
-# PlayModeKit v1.5.0 설치와 첫 검증
+# RAVE v1.6.0 설치와 첫 검증
 
 [README](../README.md) · [English](setup.en.md) · [CLI와 자동화](cli.md) · [제거와 복원](cli.md#제거와-복원)
 
 ## 요구 사항
 
-공개 릴리스는 GitHub 로그인 없이 받을 수 있습니다. v1.5.0 Setup은 코드 서명이 없습니다. 다운로드 후 PowerShell의 `Get-FileHash .\PlayModeKit-Setup.exe` 결과를 [SHA256SUMS](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.5.0/SHA256SUMS)와 대조하세요.
+공개 릴리스는 GitHub 로그인 없이 받을 수 있습니다. v1.6.0 Setup은 코드 서명이 없습니다. 다운로드 후 PowerShell의 `Get-FileHash .\RAVE-Setup.exe` 결과를 [SHA256SUMS](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/SHA256SUMS)와 대조하세요.
 
 - Windows x64. 배포용 실행 파일에는 별도 Rust, Python, Node.js 설치가 필요 없습니다.
 - Unity 패키지의 선언된 최저 버전은 2022.3입니다. **Unity 6000.6.10f1**에서 에디터와 Windows 빌드를 검증했습니다.
@@ -14,12 +14,12 @@
 
 ### 1. 사용자 설치는 한 번만
 
-1. [PlayModeKit-Setup.exe](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.5.0/PlayModeKit-Setup.exe)를 열고 **한국어 → 설치 시작**을 선택합니다. 기본값은 Codex 스킬과 시작 메뉴 바로가기를 포함합니다. ↑↓로 이동하고 Space로 옵션을 전환한 뒤 **설치 시작**에서 Enter를 누르세요. Esc로 취소합니다.
+1. [RAVE-Setup.exe](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-Setup.exe)를 열고 **한국어 → 설치 시작**을 선택합니다. 기본값은 Codex 스킬과 시작 메뉴 바로가기를 포함합니다. ↑↓로 이동하고 Space로 옵션을 전환한 뒤 **설치 시작**에서 Enter를 누르세요. Esc로 취소합니다.
 2. 현재 사용자 폴더에 CLI와 두 에디션의 패키지를 설치합니다. Codex가 아직 없어도 진행할 수 있습니다. PATH, MCP 설정, 프로젝트의 `AGENTS.md`와 패키지 목록은 그대로 둡니다.
 
 ### 2. 프로젝트마다 등록
 
-1. 변경 사항을 저장하고 **추가할 프로젝트**를 닫습니다. 시작 메뉴에서 **PlayModeKit**을 엽니다.
+1. 변경 사항을 저장하고 **추가할 프로젝트**를 닫습니다. 시작 메뉴에서 **RAVE**를 엽니다.
 2. 목록에서 전체 경로를 확인합니다. 목록에 없으면 **프로젝트 추가**에서 프로젝트 폴더를 끌어놓거나 경로를 붙여넣으세요. `Assets` 아래 폴더에서도 루트를 찾습니다.
 3. **브리지 설치 → 개인 프로젝트 (Standard) → 적용**을 선택합니다. Full은 신뢰한 C# 코드를 직접 실행해야 할 때만 선택하세요.
 4. **Unity 열고 연결 확인**을 누르거나 나중에 Unity Hub에서 프로젝트를 여세요. Hub의 기본 설치 위치에서 에디터를 찾지 못하면 직접 열면 됩니다.
@@ -28,11 +28,11 @@
 
 ### 3. Unity 연결과 Codex 호출 확인
 
-컴파일이 끝나면 Unity의 **Tools → PlayModeKit → Check connection**을 실행합니다. 관리 메뉴의 **실시간 연결 확인**도 같은 검사를 합니다. 프로젝트 경로와 에디터 PID가 맞고 인증된 메인 스레드 응답이 올 때만 연결 성공으로 표시합니다. 검사 중에 게임을 시작하지 않습니다.
+컴파일이 끝나면 Unity의 **Tools → RAVE → Check connection**을 실행합니다. 관리 메뉴의 **실시간 연결 확인**도 같은 검사를 합니다. 프로젝트 경로와 에디터 PID가 맞고 인증된 메인 스레드 응답이 올 때만 연결 성공으로 표시합니다. 검사 중에 게임을 시작하지 않습니다.
 
 ```powershell
 $project = 'D:\Game'
-$u = "$env:LOCALAPPDATA\Programs\PlayModeKit\playmodekit.exe"
+$u = "$env:LOCALAPPDATA\Programs\RAVE\rave.exe"
 & $u projects --discover
 & $u projects --installed
 & $u --project $project health --check
@@ -40,13 +40,13 @@ $u = "$env:LOCALAPPDATA\Programs\PlayModeKit\playmodekit.exe"
 
 `verified`가 `true`이면 Unity 왕복이 성공했습니다. `local.skill`은 스킬 등록 상태입니다. Codex에서도 실제 호출을 확인하려면 프로젝트 폴더에서 **새 Codex 세션**을 열고 다음을 요청하세요.
 
-> `$playmodekit`으로 현재 프로젝트의 경로, 에디터 PID, 에디션과 재생 상태를 확인해 줘. 프로젝트는 변경하지 마.
+> `$rave` 현재 프로젝트의 경로, 에디터 PID, 에디션과 재생 상태를 확인해 줘. 프로젝트는 변경하지 마.
 
 ### 4. 첫 번째 런타임 검증
 
 작업을 저장하고 Unity를 Edit Mode로 둡니다. 앞에서 정의한 `$u`와 `$project`를 같은 PowerShell 창에서 사용하세요.
 
-> `$playmodekit`으로 컴파일 오류를 확인해 줘. 오류가 없으면 플레이 모드를 5초 동안 실행하고 예외가 발생했는지 알려 줘.
+> `$rave` 컴파일 오류를 확인해 줘. 오류가 없으면 플레이 모드를 5초 동안 실행하고 예외가 발생했는지 알려 줘.
 
 ```powershell
 $smoke = '{"seconds":5,"failOn":"error","history":256}'
@@ -60,12 +60,14 @@ if ($LASTEXITCODE -eq 0) {
 
 ## 기존 프로젝트 업데이트
 
-**UnityPilot 사용자**는 새 사용자 설치를 한 번 진행하세요. 명령어와 스킬은 `playmodekit`과 `$playmodekit`입니다. 이전 CLI와 스킬, 패키지 폴더를 그대로 둡니다. 새 세션에서 새 스킬을 명시하세요. 패키지 ID `dev.unitypilot.bridge`, C# 어셈블리 이름과 기존 관리 기록 경로는 호환성을 위해 유지합니다. 예전 버전으로 복원하려면 이전 파일이 필요합니다.
+**PlayModeKit 또는 UnityPilot 사용자**는 새 사용자 설치를 한 번 진행하세요. 실행 파일은 `rave.exe`, 새 스킬은 `$rave`입니다. 이전 CLI와 스킬, 패키지 폴더를 그대로 둡니다. 새 세션에서 새 스킬을 명시하세요. 패키지 ID `dev.unitypilot.bridge`, C# 어셈블리 이름과 기존 관리 기록 경로는 호환성을 위해 유지합니다. 예전 버전으로 복원하려면 이전 파일이 필요합니다.
 
-1. [최신 Setup](https://github.com/jhi-sys/PlayModeKit/releases/latest)을 엽니다. **글로벌 업데이트 · 복구**에서 CLI와 Codex 스킬 버전을 따로 확인합니다. **다른 CLI**는 스킬이 예전 포터블 파일을 가리킨다는 뜻입니다. 기존 배포본과 일치하는 스킬은 선택해서 다시 연결할 수 있습니다. 수정한 스킬은 그대로 둡니다.
+RAVE는 `%LOCALAPPDATA%\Programs\RAVE`에 설치됩니다. 관리자는 이전 설치 기록과 파일 해시가 일치할 때만 기존 버전을 표시합니다. 관리자가 설치한 구버전 패키지에 연결할 때는 대응하는 이전 CLI가 필요합니다. 팀 프로젝트는 아래 Git 주소로 별도 업데이트하세요. 기존 Git 의존성은 자동으로 바뀌지 않습니다.
+
+1. [최신 Setup](https://github.com/jhi-sys/RAVE/releases/latest)을 엽니다. **글로벌 업데이트 · 복구**에서 CLI와 Codex 스킬 버전을 따로 확인합니다. **다른 CLI**는 스킬이 예전 포터블 파일을 가리킨다는 뜻입니다. 기존 배포본과 일치하는 스킬은 선택해서 다시 연결할 수 있습니다. 수정한 스킬은 그대로 둡니다.
 2. **선택한 항목 적용**으로 사용자 설치를 업데이트합니다. 프로젝트별 패키지는 이때 바뀌지 않습니다. 이 화면은 내려받은 Setup과 로컬 설치를 비교합니다. GitHub의 새 버전을 자동 조회하지 않습니다.
 3. 프로젝트 이름이나 경로를 `/`로 검색합니다. 브리지가 실행 중인 에디터, 관리 기록, Unity Hub 목록, 현재 폴더와 최근에 선택한 프로젝트를 모아 표시합니다. 찾지 못했다면 **프로젝트 추가**로 경로를 입력하세요.
-4. 대상 프로젝트를 Unity에서 저장하고 닫은 뒤 `R`로 새로고침합니다. **에디션 유지 업데이트**에서 예를 들어 `Full 1.0.0 → Full 1.5.0`을 확인합니다. 기본 선택은 **취소**입니다. ↓로 **업데이트**를 선택하고 Enter를 누르세요.
+4. 대상 프로젝트를 Unity에서 저장하고 닫은 뒤 `R`로 새로고침합니다. **에디션 유지 업데이트**에서 예를 들어 `Full 1.0.0 → Full 1.6.0`을 확인합니다. 기본 선택은 **취소**입니다. ↓로 **업데이트**를 선택하고 Enter를 누르세요.
 5. **Unity 열고 연결 확인**으로 실제 연결까지 검사합니다. 되돌릴 때는 Unity를 닫고 **이전 패키지 복원**을 선택합니다. 복원하려면 이전 패키지 파일이 원래 경로에 있어야 합니다. 구버전으로 복원한 경우 해당 버전의 CLI가 필요할 수 있습니다.
 
 이전과 같은 버전의 로컬 패키지는 **기존 설치 등록**으로 연결 정보만 기록합니다. 폴더를 이동했다면 이전 경로가 사라졌고 manifest가 일치하는 경우에 **이전 경로에서 기록 이전**을 확인하세요. 잘못된 기록은 `W`로 확인할 수 있습니다.
@@ -83,20 +85,20 @@ if ($LASTEXITCODE -eq 0) {
 - **Install package from git URL**로 직접 추가할 때는 아래 주소를 사용하세요. [Unity의 Git 의존성 안내](https://docs.unity3d.com/6000.0/Documentation/Manual/upm-git.html)
 
 ```text
-https://github.com/jhi-sys/PlayModeKit.git?path=/Packages/dev.unitypilot.bridge#v1.5.0
+https://github.com/jhi-sys/RAVE.git?path=/Packages/dev.unitypilot.bridge#v1.6.0
 ```
 
-- Unity 프로젝트 **밖에서** `.\playmodekit.exe install --codex`를 실행하면 프로젝트를 수정하지 않고 사용자용 배포본과 스킬만 설치합니다. 결과의 `scope`가 `codex_only`인지 확인합니다.
+- Unity 프로젝트 **밖에서** `.\rave.exe install --codex`를 실행하면 프로젝트를 수정하지 않고 사용자용 배포본과 스킬만 설치합니다. 결과의 `scope`가 `codex_only`인지 확인합니다.
 - 포터블로 사용할 때는 압축을 푼 위치를 유지하고 `install`에서 `--codex`를 생략합니다. 선택적으로 `.\Install-CodexSkill.ps1`을 실행해 해당 경로의 스킬만 등록할 수 있습니다.
 
 ## 중지와 제거
 
 | 목적 | 실행할 작업 |
 |---|---|
-| 잠시 중지 | Unity에서 **Tools → PlayModeKit → Stop local bridge**를 선택합니다. 자동 시작 설정은 모든 프로젝트에 적용됩니다. |
+| 잠시 중지 | Unity에서 **Tools → RAVE → Stop local bridge**를 선택합니다. 자동 시작 설정은 모든 프로젝트에 적용됩니다. |
 | 업데이트·에디션 전환 취소 | 해당 프로젝트를 닫고 **이전 패키지 복원**으로 이전 의존성을 확인합니다. |
 | 한 프로젝트만 제거 | 프로젝트를 닫고 **프로젝트에서 제거**에서 정리 목록을 검토합니다. 확인 후 선택하면 Unity를 배치 모드로 열어 패키지 해석과 컴파일 결과를 다시 검사합니다. |
-| 사용자 설치 제거 | 연결한 프로젝트들을 먼저 해제하고 관리 메뉴도 닫습니다. 다운로드한 **PlayModeKit-Setup.exe → 설정 및 도움말 → 사용자 설치 제거**에서 남은 경로를 확인합니다. |
+| 사용자 설치 제거 | 연결한 프로젝트들을 먼저 해제하고 관리 메뉴도 닫습니다. 다운로드한 **RAVE-Setup.exe → 설정 및 도움말 → 사용자 설치 제거**에서 남은 경로를 확인합니다. |
 
 제거는 다른 프로젝트의 연결, 직접 만든 도구·녹화·보고서, 수정한 스킬 파일을 유지합니다. 소스의 직접 참조가 남으면 제거를 보류합니다. [제거 범위, 백업 및 자동화 명령](cli.md#제거와-복원)
 
@@ -122,6 +124,6 @@ https://github.com/jhi-sys/PlayModeKit.git?path=/Packages/dev.unitypilot.bridge#
 
 브리지는 로컬 주소 `127.0.0.1`에서 동작합니다. `%LOCALAPPDATA%\UnityPilot`의 토큰과 인스턴스 파일을 공유하지 마세요. Full의 `execute_code`는 에디터 권한으로 코드를 실행합니다. 신뢰할 수 있는 코드만 사용하세요.
 
-Unity 메뉴 **Tools → PlayModeKit**에서 브리지를 중지하거나 자동 시작 설정을 변경할 수 있습니다. 런타임 관찰기는 Editor와 Development Build에 포함되며 일반 배포 빌드에서는 제외됩니다.
+Unity 메뉴 **Tools → RAVE**에서 브리지를 중지하거나 자동 시작 설정을 변경할 수 있습니다. 런타임 관찰기는 Editor와 Development Build에 포함되며 일반 배포 빌드에서는 제외됩니다.
 
 [입력 기록과 재생](upstream/input-tools.md) · [기반 도구 목록](upstream/tools.md) · [JSON 도구 정의](upstream/defined-tools.md)

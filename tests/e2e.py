@@ -10,7 +10,7 @@ parser.add_argument("--tag",default="",help="Optional suffix for a fresh fixture
 parser.add_argument("--soak-seconds",type=int,default=0,help="Add optional profiler and strict-stream checks on a fresh fixture")
 parser.add_argument("--full",action="store_true")
 parser.add_argument("--builds",action="store_true")
-parser.add_argument("--cli",default=ROOT/"target/release/playmodekit.exe",type=Path)
+parser.add_argument("--cli",default=ROOT/"target/release/rave.exe",type=Path)
 args=parser.parse_args()
 cli=args.cli.resolve()
 if args.tag and not args.tag.isalnum(): raise SystemExit("Invalid fixture tag")
@@ -38,7 +38,7 @@ def prepare():
     (project/"Packages").mkdir()
     cache=json.loads((ROOT/"tests/manifest.json").read_text())
     (project/"Packages/manifest.json").write_text(json.dumps(cache))
-    name="PlayModeKit-Full-win-x64" if args.full else "PlayModeKit-win-x64"
+    name="RAVE-Full-win-x64" if args.full else "RAVE-win-x64"
     version=tomllib.loads((ROOT/"Cargo.toml").read_text())["package"]["version"]
     with zipfile.ZipFile(ROOT/"dist"/("v"+version)/(name+".zip")) as archive:
         archive.extractall(artifacts)
@@ -46,11 +46,11 @@ def prepare():
     # Exercise the exact release installer. Keep its managed folder and skill
     # under this fixture, and use the normal Editor instance registry afterwards.
     sandbox=dict(os.environ,LOCALAPPDATA=str(artifacts/"local"),CODEX_HOME=str(artifacts/"codex"))
-    proc_install=subprocess.run([release/"playmodekit.exe","--project",project,"install","--codex"],
+    proc_install=subprocess.run([release/"rave.exe","--project",project,"install","--codex"],
                                 env=sandbox,capture_output=True,check=True)
     installed=json.loads(proc_install.stdout)["result"]
     assert installed["manifestChanged"] and Path(installed["codex"]["cli"]).is_file()
-    assert (artifacts/"codex/skills/playmodekit/SKILL.md").is_file()
+    assert (artifacts/"codex/skills/rave/SKILL.md").is_file()
     proc=subprocess.Popen([args.unity,"-batchmode","-force-d3d11","-unityPilotServer","-projectPath",project,"-logFile",artifacts/"unity.log"],creationflags=subprocess.CREATE_NO_WINDOW)
     deadline=time.monotonic()+240
     while time.monotonic()<deadline and proc.poll() is None:

@@ -15,7 +15,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["package"]["version"]
 DIST = ROOT / "dist" / ("v" + VERSION)
-SETUP = DIST / "PlayModeKit-Setup.exe"
+SETUP = DIST / "RAVE-Setup.exe"
 KEY = "dev.unitypilot.bridge"
 parser = argparse.ArgumentParser()
 parser.add_argument("--unity", type=Path, help="Optional Unity 6000.6.10f1 Editor")
@@ -25,10 +25,10 @@ work = Path(tempfile.mkdtemp(prefix="ab-", dir=ROOT / ".build"))
 print("Fixture", work)
 app, codex, roaming = work / "local", work / "codex", work / "roaming"
 env = dict(os.environ, LOCALAPPDATA=str(app), CODEX_HOME=str(codex), APPDATA=str(roaming))
-home = app / "Programs/PlayModeKit"
+home = app / "Programs/RAVE"
 state = app / "UnityPilot"
-skill = codex / "skills/playmodekit/SKILL.md"
-cli = home / "playmodekit.exe"
+skill = codex / "skills/rave/SKILL.md"
+cli = home / "rave.exe"
 a, b = (work / s / "같은 이름" for s in ("A", "B"))
 rel = "Packages/manifest.json"
 original = (ROOT / "tests/manifest.json").read_bytes()
@@ -109,9 +109,9 @@ for args in (["--check-bundle"], ["--install-global", "--codex"]):
     assert r.returncode == 0, (r.stdout, r.stderr)
 assert (a / rel).read_bytes() == original and str(cli) in skill.read_text("utf-8")
 assert not subprocess.run([cli], env=env, capture_output=True, timeout=5).returncode
-with zipfile.ZipFile(DIST / "PlayModeKit-win-x64.zip") as archive:
+with zipfile.ZipFile(DIST / "RAVE-win-x64.zip") as archive:
     archive.extractall(work)
-portable = work / "PlayModeKit-win-x64/playmodekit.exe"
+portable = work / "RAVE-win-x64/rave.exe"
 link = Path(run("install", "--global", "--shortcut", exe=portable)["global"]["shortcut"])
 assert link.is_relative_to(roaming) and link.is_file()
 print("PASS setup, shortcut, non-interactive help, no implicit project edit")

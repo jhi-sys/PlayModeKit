@@ -1,9 +1,9 @@
 from pathlib import Path
 import subprocess, json
 metadata=json.loads(subprocess.check_output(["cargo","metadata","--format-version","1","--locked","--offline"]))
-notes=["# PlayModeKit CLI third-party license texts",""]
+notes=["# RAVE CLI third-party license texts",""]
 for crate in sorted(metadata["packages"], key=lambda c:c["name"]):
-    if crate["name"]=="playmodekit": continue
+    if crate["id"]==metadata["resolve"]["root"]: continue
     path=Path(crate["manifest_path"]).parent
     candidates=[p for p in path.iterdir() if p.name.upper() in {"LICENSE-MIT","LICENSE-MIT.TXT","LICENSE","LICENSE.MD","LICENSE-UNICODE"}]
     assert candidates, path

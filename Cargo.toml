@@ -1,10 +1,15 @@
 [package]
-name = "playmodekit"
-version = "1.5.0"
-default-run = "playmodekit"
+name = "rave-editor-cli"
+publish = false
+version = "1.6.0"
+default-run = "rave"
 edition = "2024"
 license = "MIT"
 description = "Codex-first Unity automation, runtime verification and asset graph CLI"
+
+[[bin]]
+name = "rave"
+path = "src/main.rs"
 
 [dependencies]
 serde_json = { version = "1", features = ["raw_value"] }

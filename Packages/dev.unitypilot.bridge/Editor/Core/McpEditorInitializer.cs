@@ -86,7 +86,7 @@ namespace UnityPilot.Editor.Core
             }
 
             if (McpSettings.instance.detailedLogs)
-                Debug.Log("[McpEditorInitializer] Initializing PlayModeKit system...");
+                Debug.Log("[McpEditorInitializer] Initializing RAVE system...");
 
             var settings = McpSettings.instance;
 
@@ -121,7 +121,7 @@ namespace UnityPilot.Editor.Core
             }
 
             if (McpSettings.instance.detailedLogs)
-                Debug.Log("[McpEditorInitializer] PlayModeKit system initialized");
+                Debug.Log("[McpEditorInitializer] RAVE system initialized");
         }
 
         private static void OnBeforeAssemblyReload()

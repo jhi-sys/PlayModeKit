@@ -23,7 +23,7 @@ impl Tone {
             Ink => "\x1b[38;2;231;237;249m",
             Dim => "\x1b[38;2;156;173;200m",
             Iris => "\x1b[38;2;174;159;255m",
-            Mint => "\x1b[38;2;86;224;192m",
+            Mint => "\x1b[38;2;86;227;237m",
             Gold => "\x1b[38;2;255;201;111m",
             Rose => "\x1b[38;2;255;147;157m",
         }
@@ -217,7 +217,11 @@ impl Ui {
         let roomy = height >= 24;
         let mut rows = Vec::<String>::new();
         let version = format!("v{VERSION}");
-        let logo = "PlayModeKit";
+        let logo = if cols >= 54 {
+            "RAVE  /  Unity Editor"
+        } else {
+            "RAVE"
+        };
         let gap = " ".repeat(cols.saturating_sub(width(logo) + version.len() + 8));
         rows.push(format!(
             " {}◢{}◤  {strong}{}{logo}{regular}{gap}{}{version}  ",
@@ -333,11 +337,7 @@ impl Ui {
         rows.push(format!("  {}{}", ink(Dim), clip(&help, cols - 3)));
         if columns < 23 || height < 8 {
             rows = vec![
-                format!(
-                    "{}{}",
-                    ink(Mint),
-                    clip("PlayModeKit", columns.saturating_sub(1))
-                ),
+                format!("{}{}", ink(Mint), clip("RAVE", columns.saturating_sub(1))),
                 clip("Resize   Esc", columns.saturating_sub(1)),
             ];
         }

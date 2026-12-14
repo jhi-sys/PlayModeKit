@@ -1,0 +1,4 @@
+interface:
+  display_name: "RAVE"
+  short_description: "Drive Unity and verify live gameplay from Codex"
+  default_prompt: "Use $rave to test the current Unity project."

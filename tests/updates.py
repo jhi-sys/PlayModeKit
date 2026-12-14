@@ -1,5 +1,6 @@
 """Exercise pre-manager Full/Standard packages, mixed sources and safe migration."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,10 +11,10 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["package"]["version"]
-SETUP = ROOT / "dist" / ("v" + VERSION) / "PlayModeKit-Setup.exe"
+SETUP = ROOT / "dist" / ("v" + VERSION) / "RAVE-Setup.exe"
 KEY = "dev.unitypilot.bridge"
 REL = Path("Packages") / KEY
-PROBE = ROOT / "target/release/playmodekit.exe"
+PROBE = ROOT / "target/release/rave.exe"
 
 
 def write(file, data):
@@ -44,13 +45,13 @@ def project(path, uri):
     return m
 
 
-with tempfile.TemporaryDirectory(prefix="PlayModeKit update ") as temp:
+with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
     # Windows runners can spell TEMP with an 8.3 alias. Discovery returns
     # canonical project roots, even when Hub reports a short path.
     w = Path(temp).resolve()
-    user = w / "local/Programs/PlayModeKit"
-    cli = user / "playmodekit.exe"
-    skill = w / "codex/skills/playmodekit"
+    user = w / "local/Programs/RAVE"
+    cli = user / "rave.exe"
+    skill = w / "codex/skills/rave"
     env = dict(
         os.environ,
         LOCALAPPDATA=str(w / "local"),
@@ -86,17 +87,17 @@ with tempfile.TemporaryDirectory(prefix="PlayModeKit update ") as temp:
         assert not p.returncode, (p.stdout, p.stderr)
 
     portable = w / "Portable"
-    old = portable / "playmodekit.exe"
+    old = portable / "rave.exe"
     package(portable / REL)
     # This is deliberately not executable. Discovery must read metadata only.
     old.write_bytes(b"do not execute")
-    shutil.copytree(ROOT / "skills/playmodekit", portable / "skills/playmodekit")
-    shutil.copytree(portable / "skills/playmodekit", skill)
+    shutil.copytree(ROOT / "skills/rave", portable / "skills/rave")
+    shutil.copytree(portable / "skills/rave", skill)
     template = (skill / "SKILL.md").read_bytes()
     (skill / "SKILL.md").write_bytes(
-        template.replace(b"'playmodekit.exe'", f"'{old}'".encode())
+        template.replace(b"'rave.exe'", f"'{old}'".encode())
     )
-    (skill / ".playmodekit-install").write_text(str(old))
+    (skill / ".rave-install").write_text(str(old))
     full = w / "Full archive" / REL
     package(full, full=True)
     a, b = w / "A/테스트", w / "B/테스트"
@@ -142,9 +143,36 @@ with tempfile.TemporaryDirectory(prefix="PlayModeKit update ") as temp:
         and (skill / "SKILL.md").read_bytes() == b"local edits"
     )
     (skill / "SKILL.md").write_bytes(
-        template.replace(b"'playmodekit.exe'", f"'{old}'".encode())
+        template.replace(b"'rave.exe'", f"'{old}'".encode())
     )
+    # Older global installs own their CLI and skill independently. A valid
+    # receipt allows read-only discovery even when their binaries can't run.
+    state = w / "local/UnityPilot/managed"
+    previous = [
+        ("PlayModeKit", "playmodekit-global.json", "1.5.0"),
+        ("UnityPilot", "global.json", "1.3.0"),
+    ]
+    for name, receipt, version in previous:
+        legacy = user.with_name(name) / (name.lower() + ".exe")
+        legacy.parent.mkdir(parents=True)
+        legacy.write_bytes(name.encode())
+        write(
+            state / receipt,
+            {"cliVersion": version, "files": {legacy.name: hashlib.sha256(name.encode()).hexdigest()}},
+        )
+    custom = skill.with_name("playmodekit") / "SKILL.md"
+    custom.parent.mkdir(parents=True)
+    custom.write_bytes(b"customized PlayModeKit skill")
     setup()
+    system = scan()["system"]
+    assert system["legacySkill"] and system["previousInstalls"] == [
+        {"name": name, "version": version} for name, _, version in previous
+    ]
+    assert str(cli) in (skill / "SKILL.md").read_text("utf-8")
+    assert custom.read_bytes() == b"customized PlayModeKit skill"
+    legacy.write_bytes(b"changed")
+    assert [p["name"] for p in scan()["system"]["previousInstalls"]] == ["PlayModeKit"]
+    print("PASS previous installs, receipt verification, independent CLI and Codex skill")
     assert ma.read_bytes() == initial and mb.read_bytes() == other
     assert scan()["system"]["skill"] == {"state": "installed", "version": VERSION}
     assert run("projects", "--installed") == []
@@ -235,7 +263,7 @@ with tempfile.TemporaryDirectory(prefix="PlayModeKit update ") as temp:
     mt = project(team, "")
     clean = b'\xef\xbb\xbf{\r\n "dependencies": {"other":"1.0.0"}\r\n}'
     mt.write_bytes(clean)
-    pin = f"https://github.com/jhi-sys/PlayModeKit.git?path=/Packages/{KEY}#v{VERSION}"
+    pin = f"https://github.com/jhi-sys/RAVE.git?path=/Packages/{KEY}#v{VERSION}"
     run("install", "--team", error="usage")
     for extra in (["--replace"], ["--update"], ["--edition", "full"]):
         run("install", "--team", *extra, root=team, error="usage")

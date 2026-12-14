@@ -6,7 +6,7 @@
 
 ## Prepare a disposable project
 
-Use a fresh checkout on Windows x64 with Git, Python 3.11+, a licensed Unity 6000.6.10f1 Editor and [isuzu-unity-cli 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/releases/tag/v4.4.2) on PATH. Run PowerShell from the repository root. Use the x64 [Unity CLI 1.3.0 binary](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) and the [UnityPilot Standard ZIP](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.2.0/UnityPilot-win-x64.zip). Adjust the two download paths if needed.
+Use a fresh checkout on Windows x64 with Git, Python 3.11+, a licensed Unity 6000.6.10f1 Editor and [isuzu-unity-cli 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/releases/tag/v4.4.2) on PATH. Run PowerShell from the repository root. Use the x64 [Unity CLI 1.3.0 binary](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) and the [UnityPilot Standard ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.2.0/UnityPilot-win-x64.zip). Adjust the two download paths if needed.
 
 ```powershell
 $ErrorActionPreference = 'Stop'

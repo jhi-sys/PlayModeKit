@@ -74,7 +74,7 @@ pub fn exclusive() -> Res<fs::File> {
         .open(file)
         .map_err(ioerr)?;
     h.try_lock()
-        .map_err(|_| err("busy", "Another PlayModeKit setup is active"))?;
+        .map_err(|_| err("busy", "Another RAVE setup is active"))?;
     Ok(h)
 }
 fn key(root: &Path) -> String {

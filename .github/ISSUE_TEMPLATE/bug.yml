@@ -5,7 +5,7 @@ body:
     attributes:
       value: |
         Keep tokens, full paths, raw logs, game projects and private images out of public issues.
-        [Report security problems privately](https://github.com/jhi-sys/PlayModeKit/security/advisories/new).
+        [Report security problems privately](https://github.com/jhi-sys/RAVE/security/advisories/new).
   - type: textarea
     id: versions
     attributes:

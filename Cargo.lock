@@ -130,21 +130,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
-name = "playmodekit"
-version = "1.5.0"
-dependencies = [
- "miniz_oxide",
- "semver",
- "serde",
- "serde_json",
- "sha2",
- "unicode-width",
- "ureq",
- "walkdir",
- "windows-sys",
-]
-
-[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -160,6 +145,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
+]
+
+[[package]]
+name = "rave-editor-cli"
+version = "1.6.0"
+dependencies = [
+ "miniz_oxide",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "unicode-width",
+ "ureq",
+ "walkdir",
+ "windows-sys",
 ]
 
 [[package]]

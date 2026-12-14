@@ -1,21 +1,21 @@
-# PlayModeKit v1.5.0 setup and first check
+# RAVE v1.6.0 setup and first check
 
-[English README](../README.en.md) · [한국어](setup.md) · [Runtime plans](../skills/playmodekit/references/runtime.md) · [Extend the Editor](extensions.md)
+[English README](../README.en.md) · [한국어](setup.md) · [Runtime plans](../skills/rave/references/runtime.md) · [Extend the Editor](extensions.md)
 
 Windows x64 packages include the Rust executables. The Unity package declares 2022.3 as its minimum. Editor and Player tests used 6000.6.10f1. Unity Package Manager resolves Newtonsoft JSON. Test, uGUI, Timeline and Recorder commands depend on the corresponding Unity packages.
 
-Public downloads require no GitHub account. Setup v1.5.0 is unsigned. Compare `Get-FileHash .\PlayModeKit-Setup.exe` with [SHA256SUMS](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.5.0/SHA256SUMS) before running it.
+Public downloads require no GitHub account. Setup v1.6.0 is unsigned. Compare `Get-FileHash .\RAVE-Setup.exe` with [SHA256SUMS](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/SHA256SUMS) before running it.
 
 ## Install
 
-1. **Once per Windows user**, open [Setup](https://github.com/jhi-sys/PlayModeKit/releases/download/v1.5.0/PlayModeKit-Setup.exe) and choose English. Move with ↑↓, select with Enter, and go back with Esc. Use Space to toggle options and select **Install for this user**. Codex skill registration and a Start menu shortcut are optional. This step leaves project files, PATH, MCP settings and AGENTS.md untouched.
-2. **For each project**, save and close it. Open **PlayModeKit** from Start. Pick the exact path or use **Add project** to drop a folder or paste its path. Choose **Install bridge → Personal project (Standard) → Apply**. Choose Full only for trusted code. Changing editions affects just this project. Review absolute `file:` paths before committing a manifest.
-3. Choose **Open Unity and check** or open it later through Unity Hub. After compilation, use **Tools → PlayModeKit → Check connection** in Unity. You can also use **Check live connection** in the manager. The launch option expects the exact version in the default Hub location.
-4. Start a fresh Codex session in the project and ask `$playmodekit` for the current project's path, Editor PID, edition and Play Mode state. The skill indicator only reports its installation. Multiple sessions may target the same project. Serialize changes and Play Mode control.
+1. **Once per Windows user**, open [Setup](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-Setup.exe) and choose English. Move with ↑↓, select with Enter, and go back with Esc. Use Space to toggle options and select **Install for this user**. Codex skill registration and a Start menu shortcut are optional. This step leaves project files, PATH, MCP settings and AGENTS.md untouched.
+2. **For each project**, save and close it. Open **RAVE** from Start. Pick the exact path or use **Add project** to drop a folder or paste its path. Choose **Install bridge → Personal project (Standard) → Apply**. Choose Full only for trusted code. Changing editions affects just this project. Review absolute `file:` paths before committing a manifest.
+3. Choose **Open Unity and check** or open it later through Unity Hub. After compilation, use **Tools → RAVE → Check connection** in Unity. You can also use **Check live connection** in the manager. The launch option expects the exact version in the default Hub location.
+4. Start a fresh Codex session in the project and ask `$rave` for the current project's path, Editor PID, edition and Play Mode state. The skill indicator only reports its installation. Multiple sessions may target the same project. Serialize changes and Play Mode control.
 
 ```powershell
 $project = 'D:\Game'
-$u = "$env:LOCALAPPDATA\Programs\PlayModeKit\playmodekit.exe"
+$u = "$env:LOCALAPPDATA\Programs\RAVE\rave.exe"
 & $u projects --discover
 & $u projects --installed
 & $u --project $project health --check
@@ -25,12 +25,12 @@ Check the path and `verified`. This confirms the authenticated Editor and main t
 
 ## Upgrading an existing project
 
-**Coming from UnityPilot?** Choose **Install for this user** first. Start a new Codex session with `$playmodekit`. Setup keeps the old CLI, skill and package folders separate. Keep them for rollback. The package ID `dev.unitypilot.bridge`, C# assembly names and shared state directory retain their original names for compatibility.
+**Coming from PlayModeKit or UnityPilot?** Choose **Install for this user** first. Start a new Codex session with `$rave`. Setup keeps the old CLI, skill and package folders separate. Keep them for rollback. RAVE installs into `%LOCALAPPDATA%\Programs\RAVE`. The manager lists previous installations whose executable matches its recorded hash. Projects pinned to an older managed package still need its matching CLI. Update team projects separately using the Git URL below. Setup leaves Git dependencies alone. The package ID `dev.unitypilot.bridge`, C# assembly names and shared state directory retain their original names for compatibility.
 
-1. Download the [latest Setup](https://github.com/jhi-sys/PlayModeKit/releases/latest) and select **Update or repair**. The dashboard compares local versions with this download. It does not poll GitHub.
+1. Download the [latest Setup](https://github.com/jhi-sys/RAVE/releases/latest) and select **Update or repair**. The dashboard compares local versions with this download. It does not poll GitHub.
 2. Check the CLI and Codex skill separately. **Other CLI** can indicate a portable install. Setup can relink an unchanged skill whose original distribution still matches. It preserves customized files. **Apply changes** updates the selected user tools and leaves project dependencies alone.
 3. Search by name or path with `/`. The list combines managed records, running Editors, Unity Hub, the current directory and recently selected folders. Use **Add project** if yours is missing.
-4. Save and close the target in Unity. Press `R` to refresh. Select **Update · keep edition**, check the path and version (for example `Full 1.0.0 → Full 1.5.0`), move from **Cancel** to **Update** and press Enter. Manage Git, registry and embedded packages in Unity.
+4. Save and close the target in Unity. Press `R` to refresh. Select **Update · keep edition**, check the path and version (for example `Full 1.0.0 → Full 1.6.0`), move from **Cancel** to **Update** and press Enter. Manage Git, registry and embedded packages in Unity.
 5. Choose **Open Unity and check**. A detected Editor can still be loading. **Check live connection** verifies a round trip. Reopen the project if the loaded version differs from disk. To undo a switch, close Unity and choose **Restore previous package**. Keep the previous folder intact. Restored versions may need their matching CLI.
 
 Use **Register existing package** to record a matching local install without changing the manifest. **Transfer previous record** is available for a moved project when the previous path is missing and the manifest matches. Review damaged records with `W`.
@@ -50,7 +50,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-This checks compilation and watches for runtime errors for five seconds. To verify gameplay, add explicit [assertions and input hooks](../skills/playmodekit/references/runtime.md). Use `watch` to observe an existing Play Mode session without stopping it.
+This checks compilation and watches for runtime errors for five seconds. To verify gameplay, add explicit [assertions and input hooks](../skills/rave/references/runtime.md). Use `watch` to observe an existing Play Mode session without stopping it.
 
 | Task | Run from the project root |
 |---|---|
@@ -68,7 +68,7 @@ This checks compilation and watches for runtime errors for five seconds. To veri
 - **Stop local bridge** stops the current listener. **Start on launch** is shared by all projects.
 - Close the target and select **Remove from project**. Preview the scope and confirm. Select the previous local package option to undo a switch. With a direct code dependency, resolve the listed references first. The manager keeps source files, recordings, reports and other projects. Only confirmed project credentials are eligible for cleanup.
 - For trusted projects, **Verify removal in Unity** runs a fresh batch Editor and checks the package lock and compiler log. Until then the result is pending. Backups live under `%LOCALAPPDATA%\UnityPilot\managed\backups`.
-- To uninstall shared files, detach projects and close the installed manager. Open the downloaded **PlayModeKit-Setup.exe → Settings and help → Remove user installation**. Review references and modified files. Check unregistered projects manually. Backups and user data stay.
+- To uninstall shared files, detach projects and close the installed manager. Open the downloaded **RAVE-Setup.exe → Settings and help → Remove user installation**. Review references and modified files. Check unregistered projects manually. Backups and user data stay.
 
 ## Shared projects and portable installs
 
@@ -78,14 +78,14 @@ This checks compilation and watches for runtime errors for five seconds. To veri
 - For manual installation use **Install package from git URL** with this address. Git installs provide Standard only.
 
 ```text
-https://github.com/jhi-sys/PlayModeKit.git?path=/Packages/dev.unitypilot.bridge#v1.5.0
+https://github.com/jhi-sys/RAVE.git?path=/Packages/dev.unitypilot.bridge#v1.6.0
 ```
 
-- Running `.\playmodekit.exe install --codex` **outside a Unity project** sets up the user distribution and skill. Confirm the returned `scope` is `codex_only`.
+- Running `.\rave.exe install --codex` **outside a Unity project** sets up the user distribution and skill. Confirm the returned `scope` is `codex_only`.
 - For a portable installation, omit `--codex` and keep the extracted directory in place. Optionally use `.\Install-CodexSkill.ps1` to point Codex at that executable.
 
 ## Local access and builds
 
-The Editor bridge listens on loopback. Keep the files in `%LOCALAPPDATA%\UnityPilot` private. Use **Tools → PlayModeKit** to stop the bridge or change startup behavior. Full can execute arbitrary C# with Editor privileges. Only run trusted code. The observer assembly is excluded from non-development Player builds.
+The Editor bridge listens on loopback. Keep the files in `%LOCALAPPDATA%\UnityPilot` private. Use **Tools → RAVE** to stop the bridge or change startup behavior. Full can execute arbitrary C# with Editor privileges. Only run trusted code. The observer assembly is excluded from non-development Player builds.
 
 [Input recording and replay](upstream/input-tools.md) · [Upstream tools](upstream/tools.md) · [JSON definitions](upstream/defined-tools.md)

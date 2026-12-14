@@ -29,8 +29,7 @@ impl Output {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos();
-        let staging =
-            path.with_file_name(format!(".playmodekit-{}-{stamp}.tmp", std::process::id()));
+        let staging = path.with_file_name(format!(".rave-{}-{stamp}.tmp", std::process::id()));
         let file = fs::OpenOptions::new()
             .write(true)
             .create_new(true)

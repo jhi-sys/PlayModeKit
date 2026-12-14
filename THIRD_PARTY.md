@@ -1,4 +1,4 @@
-# PlayModeKit CLI third-party license texts
+# RAVE CLI third-party license texts
 
 ## adler2-2.0.1
 

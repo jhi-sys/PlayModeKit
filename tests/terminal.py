@@ -12,7 +12,7 @@ from winpty import PtyProcess
 
 root = Path(__file__).resolve().parents[1]
 version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
-setup = root / "dist" / ("v" + version) / "PlayModeKit-Setup.exe"
+setup = root / "dist" / ("v" + version) / "RAVE-Setup.exe"
 up, down, enter, esc = "\x1b[A", "\x1b[B", "\r", "\x1b"
 work = Path(tempfile.mkdtemp(dir=root / ".build", prefix="pty-"))
 env = dict(
@@ -22,7 +22,7 @@ env = dict(
     CODEX_HOME=str(work / "codex"),
     APPDATA=str(work / "roaming"),
 )
-cli = work / "local/Programs/PlayModeKit/playmodekit.exe"
+cli = work / "local/Programs/RAVE/rave.exe"
 
 
 def session(exe, steps, dimensions=(20, 54)):
@@ -75,8 +75,8 @@ session(
         ("Projects", [esc]),
     ],
 )
-assert cli.is_file() and (work / "codex/skills/playmodekit/SKILL.md").is_file()
-assert list((work / "roaming").rglob("PlayModeKit.lnk"))
+assert cli.is_file() and (work / "codex/skills/rave/SKILL.md").is_file()
+assert list((work / "roaming").rglob("RAVE.lnk"))
 print("PASS keyboard Setup in English with a narrow terminal")
 session(cli, [("Add project", [up, enter])])
 print("PASS saved language and CLI keyboard exit")
@@ -178,5 +178,5 @@ session(
 )
 assert json.loads((external / "Packages/manifest.json").read_bytes())["dependencies"][
     name
-] == (f"https://github.com/jhi-sys/PlayModeKit.git?path=/Packages/{name}#v{version}")
+] == (f"https://github.com/jhi-sys/RAVE.git?path=/Packages/{name}#v{version}")
 print("PASS keyboard team install and offline diagnostics")

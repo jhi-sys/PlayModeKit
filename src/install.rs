@@ -6,7 +6,7 @@ use walkdir::WalkDir;
 pub const PACKAGE: &str = "dev.unitypilot.bridge";
 pub const REL: &str = "Packages/dev.unitypilot.bridge";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const MARKER: &str = ".playmodekit-install";
+pub const MARKER: &str = ".rave-install";
 
 pub fn skill_dir() -> Option<PathBuf> {
     env::var_os("CODEX_HOME")
@@ -17,7 +17,7 @@ pub fn skill_dir() -> Option<PathBuf> {
                 .or_else(|| env::var_os("HOME"))
                 .map(|h| PathBuf::from(h).join(".codex"))
         })
-        .map(|p| p.join("skills").join("playmodekit"))
+        .map(|p| p.join("skills").join("rave"))
 }
 pub fn local_package(root: &Path, uri: &str) -> Option<PathBuf> {
     let path = uri.strip_prefix("file:")?;
@@ -139,11 +139,11 @@ fn distribution(
     let base = exe.parent().unwrap();
     let mut files = std::collections::BTreeMap::new();
     for item in [
-        "playmodekit.exe",
-        "playmodekit-manager.exe",
+        "rave.exe",
+        "rave-manager.exe",
         REL,
         "examples",
-        "skills/playmodekit",
+        "skills/rave",
         "LICENSE",
         "NOTICE.md",
         "THIRD_PARTY.md",
@@ -385,7 +385,7 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     .map_err(ioerr)?;
     let package = read_json(&pkg.join("package.json"))?;
     if package["name"] != PACKAGE || package["version"] != VERSION {
-        return Err(usage("Use a matching PlayModeKit bridge package"));
+        return Err(usage("Use a matching RAVE bridge package"));
     }
     let kind = edition(&pkg);
     if selected.as_deref().is_some_and(|required| kind != required) {

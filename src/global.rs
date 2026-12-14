@@ -5,8 +5,8 @@ use install::{MARKER, REL, VERSION, skill_dir};
 use lifecycle::{conflict, guard, hash, load, local, save, state};
 use std::process::Command;
 use walkdir::WalkDir;
-const CLI: &str = "playmodekit.exe";
-const MANAGER: &str = "playmodekit-manager.exe";
+const CLI: &str = "rave.exe";
+const MANAGER: &str = "rave-manager.exe";
 const SKILL_FILES: [&str; 4] = [
     "SKILL.md",
     "agents/openai.yaml",
@@ -14,28 +14,57 @@ const SKILL_FILES: [&str; 4] = [
     MARKER,
 ];
 
+// Keep each generation's executable, shortcut, Codex skill and inventory separate.
+// Project records are shared so an update can be reversed without migrating files.
+pub(crate) struct Product {
+    pub name: &'static str,
+    pub cli: &'static str,
+    receipt: &'static str,
+}
+pub(crate) const CURRENT: Product = Product {
+    name: "RAVE",
+    cli: CLI,
+    receipt: "rave-global.json",
+};
+pub(crate) const PREVIOUS: [Product; 2] = [
+    Product {
+        name: "PlayModeKit",
+        cli: "playmodekit.exe",
+        receipt: "playmodekit-global.json",
+    },
+    Product {
+        name: "UnityPilot",
+        cli: "unitypilot.exe",
+        receipt: "global.json",
+    },
+];
+
+impl Product {
+    fn home(&self) -> Res<PathBuf> {
+        Ok(local()?.join("Programs").join(self.name))
+    }
+    fn index(&self) -> Res<PathBuf> {
+        Ok(state()?.join(self.receipt))
+    }
+    pub fn inventory(&self) -> Res<Value> {
+        load(&self.index()?, json!({"files":{},"skills":{},"active":{}}))
+    }
+    pub fn verified(&self, v: &Value, relative: &str) -> Res<PathBuf> {
+        let p = safe(&self.home()?, relative)?;
+        if v["files"][relative] != hash(fs::read(&p).map_err(ioerr)?) {
+            return Err(conflict("Managed file changed. Re-run Setup."));
+        }
+        Ok(p)
+    }
+}
 pub fn home() -> Res<PathBuf> {
-    Ok(local()?.join("Programs").join("PlayModeKit"))
+    CURRENT.home()
 }
 fn index() -> Res<PathBuf> {
-    // Keep the pre-rename distribution, shortcut and Codex skill independent.
-    Ok(state()?.join("playmodekit-global.json"))
-}
-pub(crate) fn legacy_home() -> Res<PathBuf> {
-    Ok(local()?.join("Programs/UnityPilot"))
-}
-pub(crate) fn legacy_data() -> Res<Value> {
-    load(&state()?.join("global.json"), json!({}))
-}
-pub(crate) fn legacy_file(v: &Value, name: &str) -> Res<PathBuf> {
-    let p = safe(&legacy_home()?, name)?;
-    if v["files"][name] != hash(fs::read(&p).map_err(ioerr)?) {
-        return Err(conflict("Legacy installation changed."));
-    }
-    Ok(p)
+    CURRENT.index()
 }
 pub(crate) fn data() -> Res<Value> {
-    let v = load(&index()?, json!({"files":{},"skills":{},"active":{}}))?;
+    let v = CURRENT.inventory()?;
     if ["files", "skills", "active"]
         .iter()
         .any(|s| !v[s].is_object())
@@ -58,17 +87,13 @@ fn safe(base: &Path, name: &str) -> Res<PathBuf> {
     Ok(p)
 }
 pub(crate) fn registered(v: &Value, relative: &str) -> Res<PathBuf> {
-    let p = safe(&home()?, relative)?;
-    if v["files"][relative] != hash(fs::read(&p).map_err(ioerr)?) {
-        return Err(conflict("Managed file changed. Re-run Setup."));
-    }
-    Ok(p)
+    CURRENT.verified(v, relative)
 }
 pub fn package(kind: &str) -> Res<PathBuf> {
     let v = data()?;
     let dir = v["active"][kind]
         .as_str()
-        .ok_or_else(|| usage("Edition not installed. Run PlayModeKit-Setup.exe."))?;
+        .ok_or_else(|| usage("Edition not installed. Run RAVE-Setup.exe."))?;
     let rel = format!("versions/{dir}/{REL}");
     let pkg = safe(&home()?, &rel)?;
     for file in WalkDir::new(&pkg) {
@@ -136,13 +161,12 @@ pub fn dispatch(args: &[String]) -> Option<ExitCode> {
         let version = rec["version"].as_str()?;
         let edition = rec["edition"].as_str()?;
         let pkg = install::local_package(&root, rec["uri"].as_str()?)?;
-        let old = pkg.starts_with(legacy_home().ok()?);
-        let base = if old {
-            legacy_home().ok()?
-        } else {
-            home().ok()?
-        }
-        .join("versions");
+        // Only use a path inside a known version root with that product’s own receipt.
+        let product = PREVIOUS
+            .iter()
+            .chain([&CURRENT])
+            .find(|product| product.home().is_ok_and(|path| pkg.starts_with(path)))?;
+        let base = product.home().ok()?.join("versions");
         let name = pkg
             .strip_prefix(&base)
             .ok()?
@@ -153,15 +177,12 @@ pub fn dispatch(args: &[String]) -> Option<ExitCode> {
         if !name.starts_with(&format!("{version}-{edition}")) || pkg != base.join(name).join(REL) {
             return None;
         }
-        if old {
-            legacy_file(
-                &legacy_data().ok()?,
-                &format!("versions/{name}/unitypilot.exe"),
+        product
+            .verified(
+                &product.inventory().ok()?,
+                &format!("versions/{name}/{}", product.cli),
             )
             .ok()
-        } else {
-            registered(&data().ok()?, &format!("versions/{name}/{CLI}")).ok()
-        }
     };
     let Some(exe) = resolve() else {
         println!(
@@ -194,7 +215,7 @@ fn shortcut_path() -> Res<PathBuf> {
     env::var_os("APPDATA")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
-        .map(|p| p.join("Microsoft/Windows/Start Menu/Programs/PlayModeKit.lnk"))
+        .map(|p| p.join("Microsoft/Windows/Start Menu/Programs/RAVE.lnk"))
         .ok_or_else(|| usage("APPDATA must be an absolute path"))
 }
 fn make_shortcut(link: &Path, root: &Path) -> Res<Vec<u8>> {
@@ -220,7 +241,7 @@ fn make_shortcut(link: &Path, root: &Path) -> Res<Vec<u8>> {
             $lnk=$sh.CreateShortcut($env:UP_LINK)
             $lnk.TargetPath=$env:UP_MANAGER
             $lnk.WorkingDirectory=$env:UP_HOME
-            $lnk.Description='PlayModeKit'
+            $lnk.Description='RAVE'
             $lnk.Save()
         "#,
         ])
@@ -265,7 +286,7 @@ pub fn preflight(codex: bool, shortcut: bool) -> Res<()> {
         if !p.exists() {
             continue;
         }
-        // Migrate a v1.0/1.1 skill only when it still matches its referenced distribution.
+        // Relink a portable skill only when it still matches its referenced distribution.
         if sk.is_null() && dir.join(MARKER).is_file() {
             let old = fs::read_to_string(dir.join(MARKER)).map_err(ioerr)?;
             let old = Path::new(old.trim());
@@ -273,10 +294,10 @@ pub fn preflight(codex: bool, shortcut: bool) -> Res<()> {
                 if name == MARKER {
                     continue;
                 }
-                let src = old.parent().unwrap().join("skills/playmodekit").join(name);
+                let src = old.parent().unwrap().join("skills/rave").join(name);
                 if let Ok(mut bytes) = fs::read_to_string(src) {
                     if name == "SKILL.md" {
-                        bytes = bytes.replace("'playmodekit.exe'", &format!("'{}'", old.display()))
+                        bytes = bytes.replace("'rave.exe'", &format!("'{}'", old.display()))
                     }
                     if fs::read_to_string(&p).ok() == Some(bytes) {
                         continue;
@@ -350,13 +371,10 @@ pub fn activate(base: &Path, kind: &str, codex: bool, shortcut: bool) -> Res<Val
             let mut text = if name == MARKER {
                 path.to_owned()
             } else {
-                fs::read_to_string(base.join("skills/playmodekit").join(name)).map_err(ioerr)?
+                fs::read_to_string(base.join("skills/rave").join(name)).map_err(ioerr)?
             };
             if name == "SKILL.md" {
-                text = text.replace(
-                    "'playmodekit.exe'",
-                    &format!("'{}'", path.replace('\'', "''")),
-                )
+                text = text.replace("'rave.exe'", &format!("'{}'", path.replace('\'', "''")))
             }
             v["skills"][display(&skill)][name] = json!(hash(&text));
             writes.push((skill.join(name), text.into_bytes()));
@@ -479,7 +497,7 @@ pub fn remove(confirm: Option<String>) -> Res<Value> {
             return Err(err(
                 "busy",
                 format!(
-                    "Close PlayModeKit and Unity, then retry from Setup. File in use or read-only: {}",
+                    "Close RAVE and Unity, then retry from Setup. File in use or read-only: {}",
                     display(p)
                 ),
             ));

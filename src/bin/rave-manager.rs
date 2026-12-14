@@ -11,7 +11,7 @@ use std::{
 };
 type Result<T> = std::result::Result<T, String>;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CLI: &str = "playmodekit.exe";
+const CLI: &str = "rave.exe";
 const FOOTER: &[u8] = b"UPSET120";
 const STD: &str = "standard";
 const FULL: &str = "full";
@@ -22,7 +22,7 @@ fn user_home() -> Result<PathBuf> {
     env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
-        .map(|p| p.join("Programs").join("PlayModeKit"))
+        .map(|p| p.join("Programs").join("RAVE"))
         .ok_or("LOCALAPPDATA unavailable".into())
 }
 struct Bundle(PathBuf);
@@ -52,7 +52,7 @@ impl Bundle {
         let table: std::collections::BTreeMap<String, (usize, usize)> =
             serde_json::from_slice(body.get(4..header).ok_or(damaged)?).map_err(|_| damaged)?;
         let dir = env::temp_dir().join(format!(
-            "PlayModeKit-{}-{}",
+            "RAVE-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -245,7 +245,7 @@ impl Ui {
         })
     }
     fn show(&self, msg: &str) {
-        self.menu("PlayModeKit", msg, &[self.t("확인", "OK")]);
+        self.menu("RAVE", msg, &[self.t("확인", "OK")]);
     }
     fn yes(&self, title: &str, msg: &str, action: &str) -> bool {
         self.menu(title, msg, &[self.t("취소", "Cancel"), action]) == Some(1)
@@ -338,8 +338,8 @@ impl Ui {
                 );
                 let skill = if data["system"]["skill"]["state"] == "installed" {
                     self.t(
-                        "새 Codex 세션에서 $playmodekit 으로 이 프로젝트 상태를 확인해 줘",
-                        "In a new Codex session try $playmodekit check this project.",
+                        "새 Codex 세션에서 다음과 같이 요청하세요.\n$rave 이 프로젝트 상태를 확인해 줘",
+                        "In a new Codex session try $rave check this project.",
                     )
                 } else {
                     self.t(
@@ -369,7 +369,10 @@ impl Ui {
                     "Check Git on PATH and package resolution in Unity.",
                 )
             } else {
-                self.t("대상 프로젝트에서 Tools → PlayModeKit을 확인하고 컴파일 완료 후 다시 검사하세요.","Check Tools → PlayModeKit in the target project and retry after compilation.")
+                self.t(
+                    "대상 프로젝트에서 Tools → RAVE를 확인하고 컴파일 완료 후 다시 검사하세요.",
+                    "Check Tools → RAVE in the target project and retry after compilation.",
+                )
             };
             screen.row(
                 Row::new(self.t("메인 스레드", "Main thread"))
@@ -386,8 +389,8 @@ impl Ui {
     }
 
     fn verify_removal(&self, root: &Path) -> Result<()> {
-        if self.yes("PlayModeKit",&format!("{}\n{}",root.display(), self.t("신뢰하는 프로젝트에서만 실행하세요. Unity가 배치 모드로 프로젝트를 열고 패키지와 컴파일을 확인합니다.","Only for trusted projects. Unity will open this project in batch mode to check packages and compilation.")),self.t("Unity에서 확인","Verify in Unity")) {
-            let result=self.working("PlayModeKit",self.t("패키지 및 컴파일 확인 중…","Checking package resolution and compilation…"),
+        if self.yes("RAVE",&format!("{}\n{}",root.display(), self.t("신뢰하는 프로젝트에서만 실행하세요. Unity가 배치 모드로 프로젝트를 열고 패키지와 컴파일을 확인합니다.","Only for trusted projects. Unity will open this project in batch mode to check packages and compilation.")),self.t("Unity에서 확인","Verify in Unity")) {
+            let result=self.working("RAVE",self.t("패키지 및 컴파일 확인 중…","Checking package resolution and compilation…"),
             ||call(&self.cli,Some(root),&["uninstall","--verify"]))?;
             self.show(&format!("✓ {}\n{}",self.t("제거 확인 · Unity 컴파일 성공","Removal verified · Unity compilation passed"),text(&result["log"])));
         }
@@ -425,7 +428,7 @@ impl Ui {
         let plan = match preview(&args) {
             Err(e) if e.contains("--adopt") => {
                 if !self.yes(
-                    "PlayModeKit",
+                    "RAVE",
                     &format!(
                         "{}\n{}",
                         root.display(),
@@ -465,7 +468,7 @@ impl Ui {
                     "Only restore the previous local dependency. Preserve other changes."
                 )
             );
-            if self.yes("PlayModeKit", &desc, self.t("복원", "Restore")) {
+            if self.yes("RAVE", &desc, self.t("복원", "Restore")) {
                 args.extend(["--confirm", text(&plan["planId"])]);
                 call(&self.cli, Some(root), &args)?;
                 self.show(self.t(
@@ -558,9 +561,9 @@ fn run() -> Result<()> {
     if bundle.is_none()
         && exe
             .file_name()
-            .is_none_or(|n| !n.eq_ignore_ascii_case("playmodekit-manager.exe"))
+            .is_none_or(|n| !n.eq_ignore_ascii_case("rave-manager.exe"))
     {
-        return Err("Missing installer payload. Download PlayModeKit-Setup.exe again.".into());
+        return Err("Missing installer payload. Download RAVE-Setup.exe again.".into());
     }
     if args == ["--check-bundle"] {
         if bundle.is_none() {
@@ -584,8 +587,7 @@ fn run() -> Result<()> {
     };
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return Err(
-            "This menu needs an interactive terminal. Use playmodekit.exe --help for automation."
-                .into(),
+            "This menu needs an interactive terminal. Use rave.exe --help for automation.".into(),
         );
     }
     let _terminal = term::Mode::start()?;

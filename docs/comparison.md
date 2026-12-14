@@ -1,6 +1,6 @@
-# PlayModeKit, 공식 Unity MCP, isuzu UnityMCP 비교
+# RAVE, 공식 Unity MCP, isuzu UnityMCP 비교
 
-> PlayModeKit의 이전 이름은 UnityPilot입니다. 이 문서는 당시 버전의 측정값을 그대로 보존합니다. [현재 버전 검증](verification.md)
+> 이 프로젝트는 UnityPilot과 PlayModeKit을 거쳐 RAVE로 이름을 바꿨습니다. 이 문서는 당시 버전의 측정값을 그대로 보존합니다. [현재 버전 검증](verification.md)
 
 [README](../README.md) · [English](comparison.en.md) · [전체 측정값](results/comparison.json) · [재현 방법](../tests/compare/README.md)
 

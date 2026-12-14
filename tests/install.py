@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
 dist = root / "dist" / ("v" + version)
 key = "dev.unitypilot.bridge"
-with tempfile.TemporaryDirectory(prefix="PlayModeKit 설치 ") as temp:
+with tempfile.TemporaryDirectory(prefix="RAVE 설치 ") as temp:
     work = Path(temp)
     app = work / "local"
     codex = work / "codex"
@@ -22,20 +22,20 @@ with tempfile.TemporaryDirectory(prefix="PlayModeKit 설치 ") as temp:
     (project / "ProjectSettings/ProjectVersion.txt").write_text("m_EditorVersion: 6000.6.10f1")
     agents = project / "AGENTS.md"
     agents.write_bytes(b"# existing project policy\n")
-    old = project / "Packages/manifest.json.playmodekit.bak"
+    old = project / "Packages/manifest.json.rave.bak"
     old.write_bytes(b"old")
     manifest = project / "Packages/manifest.json"
     original = b'{"dependencies":{"test.local":"1.0.0"}}'
     manifest.write_bytes(original)
     lock = project / "Temp/UnityLockfile"
-    skill = codex / "skills/playmodekit"
+    skill = codex / "skills/rave"
     archives = []
-    for kind in ("PlayModeKit-win-x64", "PlayModeKit-Full-win-x64"):
+    for kind in ("RAVE-win-x64", "RAVE-Full-win-x64"):
         with zipfile.ZipFile(dist / (kind + ".zip")) as archive:
             assert archive.testzip() is None
             archive.extractall(work)
             assert not any("AGENTS.md" in p for p in archive.namelist())
-        archives.append(work / kind / "playmodekit.exe")
+        archives.append(work / kind / "rave.exe")
     std, full = archives
 
     def run(*args, cli=std, code=0, outside=False):

@@ -44,10 +44,7 @@ mod platform {
                     || GetConsoleMode(output, &mut old_out) == 0
                     || SetConsoleMode(output, old_out | ENABLE_VIRTUAL_TERMINAL_PROCESSING) == 0
                 {
-                    return Err(
-                        "Open PlayModeKit in Windows Terminal or use playmodekit.exe --help."
-                            .to_owned(),
-                    );
+                    return Err("Open RAVE in Windows Terminal or use rave.exe --help.".to_owned());
                 }
                 let mode = Self {
                     input,

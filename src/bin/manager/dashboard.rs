@@ -97,8 +97,9 @@ impl Ui {
         loop {
             let mut s = Screen::new(title);
             self.status(&mut s, system, codex);
-            if let Some(v) = system["legacyCliVersion"].as_str() {
-                s.row(Row::new("UnityPilot").tag(
+            for old in system["previousInstalls"].as_array().into_iter().flatten() {
+                let v = text(&old["version"]);
+                s.row(Row::new(text(&old["name"])).tag(
                     format!("{}  {v}", self.t("기존 설치 유지", "Kept separately")),
                     Dim,
                 ));
@@ -118,8 +119,8 @@ impl Ui {
                 .into();
             if system["legacySkill"] == true && codex {
                 s.body.push_str(self.t(
-                    "\n기존 스킬은 유지됩니다. 새 세션에서 $playmodekit 을 사용하세요.",
-                    "\nKeep the old skill. Use $playmodekit in a new session.",
+                    "\n기존 스킬은 유지됩니다. 새 세션에서 사용할 스킬은 $rave 입니다.",
+                    "\nKeep the old skill. Use $rave in a new session.",
                 ));
             }
             s.push(
@@ -144,8 +145,8 @@ impl Ui {
             if allowed {
                 s.push(
                     Row::new(format!("{}  Codex Skill", tick(codex))).hint(self.t(
-                        "새 Codex 세션에서 $playmodekit 사용",
-                        "Use $playmodekit in a new Codex session",
+                        "새 Codex 세션에서 $rave 사용",
+                        "Use $rave in a new Codex session",
                     )),
                 );
             } else {
@@ -160,10 +161,7 @@ impl Ui {
                     tick(shortcut),
                     self.t("시작 메뉴 바로가기", "Start menu shortcut")
                 ))
-                .hint(self.t(
-                    "시작 메뉴에서 PlayModeKit 검색",
-                    "Search for PlayModeKit in Start",
-                )),
+                .hint(self.t("시작 메뉴에서 RAVE 검색", "Search for RAVE in Start")),
             );
             s.footer(self.t(
                 "↑↓ 이동   Space 전환   Enter 선택   Esc 취소",
@@ -395,7 +393,7 @@ impl Ui {
                 }
             }
             if kinds.is_empty() {
-                return Err("Run PlayModeKit-Setup.exe".into());
+                return Err("Run RAVE-Setup.exe".into());
             }
             let mut cur = Cursor {
                 at: kinds.iter().position(|k| old == *k).unwrap_or(0),
@@ -779,8 +777,8 @@ impl Ui {
             match self.choose(&s,&mut Cursor::default()){
                 Some(0)=>{self.ko = !self.ko; preferences::remember(self.ko,None);}
                 Some(1)=>self.show(self.t(
-                    "1  글로벌 설치에서 CLI와 Codex 스킬을 설정합니다.\n2  Unity에서 저장 후 닫고, 목록에서 프로젝트를 선택하세요. 없으면 폴더 경로를 추가하세요.\n3  설치 또는 업데이트 후 Unity를 열고 연결을 확인하세요.\n4  프로젝트에서 새 Codex 세션을 열고 요청해 보세요.\n\n$playmodekit 으로 현재 상태를 확인해 줘.\n\n버전은 로컬 파일 기준입니다. 새 버전은 최신 Setup으로 설치하세요.",
-                    "1  Install the user CLI and Codex skill.\n2  Save and close Unity. Select your project or add its folder.\n3  Install or update the bridge, reopen Unity and run a connection check.\n4  Open a new Codex session in this project and try\n\n$playmodekit check this project's status.\n\nVersions come from local files. Download a newer Setup for new releases.")),
+                    "1  글로벌 설치에서 CLI와 Codex 스킬을 설정합니다.\n2  Unity에서 저장 후 닫고, 목록에서 프로젝트를 선택하세요. 없으면 폴더 경로를 추가하세요.\n3  설치 또는 업데이트 후 Unity를 열고 연결을 확인하세요.\n4  프로젝트에서 새 Codex 세션을 열고 요청해 보세요.\n\n$rave 현재 상태를 확인해 줘.\n\n버전은 로컬 파일 기준입니다. 새 버전은 최신 Setup으로 설치하세요.",
+                    "1  Install the user CLI and Codex skill.\n2  Save and close Unity. Select your project or add its folder.\n3  Install or update the bridge, reopen Unity and run a connection check.\n4  Open a new Codex session in this project and try\n\n$rave check this project's status.\n\nVersions come from local files. Download a newer Setup for new releases.")),
                 Some(2)=>return self.remove_user(&self.probe),
                 _=>return Ok(false)
             }
@@ -806,7 +804,7 @@ impl Ui {
             self.ko = index == 0;
         }
         self.page(
-            "PlayModeKit",
+            "RAVE",
             self.t("프로젝트를 찾고 있습니다…", "Finding projects…"),
         );
         let mut inventory = self.scan(None)?;
@@ -992,7 +990,7 @@ impl Ui {
                     continue;
                 }
                 Key::Char('r' | 'R') => {
-                    self.page("PlayModeKit", self.t("다시 확인 중…", "Refreshing…"));
+                    self.page("RAVE", self.t("다시 확인 중…", "Refreshing…"));
                     Ok(false)
                 }
                 Key::Enter | Key::Right | Key::Char(' ') => {

@@ -3,7 +3,7 @@ import json, subprocess, statistics, time, shutil
 from pathlib import Path
 
 root=Path(__file__).resolve().parents[1]
-exe=root/"target/release/playmodekit.exe"
+exe=root/"target/release/rave.exe"
 project=root/".build/project"
 assert (project/"Assets/Editor/PilotFixtureTools.cs").read_bytes()==(root/"tests/fixture/Editor/PilotFixtureTools.cs").read_bytes()
 def call(*a,obj=None):

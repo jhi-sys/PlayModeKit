@@ -30,7 +30,7 @@ internal static class PilotSceneTools
 Unity 프로젝트 루트에서 실행합니다. Run these commands from the project root.
 
 ```powershell
-$u = "$env:LOCALAPPDATA\Programs\PlayModeKit\playmodekit.exe"
+$u = "$env:LOCALAPPDATA\Programs\RAVE\rave.exe"
 & $u tools active_scene_summary
 & $u call active_scene_summary
 ```

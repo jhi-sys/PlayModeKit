@@ -1,4 +1,4 @@
-# Contributing to PlayModeKit
+# Contributing to RAVE
 
 [한국어 설치 안내](docs/setup.md) · [Setup](docs/setup.en.md) · [Security reports](SECURITY.md)
 

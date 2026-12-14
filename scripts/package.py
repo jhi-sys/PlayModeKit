@@ -19,7 +19,7 @@ if json.loads((root / pkg / "package.json").read_text("utf-8"))["version"] != ve
 dist = root / "dist" / ("v" + version)
 dist.mkdir(exist_ok=True, parents=True)
 hashes = []
-manager = root / "target/release/playmodekit-manager.exe"
+manager = root / "target/release/rave-manager.exe"
 # Archive only version-controlled inputs. Never sweep a local working directory
 # into a public release. Source downloads without Git use the same file list.
 catalog = root / "scripts/package-files.txt"
@@ -44,12 +44,12 @@ payload = bytearray()
 index = {}
 offsets = {}
 for full in (False, True):
-    name = "PlayModeKit-" + ("Full-" if full else "") + "win-x64"
+    name = "RAVE-" + ("Full-" if full else "") + "win-x64"
     archive = dist / (name + ".zip")
     with tempfile.TemporaryDirectory(dir=dist) as temp:
         out = Path(temp) / name
         out.mkdir()
-        shutil.copy2(root / "target/release/playmodekit.exe", out / "playmodekit.exe")
+        shutil.copy2(root / "target/release/rave.exe", out / "rave.exe")
         shutil.copy2(manager, out / manager.name)
         for member in sources:
             dest = Path(member)
@@ -89,7 +89,7 @@ for full in (False, True):
     print(f"{archive.name} {archive.stat().st_size:,} bytes")
 header = json.dumps(index, separators=(",", ":")).encode()
 bundle = zlib.compress(struct.pack("<I", len(header)) + header + payload, level=9)
-setup = dist / "PlayModeKit-Setup.exe"
+setup = dist / "RAVE-Setup.exe"
 setup.write_bytes(
     manager.read_bytes()
     + bundle
