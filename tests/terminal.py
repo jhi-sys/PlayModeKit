@@ -180,3 +180,44 @@ assert json.loads((external / "Packages/manifest.json").read_bytes())["dependenc
     name
 ] == (f"https://github.com/jhi-sys/RAVE.git?path=/Packages/{name}#v{version}")
 print("PASS keyboard team install and offline diagnostics")
+
+# Simulate removal via Unity after restoring the 1.0.0 Full fixture.
+empty = b'{"dependencies":{"untouched":"1.0.0"}}'
+manifest.write_bytes(empty)
+find_project = [("Cloud Atelier", ["/", "atelier", enter])]
+session(
+    cli,
+    find_project + [
+        ("Reinstall Standard", [down, down, down, enter]),
+        ("dev.unitypilot.bridge", [enter]),
+        ("Show details", [down, down, enter]),
+        ("Cancel", [enter]),
+        ("Archive old record", [esc, esc, esc]),
+    ],
+    (28, 94),
+)
+assert manifest.read_bytes() == empty
+session(
+    cli,
+    find_project + [
+        ("Reinstall Full", [enter]),
+        ("Cancel", [down, enter]),
+        ("Package updated", [enter]),
+        ("Remove from project", [esc, esc, esc]),
+    ],
+    (28, 94),
+)
+assert f"{version}-standard" in json.loads(manifest.read_bytes())["dependencies"][name]
+manifest.write_bytes(empty)
+session(
+    cli,
+    find_project + [
+        ("Archive old record", [down, down, enter]),
+        ("Cancel", [down, enter]),
+        ("Old record archived", [enter]),
+        ("Install bridge", [esc, esc, esc]),
+    ],
+    (28, 94),
+)
+assert manifest.read_bytes() == empty
+print("PASS detached bridge details, cancellation, reinstall and record-only recovery")

@@ -355,3 +355,72 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
     print(
         "PASS corrupt records isolated for discovery and retained as blockers for shared removal"
     )
+
+    # A user removed the previous package in Unity, without using RAVE.
+    stale = w / "Detached"
+    mf = project(stale, "file:../unused")
+    empty = b'\xef\xbb\xbf{\r\n "dependencies": {"other": "1.2.3"}\r\n}'
+    mf.write_bytes(empty)
+    key = hashlib.sha256(stale.as_posix().lower().encode()).hexdigest()
+    receipt = state / "projects" / (key + ".json")
+    old_pkg = user.parent / "PlayModeKit/versions/1.5.0-standard" / REL
+    prior = dict(path=stale.as_posix(), version="1.5.0", edition="standard",
+                 uri="file:" + old_pkg.as_posix())
+    write(receipt, prior)
+
+    def stale_row():
+        return scan(stale)["projects"][0]
+
+    row = stale_row()
+    assert row["state"] == "stale_record" and not row["managed"]
+    assert row["recordedProduct"] == "PlayModeKit"
+    assert row["recordedEdition"] == "standard" and row["recordedVersion"] == "1.5.0"
+    assert run("projects", "--installed", root=stale)[0]["state"] == "stale_record"
+    plan = run("uninstall", "--forget", "--dry-run", root=stale)
+    assert not plan["manifestChanged"] and plan["remove"] == []
+    assert plan["revision"] == row["revision"]
+    confirm = ("uninstall", "--forget", "--confirm", plan["planId"])
+    reinstall = ("install", "--edition", "standard", "--expect", row["revision"])
+    lock = stale / "Temp/UnityLockfile"
+    lock.touch()
+    assert stale_row()["open"]
+    run(*confirm, root=stale, error="busy")
+    run(*reinstall, root=stale, error="busy")
+    lock.unlink()
+    for opt in ["--restore", "--backups", "--global", "--adopt"]:
+        run("uninstall", "--forget", "--dry-run", opt, root=stale, error="usage")
+    for changed in (dict(prior, edition="full"), dict(prior, version="1.4.0")):
+        write(receipt, changed)
+        run(*confirm, root=stale, error="conflict")
+        run(*reinstall, root=stale, error="conflict")
+    for changed in (dict(prior, external=True), dict(prior, uri="https://example.invalid/x.git"),
+                    dict(prior, version="bad"), dict(prior, pending={}), dict(prior, path="other")):
+        write(receipt, changed)
+        assert stale_row()["state"] != "stale_record"
+        run(*confirm, root=stale, error="conflict")
+    write(receipt, prior)
+    for replacement in (empty + b" ", b'{"dependencies":{"dev.unitypilot.bridge":"file:../missing"}}'):
+        mf.write_bytes(replacement)
+        run(*confirm, root=stale, error="conflict")
+        run(*reinstall, root=stale, error="conflict")
+        assert mf.read_bytes() == replacement
+    mf.write_bytes(empty)
+    package(stale / REL)
+    assert stale_row()["state"] == "external"
+    run(*confirm, root=stale, error="conflict")
+    (stale / REL / "package.json").unlink()
+    (stale / REL).rmdir()
+    before = receipt.read_bytes()
+    archived = run(*confirm, root=stale)
+    assert not receipt.exists() and Path(archived["archived"]).read_bytes() == before
+    assert mf.read_bytes() == empty and stale_row()["state"] == "missing"
+    run(*confirm, root=stale, error="conflict")
+    for edition in ["standard", "full"]:
+        write(receipt, prior)
+        result = run("install", "--edition", edition, "--expect", stale_row()["revision"], root=stale)
+        assert result["edition"] == edition and Path(result["backup"]).read_bytes() == empty
+        assert stale_row()["state"] == "registered"
+        run(*confirm, root=stale, error="conflict")
+        assert json.loads(mf.read_bytes())["dependencies"]["other"] == "1.2.3"
+        mf.write_bytes(empty)
+    print("PASS stale local record detection, review guards, archive and both reinstall paths")

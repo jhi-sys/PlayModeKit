@@ -270,6 +270,8 @@ docs/images/manager-en.png
 docs/images/manager-ko.png
 docs/images/rave-hero.svg
 docs/images/rave-icon.svg
+docs/images/recovery-en.png
+docs/images/recovery-ko.png
 docs/results/comparison.json
 docs/results/failure-1.4.0.png
 docs/results/failure.png
@@ -277,6 +279,7 @@ docs/results/full-1.3.0.json
 docs/results/full-1.4.0.json
 docs/results/full-1.5.0.json
 docs/results/full-1.6.0.json
+docs/results/full-1.6.1.json
 docs/results/full.json
 docs/results/performance-1.5.0.json
 docs/results/profile.json
@@ -284,6 +287,7 @@ docs/results/standard-1.3.0.json
 docs/results/standard-1.4.0.json
 docs/results/standard-1.5.0.json
 docs/results/standard-1.6.0.json
+docs/results/standard-1.6.1.json
 docs/results/standard.json
 docs/runtime.md
 docs/setup.en.md

@@ -307,7 +307,8 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     if team && let Some(root) = project {
         let uri = crate::team::url();
         let observed = inspect(root);
-        if expected.as_ref().is_some_and(|e| *e != review(&observed)) {
+        if observed["source"] == "upm" && expected.as_ref().is_some_and(|e| *e != review(&observed))
+        {
             return Err(conflict(
                 "Project changed. Review the new manifest before team setup.",
             ));
@@ -328,7 +329,9 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     if let Some(p) = project.as_ref() {
         if let Some(expected) = expected {
             let current = inspect(&p.root);
-            if current["revision"] != p.revision() || expected != review(&current) {
+            if current["revision"] != p.revision()
+                || expected != p.stale_revision().unwrap_or_else(|| review(&current))
+            {
                 return Err(conflict(
                     "The manifest or package changed. Refresh the project and review the new version.",
                 ));

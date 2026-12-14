@@ -5,15 +5,15 @@
 <p align="center">
   <strong>Rust-powered Automation, Verification &amp; Editing</strong><br>
   <strong>한국어</strong> · <a href="README.en.md">English</a> &nbsp; / &nbsp;
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-Setup.exe"><strong>Windows 설치 파일 ↓</strong></a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.0">v1.6.0</a> · <a href="LICENSE">MIT</a>
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.1/RAVE-Setup.exe"><strong>Windows 설치 파일 ↓</strong></a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.1">v1.6.1</a> · <a href="LICENSE">MIT</a>
 </p>
 
 **RAVE**는 Codex CLI에서 Unity 씬을 편집하고 변경한 동작을 Play Mode에서 검증하는 Windows용 도구입니다. 입력 뒤에 어떤 이벤트가 언제 발생했는지, 실제 게임 상태가 어떻게 달라졌는지 검사할 수 있습니다.
 
 > `$rave 지금 플레이 중인 게임을 10초간 관찰해 줘. 새 예외가 생기면 첫 번째 예외의 스택을 보여 줘. 끝나도 게임은 계속 실행해 둬.`
 
-**PlayModeKit이 RAVE로 바뀌었습니다.** v1.6.0부터 `rave.exe`와 `$rave`를 사용합니다. 기존 사용자는 [한 번 설치하고 프로젝트별로 업데이트](docs/setup.md#기존-프로젝트-업데이트)하세요. 기존 프로젝트는 업데이트할 때까지 이전 패키지를 유지합니다.
+**v1.6.1**에서 [패키지 없이 남은 설치 기록](docs/setup.md#패키지-없이-남은-설치-기록)을 복구할 수 있습니다. Unity에서 브리지를 제거했다면 관리자를 열고 재설치하거나 기록만 정리하세요. PlayModeKit 사용자는 [RAVE로 이전](docs/setup.md#기존-프로젝트-업데이트)할 수 있습니다.
 
 [빠른 시작](#빠른-시작) · [동작 검증](#동작-검증) · [성능](#성능) · [다른 도구와 비교](#다른-도구와-비교) · [문서](#문서)
 
@@ -21,7 +21,7 @@
 
 **Windows x64**에서 Rust, Python, Node.js 설치 없이 실행됩니다. Unity 패키지의 선언된 최소 버전은 2022.3이며, 실제 검증은 6000.6.10f1에서 진행했습니다.
 
-1. **사용자 계정에 한 번 설치합니다.** [RAVE-Setup.exe](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-Setup.exe)를 열고 **한국어 → 설치 시작**을 선택하세요. Codex 스킬과 시작 메뉴 바로가기가 기본 선택됩니다. 설치 파일은 서명되지 않았으므로 실행 전에 [SHA-256 확인 방법](docs/setup.md#요구-사항)을 참고하세요.
+1. **사용자 계정에 한 번 설치합니다.** [RAVE-Setup.exe](https://github.com/jhi-sys/RAVE/releases/download/v1.6.1/RAVE-Setup.exe)를 열고 **한국어 → 설치 시작**을 선택하세요. Codex 스킬과 시작 메뉴 바로가기가 기본 선택됩니다. 설치 파일은 서명되지 않았으므로 실행 전에 [SHA-256 확인 방법](docs/setup.md#요구-사항)을 참고하세요.
 2. **프로젝트마다 브리지를 연결합니다.** 작업을 저장하고 대상 프로젝트를 닫으세요. 시작 메뉴에서 **RAVE**를 열고 `/`로 프로젝트를 찾거나 **프로젝트 추가**에 폴더를 끌어놓으세요. **브리지 설치 → 개인 프로젝트 (Standard) → 적용**을 선택합니다. 팀에서 공유할 프로젝트라면 [Git 설치](docs/setup.md#팀-프로젝트와-포터블-설치)를 사용하세요.
 3. **연결을 확인합니다.** **Unity 열고 연결 확인**을 선택하고 컴파일이 끝날 때까지 기다리세요. 에디터에서 **Tools → RAVE → Check connection**을 실행해 프로젝트 경로와 에디터 PID가 맞는지 확인합니다.
 
@@ -63,7 +63,7 @@ $u = "$env:LOCALAPPDATA\Programs\RAVE\rave.exe"
 
 **Standard**는 씬 편집, 테스트, 런타임 검증을 지원합니다. **Full**은 신뢰하는 C# 코드를 에디터에서 직접 실행할 때 선택하세요.
 
-[기존 버전 업데이트](docs/setup.md#기존-프로젝트-업데이트) · [제거 및 복원](docs/setup.md#중지와-제거) · [Standard ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-Full-win-x64.zip)
+[기존 버전 업데이트](docs/setup.md#기존-프로젝트-업데이트) · [제거 및 복원](docs/setup.md#중지와-제거) · [Standard ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.6.1/RAVE-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.6.1/RAVE-Full-win-x64.zip)
 
 </details>
 
@@ -83,7 +83,7 @@ $u = "$env:LOCALAPPDATA\Programs\RAVE\rave.exe"
 
 ## 성능
 
-**RAVE v1.6.0**에서 에디터 상태 조회에 걸린 시간의 중앙값은 [Standard](docs/results/standard-1.6.0.json)에서 **10.00 ms**, [Full](docs/results/full-1.6.0.json)에서 **9.82 ms**였습니다. 같은 테스트 씬에서 각각 CLI를 30번 실행했습니다. 두 에디션의 속도 차이를 판단하기 위한 비교 실험은 아닙니다.
+**RAVE v1.6.1**에서 에디터 상태 조회에 걸린 시간의 중앙값은 [Standard](docs/results/standard-1.6.1.json)에서 **9.12 ms**, [Full](docs/results/full-1.6.1.json)에서 **9.82 ms**였습니다. 같은 테스트 씬에서 각각 CLI를 30번 실행했습니다. 두 에디션의 속도 차이를 판단하기 위한 비교 실험은 아닙니다.
 
 아래 표는 이전 PlayModeKit 두 버전에서 측정한 값입니다. Windows x64에서 Standard 에디션과 별도 테스트 씬, 합성 에셋을 사용했습니다. 캐시가 있는 역참조 조회의 중앙값은 **약 87%** 줄었습니다.
 
@@ -95,7 +95,7 @@ $u = "$env:LOCALAPPDATA\Programs\RAVE\rave.exe"
 
 표는 중앙값입니다. GC는 스트리밍을 끄고, `batch`는 같은 v1.5.0 브리지에 두 버전의 CLI를 연결해 측정했습니다. 고빈도 전송은 프레임 지연을 늘릴 수 있습니다. 에셋 최초 색인과 실제 게임의 FPS는 위 수치로 추정할 수 없습니다.
 
-[측정 조건과 한계](docs/verification.md) · [원자료](docs/results/performance-1.5.0.json) · [Standard 검사 67개](docs/results/standard-1.6.0.json) · [Full 검사 63개](docs/results/full-1.6.0.json)
+[측정 조건과 한계](docs/verification.md) · [원자료](docs/results/performance-1.5.0.json) · [Standard 검사 67개](docs/results/standard-1.6.1.json) · [Full 검사 63개](docs/results/full-1.6.1.json)
 
 ## 다른 도구와 비교
 

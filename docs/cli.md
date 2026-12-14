@@ -63,6 +63,13 @@ $project = 'D:\Game'
 
 `--replace`는 기존 로컬 `file:` 경로를 전환할 때 사용합니다. Git, 레지스트리, 내장 패키지는 Unity에서 직접 관리하세요. 로컬 경로가 저장되는 `Packages/manifest.json`을 팀에 공유하기 전 [기본판 Git 버전 고정](setup.md#팀-프로젝트와-포터블-설치)을 검토하세요.
 
+### 패키지가 이미 빠진 프로젝트
+
+`projects --discover`의 `state`가 `stale_record`이면 로컬 설치 기록만 남았습니다. `recordedProduct`, `recordedEdition`, `recordedVersion`은 과거 설치 정보입니다. Unity를 닫고 [관리자 복구](setup.md#패키지-없이-남은-설치-기록)를 사용하세요. CLI에서는 아래 두 작업 중 하나를 선택합니다.
+
+- 다시 연결하려면 `& $u --project $project install --edition standard --expect $revision`을 사용합니다. `$revision`에는 해당 프로젝트의 최신 `revision`을 넣으세요.
+- 제거 상태를 유지하려면 `& $u --project $project uninstall --forget --dry-run`의 경로와 버전을 확인한 뒤 `& $u --project $project uninstall --forget --confirm $planId`로 방금 확인한 `planId`를 전달하세요. 명령은 관리 기록만 보관합니다.
+
 ### 제거와 복원
 
 프로젝트를 저장하고 닫으세요. 미리보기의 대상과 `remove`, `references`를 검토한 뒤 다음 명령을 따로 실행합니다.

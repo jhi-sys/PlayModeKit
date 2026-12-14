@@ -221,6 +221,13 @@ impl Ui {
     fn version(&self, row: &Value) -> (String, Tone) {
         let ver = &row["version"];
         let s = text(&row["state"]);
+        if s == "stale_record" {
+            return (
+                self.t("패키지 없음 · 기록 남음", "Missing · record kept")
+                    .into(),
+                Gold,
+            );
+        }
         if s == "external" {
             let origin = match (text(&row["source"]), text(&row["upmSource"])) {
                 ("embedded", _) => "Embedded",
@@ -335,9 +342,18 @@ impl Ui {
         }
     }
 
-    fn install_project(&self, root: &Path, p: &Value, system: &Value, update: bool) -> Result<()> {
+    fn install_project(
+        &self,
+        root: &Path,
+        p: &Value,
+        system: &Value,
+        update: bool,
+        reinstall: Option<&str>,
+    ) -> Result<()> {
         let old = &p["edition"];
-        let edition = if update {
+        let edition = if let Some(selected) = reinstall {
+            selected
+        } else if update {
             text(old)
         } else {
             let fresh = p["source"].is_null();
@@ -404,7 +420,9 @@ impl Ui {
             };
             kinds[index]
         };
-        let action = if update {
+        let action = if reinstall.is_some() {
+            self.t("다시 설치", "Reinstall")
+        } else if update {
             self.t("업데이트", "Update")
         } else {
             self.t("적용", "Apply")
@@ -415,7 +433,19 @@ impl Ui {
         } else {
             String::new()
         };
-        let msg = if edition == "git" {
+        let msg = if reinstall.is_some() {
+            let warning = if edition == FULL {
+                self.t(
+                    "\nFull은 에디터에서 C# 코드를 실행할 수 있습니다. 신뢰하는 코드만 사용하세요.",
+                    "\nFull can execute C# in the Editor. Only run trusted code.",
+                )
+            } else {
+                ""
+            };
+            format!("{}\n{to} {VERSION}\n\n{}{warning}",root.display(),
+                self.t("현재 manifest를 백업하고 이 PC의 로컬 경로로 다시 연결합니다. 팀 저장소에 이 경로를 커밋하지 마세요.",
+                "Back up the current manifest and reconnect using a local path. Keep this path out of team commits."))
+        } else if edition == "git" {
             format!("{}\nStandard  {VERSION}  ·  Git\n{}\n\n{}",root.display(),team::url(),
                 self.t("manifest에 공유 주소를 기록합니다. Unity에서 Git으로 내려받은 후 연결을 확인하세요.",
                 "Write the shared URL to the manifest. Let Unity fetch it with Git, then check the connection."))
@@ -514,10 +544,54 @@ impl Ui {
         Ok(())
     }
 
+    fn forget_record(&self, root: &Path, p: &Value) -> Result<()> {
+        let preview = call(
+            &self.cli,
+            Some(root),
+            &["uninstall", "--forget", "--dry-run"],
+        )?;
+        if preview["scope"] != "record"
+            || preview["revision"] != p["revision"]
+            || !preview["planId"].is_string()
+        {
+            return Err(self
+                .t(
+                    "기록이 바뀌었습니다. 새로고침하세요.",
+                    "Record changed. Refresh and review.",
+                )
+                .into());
+        }
+        let title = self.t("이전 설치 기록만 정리", "Archive old record");
+        let msg=format!("{}\n{} {}\n\n{}",root.display(),kind(&preview["edition"]),text(&preview["version"]),
+            self.t("이전 기록을 보관 폴더로 옮깁니다. 프로젝트, 설치 파일, 백업은 그대로 둡니다.",
+            "Move the old record to the archive. Project files, installed tools and backups stay in place."));
+        if self.yes(title, &msg, self.t("기록 정리", "Archive")) {
+            let result = call(
+                &self.cli,
+                Some(root),
+                &[
+                    "uninstall",
+                    "--forget",
+                    "--confirm",
+                    text(&preview["planId"]),
+                ],
+            )?;
+            self.show(&format!(
+                "{}\n{}",
+                self.t("이전 기록을 보관했습니다.", "Old record archived."),
+                text(&result["archived"])
+            ));
+        }
+        Ok(())
+    }
+
     fn project(&self, root: &Path, exe: &Path, bundle: Option<&Bundle>) -> Result<()> {
         enum Action {
             Setup,
             Register,
+            Reinstall(&'static str),
+            Forget,
+            Details,
             Install,
             Update,
             Restore,
@@ -574,6 +648,20 @@ impl Ui {
                     if registered { Mint } else { Gold },
                 ));
             }
+            let stale = p["state"] == "stale_record";
+            if stale {
+                let product = p["recordedProduct"]
+                    .as_str()
+                    .unwrap_or(self.t("로컬", "Local"));
+                s.row(Row::new(self.t("이전 설치", "Previous")).tag(
+                    format!(
+                        "{product}  {} {}",
+                        kind(&p["recordedEdition"]),
+                        text(&p["recordedVersion"])
+                    ),
+                    Gold,
+                ));
+            }
             s.body = root.display().to_string();
             let mut actions = Vec::new();
             let mut add = |action, label: &str, tag: &str, tone| {
@@ -621,6 +709,9 @@ impl Ui {
                     "패키지 변경 전 Unity에서 저장하고 프로젝트를 닫은 다음 R을 누르세요.",
                     "To change the package, save and close the project, then press R.",
                 )
+            } else if stale {
+                self.t("다시 연결하려면 브리지를 설치하세요. 제거 상태를 유지하려면 기록만 정리하세요.",
+                    "Reinstall to reconnect, or archive the record to keep the bridge removed.")
             } else if local && !avail {
                 self.t(
                     "같은 에디션을 설치하려면 새 Setup을 실행하세요.",
@@ -648,7 +739,34 @@ impl Ui {
                     Gold,
                 );
             }
-            if ready && !blocked && closed && !local {
+            if stale {
+                if ready && closed {
+                    for (id, label, tone) in [
+                        (
+                            STD,
+                            self.t("브리지 다시 설치 · Standard", "Reinstall Standard"),
+                            Mint,
+                        ),
+                        (
+                            FULL,
+                            self.t("브리지 다시 설치 · Full", "Reinstall Full"),
+                            Gold,
+                        ),
+                    ] {
+                        if sys["editions"][id] == VERSION {
+                            add(Reinstall(id), label, VERSION, tone);
+                        }
+                    }
+                    add(
+                        Forget,
+                        self.t("이전 설치 기록만 정리", "Archive old record"),
+                        "",
+                        Dim,
+                    );
+                }
+                add(Details, self.t("상세 진단", "Show details"), "", Iris);
+            }
+            if ready && !blocked && closed && !local && !stale {
                 add(
                     Install,
                     self.t("브리지 설치", "Install bridge"),
@@ -748,8 +866,17 @@ impl Ui {
             };
             let result = match actions[index] {
                 Setup => self.setup(exe, bundle, sys).map(|_| ()),
-                Update => self.install_project(root, p, sys, true),
-                Install => self.install_project(root, p, sys, false),
+                Update => self.install_project(root, p, sys, true, None),
+                Install => self.install_project(root, p, sys, false, None),
+                Reinstall(id) => self.install_project(root, p, sys, false, Some(id)),
+                Forget => self.forget_record(root, p),
+                Details => {
+                    self.show(&format!("{}\n{} {}\n\n{}",root.display(),
+                        kind(&p["recordedEdition"]),text(&p["recordedVersion"]),
+                        self.t("Packages/manifest.json에 dev.unitypilot.bridge 항목이 없습니다. 이전 로컬 설치 기록만 남았습니다.\n\nUnity를 닫은 뒤 Standard 또는 Full을 다시 설치할 수 있습니다. 팀 Git 설치는 기록 정리 후 브리지 설치에서 선택하세요.",
+                        "Packages/manifest.json has no dev.unitypilot.bridge entry. Only the old local registration remains.\n\nClose Unity before reinstalling Standard or Full. For a team Git install, archive the record first, then choose Install bridge.")));
+                    Ok(())
+                }
                 Register => self.register(root, p),
                 Restore => self.uninstall(root, true),
                 Remove => self.uninstall(root, false),

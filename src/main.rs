@@ -175,6 +175,7 @@ rave [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   uninstall --global (--dry-run | --confirm PLAN_ID)
   --project ROOT uninstall --dry-run [--backups] [--adopt] [--restore]
   --project ROOT uninstall --confirm PLAN_ID [--backups] [--adopt] [--restore]
+  --project ROOT uninstall --forget (--dry-run | --confirm PLAN_ID)   archive a stale record only
   --project ROOT uninstall --verify
   projects --installed | projects --discover | health [--check]
   --project ROOT install --update     upgrade a local bridge and keep its edition

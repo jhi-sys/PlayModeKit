@@ -2,6 +2,12 @@
 
 Windows x64, Unity 6000.6.10f1, Rust 1.100.1 MSVC, CPU/GPU 카운터를 제공하는 D3D11 에디터를 사용했습니다. 사용자 게임과 분리된 작은 씬에 카메라, 큐브, 입력을 받는 컴포넌트와 uGUI 버튼을 넣었습니다.
 
+## RAVE v1.6.1 검증 결과
+
+- [Standard 67개](results/standard-1.6.1.json), [Full 63개](results/full-1.6.1.json), Rust 테스트 15개가 통과했습니다. 상태 조회는 각 에디션에서 30회 실행한 결과입니다.
+- `tests/updates.py`에서 브리지만 빠진 프로젝트를 재현했습니다. 두 에디션의 재설치, 원래 manifest 백업, 관리 기록 보관을 검사했습니다. 열린 프로젝트, 등록 정보 불일치, 확인 후 파일 변경, 임베디드 패키지에 대해서는 복구가 차단되는지 확인했습니다.
+- `tests/terminal.py`에서 키보드로 상세 진단, 취소, 재설치, 기록 보관을 실행했습니다. 기록만 정리한 뒤 manifest가 원본과 일치했습니다.
+
 ## RAVE v1.6.0 검증 결과
 
 | 검사 | 결과 | 확인한 내용 |
@@ -145,6 +151,6 @@ python tests/e2e.py --unity $editor --full
 
 `tests/lifecycle.py`는 `.build/ab-*`에 새 프로젝트 두 개를 만듭니다. 자동 제거 검사는 기본 Unity Hub 위치의 6000.6.10f1을 사용합니다. 에디터 없이 설치만 검증하려면 `python tests/lifecycle.py`를 실행하세요.
 
-`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.6.0`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
+`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.6.1`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
 
 프로파일을 다시 측정하려면 기본판 테스트 프로젝트를 Unity로 연 뒤 테스트 씬을 활성화하고 Edit Mode에서 `python tests/measure.py`를 실행합니다. 결과는 `.build/project-artifacts` 아래에 생성됩니다. GUI 장치가 없는 에디터는 첫 Play 전환에서 그래픽 오류를 기록할 수 있어 D3D11을 사용했습니다. 개발용 플레이어의 `--headless` 검사는 별도로 통과했습니다.

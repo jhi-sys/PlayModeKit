@@ -5,15 +5,15 @@
 <p align="center">
   <strong>Rust-powered Automation, Verification &amp; Editing</strong><br>
   <a href="README.md">한국어</a> · <strong>English</strong> &nbsp; / &nbsp;
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-Setup.exe"><strong>Download for Windows ↓</strong></a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.0">v1.6.0</a> · <a href="LICENSE">MIT</a>
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.1/RAVE-Setup.exe"><strong>Download for Windows ↓</strong></a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.1">v1.6.1</a> · <a href="LICENSE">MIT</a>
 </p>
 
 **RAVE** lets Codex CLI edit a scene in the Unity Editor and test the change in Play Mode. Check which event fired after an input, how long it took, and whether the game state changed as expected.
 
 > `$rave Watch my current Play Mode session for 10 seconds. Show the stack trace for the first new exception, if any. Leave the game running.`
 
-**PlayModeKit is now RAVE.** Starting with v1.6.0, use `rave.exe` and `$rave`. If you already use PlayModeKit, [install RAVE once and upgrade each project](docs/setup.en.md#upgrading-an-existing-project) when ready. Each project keeps its existing package until you update it.
+**v1.6.1** adds [recovery for a missing bridge](docs/setup.en.md#missing-bridge-and-an-old-record). If you removed the package in Unity, reinstall it or archive the old record in the manager. [Migrating from PlayModeKit?](docs/setup.en.md#upgrading-an-existing-project)
 
 [Quick start](#quick-start) · [Gameplay checks](#gameplay-checks) · [Performance](#performance) · [Compare tools](#compare-tools) · [Docs](#docs)
 
@@ -21,7 +21,7 @@
 
 **Windows x64.** The binaries run without Rust, Python or Node.js. The package declares Unity Editor 2022.3 as its minimum. We tested on 6000.6.10f1.
 
-1. **Install once per user.** Open [RAVE-Setup.exe](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-Setup.exe) and choose **English → Install for this user**. The Codex skill and Start menu shortcut are selected by default. Setup is unsigned. [Check its SHA-256](docs/setup.en.md) before running it.
+1. **Install once per user.** Open [RAVE-Setup.exe](https://github.com/jhi-sys/RAVE/releases/download/v1.6.1/RAVE-Setup.exe) and choose **English → Install for this user**. The Codex skill and Start menu shortcut are selected by default. Setup is unsigned. [Check its SHA-256](docs/setup.en.md) before running it.
 2. **Connect each project.** Save your work and close the target project. Open **RAVE** from Start. Press `/` to search or drop a folder into **Add project**. Choose **Install bridge → Personal project (Standard) → Apply**. For shared projects use the [Git setup](docs/setup.en.md#shared-projects-and-portable-installs).
 3. **Verify the connection.** Choose **Open Unity and check**. After compilation, open **Tools → RAVE → Check connection** in the Editor. Confirm the project path and Editor PID.
 
@@ -63,7 +63,7 @@ Project names and paths in this example are illustrative.
 
 **Standard** covers editing, tests and runtime checks. Choose **Full** only when you need to run trusted C# snippets in the Editor.
 
-[Upgrade](docs/setup.en.md#upgrading-an-existing-project) · [Remove or restore](docs/setup.en.md#remove-or-restore) · [Standard ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.6.0/RAVE-Full-win-x64.zip)
+[Upgrade](docs/setup.en.md#upgrading-an-existing-project) · [Remove or restore](docs/setup.en.md#remove-or-restore) · [Standard ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.6.1/RAVE-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.6.1/RAVE-Full-win-x64.zip)
 
 </details>
 
@@ -83,7 +83,7 @@ Use `--stream` to report the outcome of a check separately from missing events. 
 
 ## Performance
 
-**RAVE v1.6.0** returned Editor status in a median **10.00 ms** on [Standard](docs/results/standard-1.6.0.json) and **9.82 ms** on [Full](docs/results/full-1.6.0.json). Each run launched the CLI 30 times against the same fixture. These runs do not establish a speed difference between editions.
+**RAVE v1.6.1** returned Editor status in a median **9.12 ms** on [Standard](docs/results/standard-1.6.1.json) and **9.82 ms** on [Full](docs/results/full-1.6.1.json). Each run launched the CLI 30 times against the same fixture. These runs do not establish a speed difference between editions.
 
 The table below compares two earlier PlayModeKit versions. We measured medians on Windows x64 using Standard, an isolated test scene and synthetic assets. The cached reverse lookup took **about 87% less time**.
 
@@ -95,7 +95,7 @@ The table below compares two earlier PlayModeKit versions. We measured medians o
 
 Streaming was off for the GC test. Both versions of the CLI used the same v1.5.0 bridge for `batch`. High-frequency streaming can increase frame time. These measurements exclude first-time indexing and do not predict game FPS.
 
-[Test conditions and data](docs/results/performance-1.5.0.json) · [67 Standard checks](docs/results/standard-1.6.0.json) · [63 Full checks](docs/results/full-1.6.0.json) · [Reproduction notes in Korean](docs/verification.md)
+[Test conditions and data](docs/results/performance-1.5.0.json) · [67 Standard checks](docs/results/standard-1.6.1.json) · [63 Full checks](docs/results/full-1.6.1.json) · [Reproduction notes in Korean](docs/verification.md)
 
 ## Compare tools
 

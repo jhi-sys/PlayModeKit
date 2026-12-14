@@ -255,6 +255,24 @@ impl Project {
             record,
         })
     }
+    // Only a confirmed, previously local dependency can be recovered here.
+    // Project::open already checks the manifest, embedded packages and identity.
+    pub fn stale_revision(&self) -> Option<String> {
+        let r = &self.record;
+        if self.uri.is_some()
+            || r["path"] != display(&self.root)
+            || !r["external"].is_null() && r["external"] != false
+            || !matches!(r["edition"].as_str(), Some("standard" | "full"))
+            || r["uri"].as_str()?.strip_prefix("file:")?.trim().is_empty()
+            || semver::Version::parse(r["version"].as_str()?).is_err()
+            || r.get("pending").is_some()
+            || read_json(&receipt(&self.root).ok()?).ok()? != *r
+        {
+            return None;
+        }
+        // Bind both the missing dependency and the prior record to the review.
+        Some(hash(json!(["recover", self.revision(), r]).to_string()))
+    }
     pub fn closed(&self) -> Res<()> {
         if self
             .root
@@ -480,12 +498,21 @@ fn describe(path: &Path) -> Res<Option<Value>> {
         return Err(conflict("Invalid project receipt identity"));
     }
     let actual = read_json(&manifest(root)).ok();
+    let stale = actual
+        .as_ref()
+        .filter(|a| a["dependencies"].is_object() && a["dependencies"].get(PACKAGE).is_none())
+        .filter(|_| record["uri"].is_string())
+        .and_then(|_| Project::open(root).ok())
+        .filter(|p| p.record == record)
+        .and_then(|p| p.stale_revision());
     let mut state = if record.get("pending").is_some() {
         "interrupted"
     } else if actual.is_none() {
         "unresolved"
     } else if root.join(REL).exists() || (record["external"] == true && record["uri"].is_string()) {
         "external"
+    } else if stale.is_some() {
+        "stale_record"
     } else if actual.as_ref().unwrap()["dependencies"][PACKAGE] != record["uri"] {
         "changed"
     } else if record["uri"].is_null() {
@@ -511,9 +538,27 @@ fn describe(path: &Path) -> Res<Option<Value>> {
             }
         };
     }
-    Ok(Some(
-        json!({"path":record["path"],"state":state,"lastCheckUnixMs":record["lastCheckUnixMs"],"version":record["version"],"edition":record["edition"],"local":install::diagnose(Some(root))}),
-    ))
+    let mut row = json!({"path":record["path"],"state":state,"lastCheckUnixMs":record["lastCheckUnixMs"],
+        "version":record["version"],"edition":record["edition"],"local":install::diagnose(Some(root))});
+    if let Some(id) = stale {
+        row["recoveryRevision"] = json!(id);
+        if let Some(pkg) = record["uri"]
+            .as_str()
+            .and_then(|s| install::local_package(root, s))
+            && let Some(product) =
+                global::PREVIOUS
+                    .iter()
+                    .chain([&global::CURRENT])
+                    .find(|product| {
+                        product
+                            .home()
+                            .is_ok_and(|h| pkg.starts_with(h.join("versions")))
+                    })
+        {
+            row["recordedProduct"] = json!(product.name);
+        }
+    }
+    Ok(Some(row))
 }
 pub fn list() -> Res<Value> {
     list_for(None)
@@ -737,6 +782,44 @@ fn verify_removal(root: &Path) -> Res<Value> {
     save(&receipt(root)?, &rec)?;
     Ok(json!({"state":"removed_verified","log":display(&log),"verified":true}))
 }
+// Keep the old receipt as a recovery copy outside the active project index.
+// No project files, tokens, package folders or manifest backups are removed.
+fn forget(p: &Project, confirm: Option<String>) -> Res<Value> {
+    let stale = p
+        .stale_revision()
+        .ok_or_else(|| conflict("No stale local package record. Refresh this project."))?;
+    let id = hash(format!("archive:{stale}"));
+    let Some(confirmed) = confirm else {
+        return Ok(
+            json!({"scope":"record","revision":stale,"project":display(&p.root),"version":p.record["version"],
+            "edition":p.record["edition"],"manifestChanged":false,"remove":[],"canRemove":true,"planId":id}),
+        );
+    };
+    if confirmed != id {
+        return Err(conflict(
+            "The record or project changed. Review a new preview.",
+        ));
+    }
+    let path = receipt(&p.root)?;
+    let archived =
+        state()?
+            .join("retired")
+            .join(format!("{}-{}.json", key(&p.root), install::stamp()));
+    guard(&archived)?;
+    fs::create_dir_all(archived.parent().unwrap()).map_err(ioerr)?;
+    let current = Project::open(&p.root)?;
+    current.closed()?;
+    if current.stale_revision().as_ref() != Some(&stale) || archived.try_exists().map_err(ioerr)? {
+        return Err(conflict(
+            "The record or project changed. Refresh this project.",
+        ));
+    }
+    fs::rename(path, &archived).map_err(ioerr)?;
+    Ok(
+        json!({"scope":"record","changed":true,"manifestChanged":false,"archived":display(&archived)}),
+    )
+}
+
 pub fn uninstall(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     if a == ["--verify"] {
         return verify_removal(project.ok_or_else(|| usage("Specify --project ROOT"))?);
@@ -745,9 +828,15 @@ pub fn uninstall(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     let purge = flag(&mut a, "--backups");
     let restore = flag(&mut a, "--restore");
     let adopt = flag(&mut a, "--adopt");
+    let forget_only = flag(&mut a, "--forget");
     let global = flag(&mut a, "--global");
     let confirm = take(&mut a, "--confirm")?;
     end(&a)?;
+    if forget_only && (global || purge || restore || adopt) {
+        return Err(usage(
+            "--forget only archives a missing local bridge record. Use it alone with --dry-run or --confirm.",
+        ));
+    }
     if dry == confirm.is_some() {
         return Err(usage("Use --dry-run or --confirm PLAN_ID"));
     }
@@ -761,6 +850,9 @@ pub fn uninstall(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     let _lock = if dry { None } else { Some(exclusive()?) };
     let p = Project::open(root)?;
     p.closed()?;
+    if forget_only {
+        return forget(&p, confirm);
+    }
     let detached = p.uri.is_none();
     let owned = p.record["external"] != true
         && p.record["path"] == display(root)

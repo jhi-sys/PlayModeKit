@@ -40,7 +40,7 @@ pub(crate) const PREVIOUS: [Product; 2] = [
 ];
 
 impl Product {
-    fn home(&self) -> Res<PathBuf> {
+    pub(crate) fn home(&self) -> Res<PathBuf> {
         Ok(local()?.join("Programs").join(self.name))
     }
     fn index(&self) -> Res<PathBuf> {

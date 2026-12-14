@@ -324,6 +324,7 @@ pub fn scan(explicit: Option<&Path>) -> Res<Value> {
         let unregistered = local && record["state"] != "registered";
         let mismatch = live["online"] == true && package_mismatch(&info, &live);
         let upgrade = local && target == Some(VERSION) && newer(VERSION, version);
+        let stale = record["state"] == "stale_record" && info["bridge"] == "missing";
         let issue = match info["source"].as_str() {
             _ if record["state"] == "invalid_record" => "invalid_record",
             _ if record["state"] == "unresolved" => "unresolved",
@@ -331,6 +332,7 @@ pub fn scan(explicit: Option<&Path>) -> Res<Value> {
             _ if info["bridge"] == "broken_path" || info["bridge"] == "manifest_unavailable" => {
                 "broken"
             }
+            _ if record["state"] == "stale_record" && !stale => "changed",
             _ if mismatch => "reload",
             _ if upgrade => "update",
             _ if local && Version::parse(version).is_err() => "unknown",
@@ -352,7 +354,10 @@ pub fn scan(explicit: Option<&Path>) -> Res<Value> {
             "requestedVersion":info["requestedVersion"],"resolvedCommit":info["resolvedCommit"],"upmSource":info["upmSource"],
             "targetVersion":target,"updateAvailable":upgrade,"open":open,"online":live["online"]==true,
             "runningVersion":live["bridgeVersion"],"runningEdition":live["edition"],"pid":live["pid"],
-            "mismatch":mismatch,"revision":install::review(&info),"lastCheckUnixMs":record["lastCheckUnixMs"],
+            "mismatch":mismatch,"revision":if stale {record["recoveryRevision"].clone()} else {json!(install::review(&info))},
+            "recordedVersion":if stale {&record["version"]} else {&Value::Null},
+            "recordedEdition":if stale {&record["edition"]} else {&Value::Null},
+            "recordedProduct":record["recordedProduct"],"lastCheckUnixMs":record["lastCheckUnixMs"],
             "previousVersion":prior.as_ref().map(|v|&v["previousVersion"]),
             "previousEdition":prior.as_ref().map(|v|&v["previousEdition"])
         }));
