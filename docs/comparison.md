@@ -1,5 +1,37 @@
 # RAVE, 공식 Unity MCP, isuzu UnityMCP 비교
 
+[README](../README.md) · [English](comparison.en.md) · [원본 표본](results/reads-1.6.2.json) · [실험 재현](../tests/compare/README.md)
+
+## RAVE 1.6.2와 연결된 MCP 두 가지
+
+Codex가 씬 경로를 이미 알고 있을 때, 64개 오브젝트의 로컬 X 좌표를 모두 가져오는 시간을 쟀습니다. 같은 에디터에서 재생 상태도 한 번씩 확인했습니다. 아래 수치는 각각 12회와 30회의 중앙값입니다.
+
+| 측정 경로 | 좌표 64개 | 재생 상태 1회 |
+|---|---:|---:|
+| RAVE Standard 1.6.2 · CLI | **18.572 ms** | 12.795 ms |
+| isuzu UnityMCP 4.4.2 · HTTP | 43.174 ms | **0.766 ms** |
+| Unity CLI 1.3.0 · MCP 표준 입출력 · Pipeline 1.1.0 | 7,002.601 ms | 3.727 ms |
+
+좌표 64개를 읽을 때 RAVE는 isuzu보다 24.602 ms(57.0%) 짧게 걸렸습니다. 반대로 상태를 한 번만 확인하면 프로세스가 이미 떠 있는 두 MCP 경로가 빨랐습니다. 단순 조회가 대부분인 팀은 이 결과만으로 도구를 바꿀 이유가 적습니다.
+
+### 같은 작업을 어떻게 요청했나요?
+
+- **RAVE**는 매번 새 프로세스를 시작해 `batch -`로 `inspect_read` 64건을 보냈습니다. CLI 호출 1회 안에서도 브리지는 읽기를 최대 32건씩 나눠 처리합니다. 상태 조회는 `status`를 사용했습니다.
+- **isuzu**는 연결된 HTTP MCP에서 같은 `inspect_read`를 64회 순차 호출했습니다. 두 도구 모두 `Transform.m_LocalPosition.x`를 요청했습니다. 상태 조회는 `play_mode_status`입니다.
+- **공식 Unity MCP**는 `job_batch` 1회에 `component get_properties` 64건을 담았습니다. 트랜잭션을 끄고 `result-fields`로 `m_LocalPosition`만 반환하게 했습니다. Transform 속성을 조회해 위치 벡터 전체를 반환하므로 스칼라 하나를 읽는 앞의 두 경로와 처리량이 다릅니다. 상태 조회는 `editor_status`입니다.
+
+### 측정 범위
+
+Windows x64 PC 한 대, Unity 6000.6.10f1, D3D11 배치 모드의 같은 Edit Mode 씬을 사용했습니다. 경로는 `/Probe0`부터 `/Probe63`까지입니다. 각 작업에서 도구별로 두 번 예열하고 여섯 가지 순서를 순환했습니다. 매회 좌표 64개가 1부터 64까지 순서대로 일치하는지 검증했습니다.
+
+Python에서 요청을 시작해 응답을 해석하고 값을 꺼낼 때까지 측정했습니다. RAVE는 실행과 종료가 포함되며 MCP는 연결과 초기화를 미리 마쳤습니다. 호출 수는 외부 명령 또는 MCP 도구 호출 기준입니다. 병렬 호출, 별도 C# 스크립트, 모델의 추론 시간과 토큰 사용량은 측정하지 않았습니다. 이 수치로 MCP 프로토콜 자체의 속도나 프로젝트 전체 작업 시간을 비교할 수는 없습니다.
+
+[플레이 검증 사례](verification.md#이동-입력-중복-재현) · [씬 변경 비교](cli.md#씬-변경-비교) · [검사 코드](../tests/compare/reads.py)
+
+---
+
+## 이전 버전 비교 · UnityPilot 1.2.0
+
 > 이 프로젝트는 UnityPilot과 PlayModeKit을 거쳐 RAVE로 이름을 바꿨습니다. 이 문서는 당시 버전의 측정값을 그대로 보존합니다. [현재 버전 검증](verification.md)
 
 [README](../README.md) · [English](comparison.en.md) · [전체 측정값](results/comparison.json) · [재현 방법](../tests/compare/README.md)

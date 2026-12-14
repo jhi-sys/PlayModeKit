@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>Edit Unity scenes with Codex and verify the fix in Play Mode.</strong>
+  <strong>Batch Unity edits and verify gameplay with Codex CLI.</strong>
 </p>
 <p align="center">
   <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/RAVE-Setup.exe"><strong>↓ Windows Setup</strong></a> ·
@@ -11,18 +11,19 @@
   <a href="README.md">한국어</a>
 </p>
 
-## One input, two moves?
+## When to choose RAVE over Unity MCP
 
-**RAVE** checks which events fired and how the game state changed after an action in Play Mode. We registered a movement handler twice in a [test scene](tests/fixture/PilotTarget.cs) and sent [one movement command](examples/probe.json) before and after the fix.
+**Read 64 local X coordinates in 18.57 ms.** In the same scene, RAVE took **57% less time** than a connected isuzu MCP client. Codex can request all 64 properties in a single CLI command.
 
-| Run | ΔX | Calls | Result |
-|---|---:|---:|---|
-| Before | +4 | 2 | **Fail** |
-| After | +2 | 1 | **Pass** |
+| Tool | Calls | Median |
+|---|---|---:|
+| **RAVE** | 1 batch | **18.57 ms** |
+| isuzu MCP | 64 reads | 43.17 ms |
+| Unity MCP | 1 batch | 7.00 s |
 
-Both runs had **zero console errors**. Both emitted `moved`. RAVE caught the duplicate by checking that the handler ran exactly once.
+Windows x64 · Unity 6000.6.10f1 · 12 trials. Official Unity MCP read Transform properties and returned position vectors. RAVE and isuzu read X only. Connected MCP clients were faster for a single status check. [Method and data](docs/comparison.en.md)
 
-[Reproduce the result](docs/verification.md#reproduce-the-double-input) · [Connect your own actions](skills/rave/references/runtime.md)
+On the next edit, Codex can request just the scene changes with `query --since` and [rerun the same Play Mode checks](docs/verification.md#reproduce-the-double-input). A failed check returns the failing step and actual values. No separate MCP server setup is required.
 
 ## Quick start
 
@@ -41,9 +42,7 @@ Leave the game running.
 
 ## Standard and Full
 
-**Standard** handles scene edits and Play Mode checks. Choose **Full** to run trusted C# snippets directly in the Editor. Neither edition requires a Rust, Node.js or Python install or a separate MCP server configuration.
-
-The CLI executable is **973 KiB**. A status query took [**9.55 ms** at the median](docs/results/standard-1.6.2.json) over 30 fresh Standard CLI launches on Windows x64 with Unity 6000.6.10f1.
+**Standard** handles scene edits and Play Mode checks. Choose **Full** to run trusted C# snippets directly in the Editor. Both include a 973 KiB Rust CLI and require no additional language runtime.
 
 [Setup and updates](docs/setup.en.md) · [Compare Unity MCP and isuzu UnityMCP](docs/comparison.en.md) · [Runtime checks](skills/rave/references/runtime.md) · [Codex skill](skills/rave/SKILL.md) · [AGENTS.md example](docs/setup.en.md#optional-project-instructions-for-agentsmd) · [Contribute](CONTRIBUTING.md)
 
