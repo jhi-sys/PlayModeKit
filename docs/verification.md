@@ -6,6 +6,22 @@ Windows x64, Unity 6000.6.10f1, Rust 1.100.1 MSVC, CPU/GPU 카운터를 제공�
 
 [Standard 67개](results/standard-1.6.2.json)와 [Full 63개](results/full-1.6.2.json), Rust 테스트 16개가 통과했습니다. Standard에서는 Windows 개발 빌드와 배포 빌드도 검사했습니다. 에디터가 열린 상태에서 각 에디션의 CLI를 30회 새로 실행해 `status`를 측정했습니다. 중앙값은 Standard 9.552 ms, Full 10.359 ms였습니다. `rave.exe`는 996,352바이트이며 설치 관리자와 브리지는 별도입니다.
 
+### RAVE 편집과 실행 검증
+
+다음은 RAVE 자체 검사입니다. 64개 좌표 조회 및 큐브 100개 생성의 [세 도구 비교](comparison.md)와 구분합니다.
+
+- **편집 충돌** — `apply --dry-run`으로 확인한 `count`가 0에서 17로 바뀐 뒤 `expect`가 0을 요구하는 계획을 실행했습니다. 첫 쓰기 전에 `conflict`를 반환했고 생성 예정이던 오브젝트는 없었습니다. 사용자가 조건을 지정한 값에만 적용됩니다.
+- **실행 검증** — [3분 측정 결과](results/stream-1.6.2.json)에서 `watch --strict-evidence`가 매 프레임 갱신되는 정수 하나를 별칭 4개로 최대 30Hz에서 5,231회 표본화했습니다. 20,924개 이벤트의 순번이 모두 이어졌고, `streamLost`와 `droppedLogs`는 0이었습니다. 최근 512건을 유지하는 버퍼에서는 20,412건이 교체됐습니다. 다른 부하에서 무손실을 보장하지 않습니다. [별도 유실 검사](../tests/e2e.py)에서는 전송이 빠지면 엄격 모드가 실패했습니다.
+- **실패 원인과 빌드** — 작업 스레드에서 발생시킨 오류와 PNG 화면을 확인했습니다. Windows 개발 빌드에서는 이동 조건이 통과했고 의도적으로 발생시킨 오류가 검출됐습니다. 일반 Windows 빌드에는 `UnityPilot.Runtime.dll`이 없었습니다. [Standard 검사 목록](results/standard-1.6.2.json)
+
+### Edit and runtime checks
+
+These tests exercise RAVE only. [Three-client measurements](comparison.en.md) cover the scene reads and grid creation.
+
+- **Stale edit** — After preview, `count` changed from 0 to 17. An `apply` plan expecting 0 returned `conflict` before creating its first object. Only explicit `expect` conditions receive this protection.
+- **Play Mode** — Over [180 seconds](results/stream-1.6.2.json), `watch --strict-evidence` sampled four aliases of one changing integer at up to 30 Hz. The client checked all 20,924 sequence numbers across 5,231 samples. No stream gaps or dropped logs occurred. The 512-entry history recycled 20,412 entries. Higher loads can lose events. A separate [loss test](../tests/e2e.py) confirmed strict mode rejected incomplete delivery.
+- **Debugging and builds** — The [Standard suite](results/standard-1.6.2.json) checked a worker-thread error and a PNG capture. A Windows development build passed a movement check and reported an injected error. The non-development build excluded `UnityPilot.Runtime.dll`.
+
 ### 이동 입력 중복 재현
 
 [이동 시나리오](../examples/probe.json)는 시작 X 좌표를 저장하고 게임에 등록된 `advance` 액션을 한 번 보냅니다. 이후 `moved` 이벤트, X 증가량 2 이상, `count` 1을 순서대로 검사합니다. 각 조건의 기한은 0.5초입니다. 키보드 드라이버는 이 실험의 검사 범위에 포함되지 않습니다.

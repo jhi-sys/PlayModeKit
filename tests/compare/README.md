@@ -1,20 +1,27 @@
 # RAVE v1.6.2 and two connected MCP clients
 
-[한국어 비교](../../docs/comparison.md) · [English comparison](../../docs/comparison.en.md) · [Samples](../../docs/results/reads-1.6.2.json)
+[한국어 비교](../../docs/comparison.md) · [English comparison](../../docs/comparison.en.md) · [Reads](../../docs/results/reads-1.6.2.json) · [Writes](../../docs/results/grid-1.6.2.json)
 
 Use a fresh checkout on Windows x64, a licensed Unity 6000.6.10f1 Editor, Git, Python 3.11+ and Unity CLI 1.3.0. The test scene is temporary. The commands below run from the repository root. Check the [RAVE release hashes](https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/SHA256SUMS) before extracting the Standard ZIP.
 
+Run once per fresh checkout. Select `reads` to time status and X coordinates, or `grid` to place 100 cubes and compare RAVE query response sizes. The grid fixture opens a new empty scene after each trial. Keep it out of real projects.
+
 ```powershell
+$case = 'reads' # Change to 'grid' for the write benchmark.
+if ($case -notin 'reads','grid') { throw 'Unknown benchmark' }
+$fixture = if ($case -eq 'grid') { 'GridFixture' } else { 'ReadFixture' }
 $ErrorActionPreference = 'Stop'
 $tools = Join-Path $PWD '.build\compare-tools'
-$p = Join-Path $PWD '.build\compare162'
+$p = if ($case -eq 'grid') { Join-Path $PWD '.build\grid162' } else { Join-Path $PWD '.build\compare162' }
 if ((Test-Path $p) -or (Test-Path $tools)) { throw 'Use a fresh checkout.' }
 New-Item -ItemType Directory -Path $tools,"$p\Assets\Editor","$p\Packages","$p\ProjectSettings" | Out-Null
 Copy-Item "$HOME\Downloads\unity-windows-x64.exe" "$tools\unity.exe"
 Expand-Archive "$HOME\Downloads\RAVE-win-x64.zip" $tools
 git clone --depth 1 --branch v4.4.2 https://github.com/isuzu-shiranui/UnityMCP.git "$tools\isuzu-source"
 if ($LASTEXITCODE) { throw 'Clone failed.' }
-Copy-Item tests/compare/CompareEditor.cs,tests/compare/ReadFixture.cs "$p\Assets\Editor"
+Copy-Item tests/compare/CompareEditor.cs "$p\Assets\Editor"
+Copy-Item "tests/compare/$fixture.cs" "$p\Assets\Editor"
+if ($case -eq 'grid') { New-Item -ItemType File -Path "$p\grid.test" | Out-Null }
 Set-Content "$p\ProjectSettings\ProjectVersion.txt" 'm_EditorVersion: 6000.6.10f1' -Encoding Ascii
 New-Item -ItemType File -Path "$p\benchmark.test" | Out-Null
 $manifest = Get-Content tests/manifest.json -Raw | ConvertFrom-Json
@@ -25,7 +32,7 @@ $manifest.dependencies | Add-Member -NotePropertyName 'jp.shiranui-isuzu.unity-m
 [IO.File]::WriteAllText("$p\Packages\manifest.json", ($manifest | ConvertTo-Json -Depth 5))
 $editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe'
 $arguments = @('-batchmode','-force-d3d11','-unityPilotServer','-projectPath',"`"$p`"",
-               '-logFile',"`"$p\bench.log`"",'-executeMethod','ReadFixture.Start')
+               '-logFile',"`"$p\bench.log`"",'-executeMethod',"$fixture.Start")
 $proc = Start-Process -FilePath $editor -ArgumentList $arguments -WindowStyle Hidden -PassThru
 try {
     $deadline = (Get-Date).AddMinutes(6)
@@ -33,12 +40,14 @@ try {
         Start-Sleep -Seconds 1
     }
     if ((Get-Content "$p\ready.test") -ne $proc.Id) { throw 'Check bench.log.' }
-    python -B tests/compare/reads.py
+    python -B "tests/compare/$case.py"
     if ($LASTEXITCODE) { throw 'Read comparison failed.' }
 } finally {
     New-Item -ItemType File -Path "$p\finish.test" | Out-Null
 }
 ```
+
+[GridFixture.cs](GridFixture.cs) checks 100 unique names, all positions, cube meshes and box colliders. [grid.py](grid.py) saves timings and byte counts in `.build/grid-1.6.2.json`. For the separate [strict stream run](../../docs/results/stream-1.6.2.json), build the source with `.\build.ps1` and run `python -B tests/e2e.py --unity $editor --tag Stream --soak-seconds 180` with a fresh tag. See [pressure.py](../pressure.py) for sequence checks.
 
 [ReadFixture.cs](ReadFixture.cs) creates 64 root objects with local X positions 1 through 64. [reads.py](reads.py) validates all values on every run. It writes only tool versions and timings to `.build/reads-1.6.2.json`. See the [pinned CLI build](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) for the official executable used here.
 

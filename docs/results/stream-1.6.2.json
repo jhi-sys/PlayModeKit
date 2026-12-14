@@ -1,0 +1,476 @@
+{
+  "rave": "1.6.2",
+  "editor": "6000.6.10f1",
+  "edition": "standard",
+  "sampleHz": 30,
+  "watchAliases": 4,
+  "requestedSeconds": 180,
+  "gcBytes": {
+    "off": 7957.0,
+    "hz30": 7957.0,
+    "every": 8597.0
+  },
+  "windows": {
+    "off": [
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2396300,
+          "worst": 11693
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58057,
+          "worst": 261
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.324,
+          "worst": 0.886
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.258,
+          "worst": 4.727
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2400728,
+          "worst": 12273
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58119,
+          "worst": 261
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.308,
+          "worst": 3.914
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.205,
+          "worst": 4.921
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2388280,
+          "worst": 8265
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 57930,
+          "worst": 195
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.304,
+          "worst": 3.478
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.212,
+          "worst": 4.503
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2392164,
+          "worst": 11693
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58003,
+          "worst": 261
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.333,
+          "worst": 1.035
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.321,
+          "worst": 3.441
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2392016,
+          "worst": 10733
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 57998,
+          "worst": 244
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.31,
+          "worst": 4.211
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.233,
+          "worst": 6.559
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2392080,
+          "worst": 11693
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58000,
+          "worst": 261
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.34,
+          "worst": 5.795
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.33,
+          "worst": 7.68
+        }
+      }
+    ],
+    "hz30": [
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2408296,
+          "worst": 11693
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58501,
+          "worst": 261
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.312,
+          "worst": 4.71
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.225,
+          "worst": 7.56
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2404012,
+          "worst": 12881
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58442,
+          "worst": 284
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.328,
+          "worst": 1.631
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.275,
+          "worst": 4.155
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2399696,
+          "worst": 11693
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58382,
+          "worst": 261
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.314,
+          "worst": 3.355
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.23,
+          "worst": 4.57
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2395960,
+          "worst": 8629
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58314,
+          "worst": 226
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.324,
+          "worst": 1.184
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.27,
+          "worst": 2.73
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2399728,
+          "worst": 10733
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58383,
+          "worst": 244
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.32,
+          "worst": 4.659
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.266,
+          "worst": 6.179
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 7957,
+          "total": 2398464,
+          "worst": 10429
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 193,
+          "total": 58325,
+          "worst": 225
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.314,
+          "worst": 4.751
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.237,
+          "worst": 6.231
+        }
+      }
+    ],
+    "every": [
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 8597,
+          "total": 2588848,
+          "worst": 11531
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 225,
+          "total": 67648,
+          "worst": 259
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.325,
+          "worst": 4.844
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.233,
+          "worst": 6.504
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 8597,
+          "total": 2584564,
+          "worst": 12881
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 225,
+          "total": 67589,
+          "worst": 284
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.326,
+          "worst": 3.473
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.246,
+          "worst": 4.572
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 8597,
+          "total": 2592764,
+          "worst": 12881
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 225,
+          "total": 67722,
+          "worst": 284
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.375,
+          "worst": 3.347
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.372,
+          "worst": 4.977
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 8597,
+          "total": 2584164,
+          "worst": 12333
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 225,
+          "total": 67603,
+          "worst": 293
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.358,
+          "worst": 6.531
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.322,
+          "worst": 8.216
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 8597,
+          "total": 2580312,
+          "worst": 8905
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 225,
+          "total": 67531,
+          "worst": 228
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.327,
+          "worst": 4.268
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.242,
+          "worst": 5.92
+        }
+      },
+      {
+        "gcAllocatedBytes": {
+          "frames": 300,
+          "median": 8597,
+          "total": 2584016,
+          "worst": 11965
+        },
+        "gcAllocations": {
+          "frames": 300,
+          "median": 225,
+          "total": 67598,
+          "worst": 288
+        },
+        "mainThreadMs": {
+          "frames": 300,
+          "median": 0.329,
+          "worst": 0.927
+        },
+        "cpuFrameMs": {
+          "frames": 300,
+          "median": 1.25,
+          "worst": 3.637
+        }
+      }
+    ]
+  },
+  "stream": {
+    "passed": true,
+    "reason": null,
+    "samples": 5231,
+    "measuredSeconds": 180.0005,
+    "performance": {
+      "fps": 583.24,
+      "intervals": 104984,
+      "p95Ms": 2.181,
+      "p99Ms": 2.881,
+      "window": 8192,
+      "worstMs": 40.056
+    },
+    "evidence": {
+      "droppedLogs": 0,
+      "historyOverwritten": 20412,
+      "streamComplete": true,
+      "streamLost": 0
+    },
+    "received": 20924,
+    "lost": 0,
+    "latest": 20924
+  }
+}
