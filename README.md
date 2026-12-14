@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>Codex로 Unity 씬 편집부터 플레이 검증까지</strong>
+  <strong>Codex로 Unity 씬 편집과 플레이 검증</strong>
 </p>
 <p align="center">
   <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/RAVE-Setup.exe"><strong>↓ Windows 설치</strong></a> ·
@@ -11,18 +11,19 @@
   <a href="README.en.md">English</a>
 </p>
 
-## 입력은 한 번, 이동은 두 번?
+## Unity MCP 대신 RAVE?
 
-**RAVE**는 Play Mode에서 같은 동작을 재현하고 이벤트와 게임 상태를 검사합니다. [테스트 씬](tests/fixture/PilotTarget.cs)에 이동 함수를 두 번 등록하고, 수정 전후에 [이동 명령을 한 번씩](examples/probe.json) 보냈습니다.
+`rave batch`로 **오브젝트 64개의 X 좌표를 한 번에 읽는 데 18.57 ms**가 걸렸습니다. 같은 씬에서 연결을 유지한 isuzu MCP보다 **대기 시간이 57% 짧았습니다.**
 
-| 실행 | 이동량 | 횟수 | 판정 |
-|---|---:|---:|---|
-| 수정 전 | +4 | 2회 | **실패** |
-| 수정 후 | +2 | 1회 | **통과** |
+| 도구 | 호출 | 중앙값 |
+|---|---|---:|
+| **RAVE** | 1회 | **18.57 ms** |
+| isuzu MCP | 64회 | 43.17 ms |
+| Unity MCP | 1회 | 7.00 s |
 
-두 실행 모두 **콘솔 오류는 0건**이었고 `moved` 이벤트도 발생했습니다. RAVE는 이동 함수가 정확히 한 번 호출됐는지 검사해 중복을 잡아냈습니다.
+Windows x64 · Unity 6000.6.10f1 · 12회 측정. 공식 Unity MCP도 일괄 호출을 썼으며 위치 벡터 전체를 반환했습니다. RAVE와 isuzu는 X값만 읽었습니다. 단일 상태 조회는 연결된 MCP가 더 빨랐습니다. [측정 조건과 원본 데이터](docs/comparison.md)
 
-[실험 재현 방법](docs/verification.md#이동-입력-중복-재현) · [내 게임 동작 연결하기](docs/runtime.md#게임-동작-연결)
+수정 후에는 [바뀐 오브젝트만 다시 읽고](docs/cli.md#씬-변경-비교), [같은 플레이 검사를 재실행](docs/verification.md#이동-입력-중복-재현)하면 Codex가 실패한 단계와 실제 값을 함께 받습니다. 별도 MCP 서버 설정은 필요 없습니다.
 
 ## 빠른 시작
 
@@ -40,9 +41,7 @@ $rave 10초간 로그를 관찰해 줘.
 
 ## Standard와 Full
 
-기본 **Standard**로 씬 편집과 플레이 검증을 할 수 있습니다. **Full**은 신뢰하는 C# 코드를 에디터에서 직접 실행할 때 선택하세요. 별도의 Rust·Node.js·Python 설치나 MCP 서버 설정은 필요 없습니다.
-
-CLI 실행 파일은 **973 KiB**입니다. Windows x64와 Unity 6000.6.10f1에서 Standard CLI를 매번 새로 실행해 상태를 30회 조회한 [중앙값은 **9.55 ms**](docs/results/standard-1.6.2.json)였습니다.
+기본 **Standard**로 씬 편집과 플레이 검증을 할 수 있습니다. **Full**은 신뢰하는 C# 코드를 에디터에서 직접 실행할 때 선택하세요. 973 KiB의 Rust CLI가 포함돼 있어 별도 런타임 설치가 필요 없습니다.
 
 [설치·업데이트·제거](docs/setup.md) · [Unity 공식 MCP·isuzu UnityMCP 비교](docs/comparison.md) · [실시간 검증](docs/runtime.md) · [CLI](docs/cli.md) · [AGENTS.md 예시](docs/setup.md#프로젝트별-agentsmd-예시) · [기여하기](CONTRIBUTING.md)
 

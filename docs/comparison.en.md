@@ -1,5 +1,37 @@
 # RAVE, official Unity MCP and isuzu UnityMCP
 
+[English README](../README.en.md) · [한국어](comparison.md) · [Raw samples](results/reads-1.6.2.json) · [Reproduce](../tests/compare/README.md)
+
+## RAVE 1.6.2 and two connected MCP clients
+
+Given 64 known scene paths, how long does it take to read all 64 local X coordinates? We also checked Play Mode status once per invocation in the same Editor. Times are medians of 12 and 30 trials respectively.
+
+| Client | 64 coordinates | One status check |
+|---|---:|---:|
+| RAVE Standard 1.6.2 · CLI | **18.572 ms** | 12.795 ms |
+| isuzu UnityMCP 4.4.2 · HTTP | 43.174 ms | **0.766 ms** |
+| Unity CLI 1.3.0 · MCP over stdio · Pipeline 1.1.0 | 7,002.601 ms | 3.727 ms |
+
+RAVE saved 24.602 ms (57.0%) over isuzu on 64 reads. Both connected MCP clients were faster for a single status check. If your work consists mostly of single queries, these results offer little reason to switch.
+
+### What each client requested
+
+- **RAVE** launched a fresh process for each `batch -` command containing 64 `inspect_read` operations. Internally the bridge handles groups of up to 32 reads. The status command was `status`.
+- **isuzu** ran the same 64 `inspect_read` calls sequentially over an open HTTP MCP connection. Both clients requested `Transform.m_LocalPosition.x`. The status tool was `play_mode_status`.
+- **Official Unity MCP** ran 64 `component get_properties` operations in one `job_batch` call. Transactions were disabled and `result-fields` projected only `m_LocalPosition`. This path reads Transform properties and returns full position vectors, which is more work than fetching one scalar. The status tool was `editor_status`.
+
+### Scope
+
+One Windows x64 PC ran Unity 6000.6.10f1 in D3D11 batch mode. All three used the same Edit Mode scene with root paths `/Probe0` through `/Probe63`. After two warmups per client and workload, the runner cycled all six client orders. Every timed read had to return all 64 values in order, from 1 to 64.
+
+Python timed each request through response decoding and value extraction. RAVE includes process launch and exit. Both MCP clients were initialized beforehand. Calls count CLI invocations or MCP tool requests. The test excludes parallel requests, custom C# scripts, model reasoning and token costs. These timings describe specific commands on one machine and cannot predict overall agent speed or isolate protocol overhead.
+
+[Play Mode example](verification.md#reproduce-the-double-input) · [Runner](../tests/compare/reads.py)
+
+---
+
+## Historical comparison · UnityPilot 1.2.0
+
 > RAVE was previously released as UnityPilot and PlayModeKit. The measurements here use the original versions listed below. [Current release checks](verification.md)
 
 [English README](../README.en.md) · [한국어](comparison.md) · [All measurements](results/comparison.json) · [Reproduce](../tests/compare/README.md)

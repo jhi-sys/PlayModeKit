@@ -1,4 +1,50 @@
-# Reproduce the status timings · 상태 조회 성능 재현
+# RAVE v1.6.2 and two connected MCP clients
+
+[한국어 비교](../../docs/comparison.md) · [English comparison](../../docs/comparison.en.md) · [Samples](../../docs/results/reads-1.6.2.json)
+
+Use a fresh checkout on Windows x64, a licensed Unity 6000.6.10f1 Editor, Git, Python 3.11+ and Unity CLI 1.3.0. The test scene is temporary. The commands below run from the repository root. Check the [RAVE release hashes](https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/SHA256SUMS) before extracting the Standard ZIP.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$tools = Join-Path $PWD '.build\compare-tools'
+$p = Join-Path $PWD '.build\compare162'
+if ((Test-Path $p) -or (Test-Path $tools)) { throw 'Use a fresh checkout.' }
+New-Item -ItemType Directory -Path $tools,"$p\Assets\Editor","$p\Packages","$p\ProjectSettings" | Out-Null
+Copy-Item "$HOME\Downloads\unity-windows-x64.exe" "$tools\unity.exe"
+Expand-Archive "$HOME\Downloads\RAVE-win-x64.zip" $tools
+git clone --depth 1 --branch v4.4.2 https://github.com/isuzu-shiranui/UnityMCP.git "$tools\isuzu-source"
+if ($LASTEXITCODE) { throw 'Clone failed.' }
+Copy-Item tests/compare/CompareEditor.cs,tests/compare/ReadFixture.cs "$p\Assets\Editor"
+Set-Content "$p\ProjectSettings\ProjectVersion.txt" 'm_EditorVersion: 6000.6.10f1' -Encoding Ascii
+New-Item -ItemType File -Path "$p\benchmark.test" | Out-Null
+$manifest = Get-Content tests/manifest.json -Raw | ConvertFrom-Json
+$local = $tools.Replace('\','/')
+$manifest.dependencies | Add-Member -NotePropertyName 'com.unity.pipeline' -NotePropertyValue '1.1.0'
+$manifest.dependencies | Add-Member -NotePropertyName 'dev.unitypilot.bridge' -NotePropertyValue "file:$local/RAVE-win-x64/Packages/dev.unitypilot.bridge"
+$manifest.dependencies | Add-Member -NotePropertyName 'jp.shiranui-isuzu.unity-mcp' -NotePropertyValue "file:$local/isuzu-source/jp.shiranui-isuzu.unity-mcp"
+[IO.File]::WriteAllText("$p\Packages\manifest.json", ($manifest | ConvertTo-Json -Depth 5))
+$editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe'
+$arguments = @('-batchmode','-force-d3d11','-unityPilotServer','-projectPath',"`"$p`"",
+               '-logFile',"`"$p\bench.log`"",'-executeMethod','ReadFixture.Start')
+$proc = Start-Process -FilePath $editor -ArgumentList $arguments -WindowStyle Hidden -PassThru
+try {
+    $deadline = (Get-Date).AddMinutes(6)
+    while (!(Test-Path "$p\ready.test") -and !$proc.HasExited -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 1
+    }
+    if ((Get-Content "$p\ready.test") -ne $proc.Id) { throw 'Check bench.log.' }
+    python -B tests/compare/reads.py
+    if ($LASTEXITCODE) { throw 'Read comparison failed.' }
+} finally {
+    New-Item -ItemType File -Path "$p\finish.test" | Out-Null
+}
+```
+
+[ReadFixture.cs](ReadFixture.cs) creates 64 root objects with local X positions 1 through 64. [reads.py](reads.py) validates all values on every run. It writes only tool versions and timings to `.build/reads-1.6.2.json`. See the [pinned CLI build](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) for the official executable used here.
+
+---
+
+# Historical status timings · 이전 버전 상태 조회
 
 [한국어 비교](../../docs/comparison.md) · [Comparison](../../docs/comparison.en.md) · [Published samples](../../docs/results/comparison.json)
 
