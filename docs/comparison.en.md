@@ -20,9 +20,28 @@ RAVE saved 24.602 ms (57.0%) over isuzu on 64 reads. Both connected MCP clients 
 - **isuzu** ran the same 64 `inspect_read` calls sequentially over an open HTTP MCP connection. Both clients requested `Transform.m_LocalPosition.x`. The status tool was `play_mode_status`.
 - **Official Unity MCP** ran 64 `component get_properties` operations in one `job_batch` call. Transactions were disabled and `result-fields` projected only `m_LocalPosition`. This path reads Transform properties and returns full position vectors, which is more work than fetching one scalar. The status tool was `editor_status`.
 
+### Place 100 cubes
+
+In a separate empty scene in the same Editor version, each tool placed 100 cubes on a 10×10 grid with two units of spacing. After each trial, the [Editor fixture](../tests/compare/GridFixture.cs) verified 100 roots, unique names, all positions, cube meshes and box colliders, then reset the scene. Numeric suffixes follow each tool's convention. Timing excludes validation and reset.
+
+| Client | Request | Median time | JSON argument bytes |
+|---|---|---:|---:|
+| RAVE CLI | One `apply` plan using `repeat` and `grid` | 76.228 ms | 137 B |
+| isuzu MCP | 100 sequential `gameobject_create` calls with positions | 355.382 ms | 6,790 B |
+| Official Unity MCP | One `gameobject_create_many` call with a position array | 52.530 ms | 960 B |
+
+After two warmups per client, we timed 12 trials each. Unity MCP created the grid fastest. RAVE used the smallest input and took 78.55% less time than isuzu. A compact rule fits this regular layout. Arbitrary positions may need more input.
+
+The [runner](../tests/compare/grid.py) sums the UTF-8 lengths of compact JSON arguments, including the nested tool name in RAVE's plan. This excludes shell syntax, RPC envelopes, responses and prompts. It does not measure model tokens. [Raw samples and response sizes](results/grid-1.6.2.json)
+
+### RAVE checks outside the client comparison
+
+- **Scene changes** — After a baseline snapshot of 100 cubes, we disabled only `/Tile0`. On that same scene, `query --name Tile --limit 0` produced 15,262 B on stdout. Adding `--since` returned 422 B with one changed object and 99 unchanged. This single comparison excludes baseline creation. isuzu also supports hierarchy diffs.
+- See [edit and runtime checks](verification.md#edit-and-runtime-checks) for a stale edit, a three-minute stream and error detection in a development build.
+
 ### Scope
 
-One Windows x64 PC ran Unity 6000.6.10f1 in D3D11 batch mode. All three used the same Edit Mode scene with root paths `/Probe0` through `/Probe63`. After two warmups per client and workload, the runner cycled all six client orders. Every timed read had to return all 64 values in order, from 1 to 64.
+One Windows x64 PC ran Unity 6000.6.10f1 in D3D11 batch mode. All three clients shared a scene within each experiment. The read fixture used root paths `/Probe0` through `/Probe63`. After two warmups per client and workload, the runner cycled all six client orders. Every timed read had to return all 64 values in order, from 1 to 64.
 
 Python timed each request through response decoding and value extraction. RAVE includes process launch and exit. Both MCP clients were initialized beforehand. Calls count CLI invocations or MCP tool requests. The test excludes parallel requests, custom C# scripts, model reasoning and token costs. These timings describe specific commands on one machine and cannot predict overall agent speed or isolate protocol overhead.
 

@@ -14,17 +14,26 @@
 
 ## When to choose RAVE over Unity MCP
 
-**Read 64 local X coordinates in 18.57 ms.** In the same scene, RAVE took **57% less time** than a connected isuzu MCP client. Codex can request all 64 properties in a single CLI command.
+Choose RAVE when you want Codex to **edit in bulk, review only the changes and replay gameplay checks**. Reuse the same plans without configuring a separate MCP server.
 
-| Tool | Calls | Median |
-|---|---|---:|
-| **RAVE** | 1 batch | **18.57 ms** |
-| isuzu MCP | 64 reads | 43.17 ms |
-| Unity MCP | 1 batch | 7.00 s |
+| Tool | Read 64 positions | Create 100 cubes |
+|---|---:|---:|
+| **RAVE** | **18.57 ms** | 76.23 ms |
+| isuzu MCP | 43.17 ms | 355.38 ms |
+| Unity MCP | 7.00 s | **52.53 ms** |
 
-Windows x64 · Unity 6000.6.10f1 · 12 trials. Official Unity MCP read Transform properties and returned position vectors. RAVE and isuzu read X only. Connected MCP clients were faster for a single status check. [Method and data](docs/comparison.en.md)
+RAVE took **57% less time** to read and **79% less time** to create than isuzu MCP. Official Unity MCP created the grid fastest. Both connected MCP clients were faster for one status check.
 
-On the next edit, Codex can request just the scene changes with `query --since` and [rerun the same Play Mode checks](docs/verification.md#reproduce-the-double-input). A failed check returns the failing step and actual values. No separate MCP server setup is required.
+**Smaller commands for repeated edits.** RAVE uses `repeat` and `grid` to lay out 100 cubes in a 10×10 grid. JSON arguments totaled **137 B** for RAVE, 960 B for Unity MCP and 6,790 B for isuzu MCP.
+
+Windows x64 · Unity 6000.6.10f1 · medians of 12 trials per task. Official Unity MCP returned position vectors. The others returned X only. [Method and data](docs/comparison.en.md)
+
+### What we tested in RAVE
+
+- **Read just the changes.** With one of 100 cubes disabled, `query --since` cut the response size by **97%**, [from 15,262 B to 422 B](docs/results/grid-1.6.2.json).
+- **Protect work in progress.** When a checked value changed after preview, `apply` with `expect` [stopped before the first write](docs/verification.md#edit-and-runtime-checks).
+- **Verify gameplay.** In [three minutes of Play Mode](docs/results/stream-1.6.2.json), `watch` received 20,924 changes with no sequence gaps. `--strict-evidence` fails the check if stream data goes missing.
+- **Test a development build.** RAVE verified movement and caught an injected error in a Windows development build. [The non-development build excluded the observer DLL.](docs/verification.md#edit-and-runtime-checks)
 
 ## Quick start
 

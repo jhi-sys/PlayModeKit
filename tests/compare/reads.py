@@ -34,7 +34,7 @@ UNITY_OPS = [
 FIELDS = {str(i): ["properties.m_LocalPosition"] for i in range(len(OPS))}
 
 
-def tool(client, name, **kwargs):
+def tool(client, name, /, **kwargs):
     reply = client.call("tools/call", {"name": name, "arguments": kwargs})
     if reply.get("isError"):
         raise RuntimeError(f"{name} failed")
@@ -59,7 +59,7 @@ def unity_batch(client):
     ]
 
 
-def measure(methods, expected, rounds):
+def measure(methods, expected, rounds, validate=None):
     orders = list(itertools.permutations(methods))
     samples = {k: [] for k in methods}
     for run in range(-2, rounds):
@@ -68,6 +68,8 @@ def measure(methods, expected, rounds):
             result = methods[name]()
             elapsed = (time.perf_counter_ns() - start) / 1e6
             assert result == expected, (name, result)
+            if validate is not None:
+                validate()
             if run >= 0:
                 samples[name].append(round(elapsed, 6))
         if rounds == 12:
