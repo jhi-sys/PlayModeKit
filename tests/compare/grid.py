@@ -92,7 +92,8 @@ def main():
         assert (PROJECT / marker).is_file()
     assert not (PROJECT / "finish.test").exists()
     bench.editor = PROJECT
-    output = PROJECT.parent / "grid-1.6.2.json"
+    version = subprocess.check_output([CLI, "--version"]).decode().strip()
+    output = PROJECT.parent / f"grid-{version}.json"
     assert not output.exists()
     lock = json.loads((PROJECT / "Packages/packages-lock.json").read_bytes())
     with ExitStack() as stack:
@@ -103,7 +104,7 @@ def main():
             "editor": (PROJECT / "ProjectSettings/ProjectVersion.txt")
             .read_text().splitlines()[0].split()[-1],
             "pipeline": lock["dependencies"]["com.unity.pipeline"]["version"],
-            "rave": subprocess.check_output([CLI, "--version"]).decode().strip(),
+            "rave": version,
             "isuzu": isuzu.hello["serverInfo"]["version"],
             "unity": unity.hello["serverInfo"]["version"],
             "warmups": 2,

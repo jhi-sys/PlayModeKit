@@ -129,6 +129,63 @@ namespace UnityPilot.Editor.Tools
             }
         }
 
+        // Use the outer apply group only. Keep the regular binder for dynamic
+        // primitives, argument coercions, parenting and arbitrary transforms.
+        static bool CanCreateRepeated(McpToolDescriptor tool, JObject args, int repeat)
+        {
+            if (repeat < 2 || tool.Name != "gameobject_create" ||
+                tool.Method?.DeclaringType != typeof(GameObjectTools)) return false;
+            foreach (var p in args.Properties())
+            {
+                switch (p.Name)
+                {
+                    case "primitive":
+                        if (p.Value.Type != JTokenType.String || ((string)p.Value).Contains("{i}")) return false;
+                        break;
+                    case "name":
+                        if (p.Value.Type != JTokenType.String) return false;
+                        break;
+                    case "collider":
+                        if (p.Value.Type != JTokenType.Boolean) return false;
+                        break;
+                    default: return false;
+                }
+            }
+            return true;
+        }
+
+        static void CreateRepeated(JObject args, JObject components, int repeat, int columns,
+            double spacing, JArray paths, ref int done)
+        {
+            var primitive = GameObjectTools.ParsePrimitive((string)args["primitive"]);
+            string template = (string)args["name"];
+            bool indexed = template != null && template.Contains("{i}");
+            bool collider = (bool?)args["collider"] ?? true;
+            bool addComponents = components != null && components.Count > 0;
+
+            for (int i = 0; i < repeat; i++)
+            {
+                string name = indexed ? template.Replace("{i}", i.ToString()) : template;
+                var go = GameObjectTools.CreateObject(name, primitive, collider);
+                if (columns > 0)
+                    go.transform.localPosition = new Vector3((float)((i % columns) * spacing), 0,
+                        (float)((i / columns) * spacing));
+
+                // Component callbacks may inspect the current selection.
+                if (addComponents || i == repeat - 1) Selection.activeGameObject = go;
+                done++;
+                if (paths.Count < 5) paths.Add(ObjectResolve.PathOf(go));
+                if (!addComponents) continue;
+                foreach (var component in components.Properties())
+                {
+                    var values = (JObject)component.Value;
+                    GameObjectTools.AddComponentInGroup(go, GameObjectTools.FindComponentType(component.Name),
+                        values.Count > 0 ? values : null);
+                    done++;
+                }
+            }
+        }
+
         // Guards are checked together on the main thread before any Undo or mutation.
         private static void CheckExpected(JToken expected)
         {
@@ -197,6 +254,9 @@ namespace UnityPilot.Editor.Tools
                     columns = (int?)grid["columns"] ?? 10;
                     spacing = (double?)grid["spacing"] ?? 1;
                     if (columns < 1 || !double.IsFinite(spacing)) throw Bad("Invalid grid");
+                    int largestIndex = Math.Max(Math.Min(columns, repeat) - 1, (repeat - 1) / columns);
+                    if (largestIndex * Math.Abs(spacing) > float.MaxValue)
+                        throw Bad("Grid position exceeds the float range");
                 }
                 var components = op["components"] as JObject;
                 if (op["components"] != null && (name != "gameobject_create" || components == null ||
@@ -245,6 +305,11 @@ namespace UnityPilot.Editor.Tools
             {
                 foreach (var cmd in commands)
                 {
+                    if (CanCreateRepeated(cmd.tool, cmd.args, cmd.repeat))
+                    {
+                        CreateRepeated(cmd.args, cmd.components, cmd.repeat, cmd.columns, cmd.spacing, paths, ref done);
+                        continue;
+                    }
                     for (int i = 0; i < cmd.repeat; i++)
                     {
                         var a = Expand(cmd.args, i, cmd.columns, cmd.spacing);

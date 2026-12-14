@@ -275,6 +275,7 @@ docs/images/recovery-en.png
 docs/images/recovery-ko.png
 docs/results/comparison.json
 docs/results/grid-1.6.2.json
+docs/results/grid-1.6.3.json
 docs/results/reads-1.6.2.json
 docs/results/stream-1.6.2.json
 docs/results/failure-1.4.0.png

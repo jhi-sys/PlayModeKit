@@ -2,6 +2,19 @@
 
 Windows x64, Unity 6000.6.10f1, Rust 1.100.1 MSVC, CPU/GPU 카운터를 제공하는 D3D11 에디터를 사용했습니다. 사용자 게임과 분리된 작은 씬에 카메라, 큐브, 입력을 받는 컴포넌트와 uGUI 버튼을 넣었습니다.
 
+## RAVE v1.6.3 반복 생성
+
+[큐브 100개 배치 실험](../tests/compare/README.md)을 1.6.2 → 1.6.3 → 1.6.3 → 1.6.2 순서로 실행했습니다. 버전별로 Standard CLI와 브리지를 함께 교체했고 각 실행에서 두 번 예열한 뒤 도구별로 12번 측정했습니다. 실행마다 에디터를 다시 시작했습니다. [원본 표본](results/grid-1.6.3.json)의 각 버전별 24개 측정값을 합산한 중앙값입니다.
+
+| 같은 빈 씬에 10×10 배치 | RAVE CLI | 공식 Unity MCP | isuzu MCP |
+|---|---:|---:|---:|
+| 1.6.2와 함께 측정 | 67.59 ms | 46.99 ms | 300.40 ms |
+| 1.6.3과 함께 측정 | 40.13 ms | 45.79 ms | 305.85 ms |
+
+단순 반복 생성에서는 하나의 실행 취소 그룹을 사용하고 마지막 오브젝트만 선택합니다. 이 조건에서 기존 버전보다 40.6% 짧게 걸렸습니다. 컴포넌트 초기화가 있으면 각 오브젝트를 선택하고, 부모나 개별 변환을 지정한 요청은 기존 경로를 사용합니다. 이런 작업과 복잡한 씬에서 같은 개선 폭을 기대할 수는 없습니다.
+
+For each Standard build, we pooled two sets of 12 timed runs. The [runner](../tests/compare/grid.py) starts a fresh RAVE process per plan and reuses connected MCP clients. The [Editor fixture](../tests/compare/GridFixture.cs) checks names, positions, meshes and colliders after each run, outside the timer. This measures the simple 100-cube grid on one PC. The [Editor suite](../tests/e2e.py) separately checks selection, undo, redo, component values and rollback after a later operation fails.
+
 ## RAVE v1.6.2 검증 결과
 
 [Standard 67개](results/standard-1.6.2.json)와 [Full 63개](results/full-1.6.2.json), Rust 테스트 16개가 통과했습니다. Standard에서는 Windows 개발 빌드와 배포 빌드도 검사했습니다. 에디터가 열린 상태에서 각 에디션의 CLI를 30회 새로 실행해 `status`를 측정했습니다. 중앙값은 Standard 9.552 ms, Full 10.359 ms였습니다. `rave.exe`는 996,352바이트이며 설치 관리자와 브리지는 별도입니다.

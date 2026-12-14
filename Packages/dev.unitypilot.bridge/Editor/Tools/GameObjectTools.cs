@@ -70,6 +70,21 @@ namespace UnityPilot.Editor.Tools
                 }
             }
 
+            var go = CreateObject(name, ParsePrimitive(primitive), collider);
+
+            if (parent != null)
+            {
+                Undo.SetTransformParent(go.transform, parent, "MCP Create GameObject");
+            }
+
+            ApplyTransform(go.transform, position, rotation, scale);
+            Selection.activeGameObject = go;
+
+            return Describe(go, transform: true);
+        }
+
+        internal static PrimitiveType? ParsePrimitive(string primitive)
+        {
             PrimitiveType? type = null;
 
             if (!string.IsNullOrWhiteSpace(primitive))
@@ -84,6 +99,12 @@ namespace UnityPilot.Editor.Tools
                 type = parsed;
             }
 
+            return type;
+        }
+
+        // The caller owns the Undo group, transform, selection and response.
+        internal static GameObject CreateObject(string name, PrimitiveType? type, bool collider)
+        {
             GameObject go;
 
             if (type == null)
@@ -113,16 +134,7 @@ namespace UnityPilot.Editor.Tools
             }
 
             Undo.RegisterCreatedObjectUndo(go, "MCP Create GameObject");
-
-            if (parent != null)
-            {
-                Undo.SetTransformParent(go.transform, parent, "MCP Create GameObject");
-            }
-
-            ApplyTransform(go.transform, position, rotation, scale);
-            Selection.activeGameObject = go;
-
-            return Describe(go, transform: true);
+            return go;
         }
 
         [McpTool(
@@ -309,17 +321,7 @@ namespace UnityPilot.Editor.Tools
             Undo.SetCurrentGroupName("MCP Add Component");
             try
             {
-                var added = Undo.AddComponent(go, type);
-                if (added == null)
-                    throw new McpToolException("tool_failed", $"Unity refused to add {type.Name} to '{go.name}'. A RequireComponent dependency "
-                        + "may be missing, or the component may already be present and disallow duplicates.");
-                JObject written = null;
-                if (values != null)
-                {
-                    using var serialized = new SerializedObject(added);
-                    written = Handlers.InspectorAccess.WriteProperties(serialized, values, type.FullName);
-                    if (written["error"] != null) throw new McpToolException("invalid_params", (string)written["error"]);
-                }
+                var written = AddComponentInGroup(go, type, values);
                 var reply = Describe(go, components: true);
                 if (written != null) reply["written"] = written["written"];
                 Undo.CollapseUndoOperations(group);
@@ -330,6 +332,22 @@ namespace UnityPilot.Editor.Tools
                 Undo.RevertAllDownToGroup(group);
                 throw;
             }
+        }
+
+        internal static JObject AddComponentInGroup(GameObject go, Type type, JObject values)
+        {
+            var added = Undo.AddComponent(go, type);
+            if (added == null)
+                throw new McpToolException("tool_failed", $"Unity refused to add {type.Name} to '{go.name}'. A RequireComponent dependency "
+                    + "may be missing, or the component may already be present and disallow duplicates.");
+            JObject written = null;
+            if (values != null)
+            {
+                using var serialized = new SerializedObject(added);
+                written = Handlers.InspectorAccess.WriteProperties(serialized, values, type.FullName);
+                if (written["error"] != null) throw new McpToolException("invalid_params", (string)written["error"]);
+            }
+            return written;
         }
 
         [McpTool(
