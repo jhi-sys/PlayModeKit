@@ -271,6 +271,8 @@ docs/images/manager-en.png
 docs/images/manager-ko.png
 docs/images/rave-hero.svg
 docs/images/rave-icon.svg
+docs/images/rave-metrics-mobile.svg
+docs/images/rave-metrics.svg
 docs/images/recovery-en.png
 docs/images/recovery-ko.png
 docs/results/comparison.json

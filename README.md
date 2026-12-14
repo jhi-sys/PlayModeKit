@@ -3,20 +3,33 @@
 </h1>
 
 <p align="center">
-  <strong>Codex로 Unity 씬 편집과 플레이 검증</strong>
+  <strong>Smaller commands. Less context. Verified&nbsp;results.</strong><br>
+  AI 에이전트가 Unity 씬을 편집하고 플레이를 검증하는 Rust CLI입니다.
 </p>
 <p align="center">
-  <a href="docs/agent-setup.md"><strong>에이전트용 CLI</strong></a> ·
+  <a href="#빠른-시작"><strong>빠른 시작</strong></a> ·
+  <a href="docs/agent-setup.md">에이전트 설치 가이드</a> ·
   <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="docs/comparison.md">성능 비교</a> ·
   <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.3">v1.6.3</a> ·
   <a href="README.en.md">English</a>
 </p>
 
-## Unity MCP 대신 RAVE를 쓰는 이유
+<p align="center">
+  <picture>
+    <source media="(max-width: 660px)" srcset="docs/images/rave-metrics-mobile.svg">
+    <img src="docs/images/rave-metrics.svg" width="100%" alt="Rust CLI 973 KiB, 버전 확인 중앙값 6.16 ms, 변경분 응답 크기 97.2% 감소, 3분간 이벤트 20,924건 수신">
+  </picture>
+</p>
 
-Codex에 **씬 편집부터 플레이 검증까지** 맡길 수 있습니다. 별도 MCP 서버 설정 없이 같은 작업을 반복할 수 있습니다. 변경분만 확인하고 편집 전체를 한 번에 취소할 수도 있습니다.
+## 왜 RAVE인가요?
 
-**v1.6.3에서 큐브 100개를 배치하는 시간이 40.6% 줄었습니다.** 같은 10×10 격자를 만드는 데 [이전 버전은 67.59 ms, 이번 버전은 40.13 ms](docs/verification.md)가 걸렸습니다.
+- **가벼운 실행** — 별도 런타임 설치나 MCP 서버 설정이 필요 없습니다. [973 KiB Rust CLI](docs/results/standard-1.6.3.json)로 `rave --version`을 실행하는 데 6.16 ms가 걸렸습니다(Windows x64, 30회 중앙값).
+- **변경분만 조회** — 큐브 100개 중 하나를 끄고 `query --since`로 변경분만 읽자 응답이 [15,262 B에서 422 B](docs/results/grid-1.6.3.json)로 줄었습니다. 에이전트는 [JSON과 종료 코드](docs/cli.md#출력과-운영)로 다음 동작을 결정합니다.
+- **플레이 검증** — `watch`로 [3분간 상태 변화 20,924건](docs/results/stream-1.6.2.json)을 순번 누락 없이 받았습니다(v1.6.2). `--strict-evidence`를 켜면 누락도 실패로 판정합니다. [Windows 개발 빌드](docs/results/standard-1.6.3.json)에서도 이동을 검증하고 오류를 잡았습니다.
+- **한 번에 실행 취소** — `apply --dry-run`으로 계획을 미리 확인하세요. `expect`로 지정한 값이 바뀌면 첫 변경 전에 멈춥니다. 적용 도중 실패하면 [해당 계획의 편집만 되돌립니다](docs/verification.md).
+
+## RAVE와 Unity MCP 비교
 
 | 도구 | 큐브 100개 생성 | 좌표 64개 조회 |
 |---|---:|---:|
@@ -24,18 +37,11 @@ Codex에 **씬 편집부터 플레이 검증까지** 맡길 수 있습니다. �
 | Unity MCP | 45.79 ms | 7.02 s |
 | isuzu MCP | 305.85 ms | 44.26 ms |
 
-이 격자에서 RAVE의 생성 시간은 공식 Unity MCP보다 **12.4%**, isuzu MCP보다 **86.9%** 짧았습니다. `repeat`와 `grid`로 배치 규칙을 지정해 JSON 인자도 **137 B**면 충분했습니다. 공식 MCP는 960 B, isuzu는 6,790 B였습니다.
+RAVE는 `repeat`와 `grid`로 10×10 격자를 지정해 JSON 인자 **137 B**로 큐브 100개를 배치했습니다. 공식 Unity MCP는 960 B, isuzu MCP는 6,790 B였습니다. 이 격자에서 RAVE의 생성 시간은 각각 **12.4%**, **86.9%** 짧았습니다.
 
-좌표 64개 조회는 isuzu보다 **60.1%** 짧게 걸렸습니다. 단일 상태 조회는 이미 연결된 두 MCP가 더 빨랐습니다. 좌표 조회에서 공식 MCP는 위치 벡터를, 나머지는 X값만 반환했습니다.
+좌표 64개 조회는 isuzu보다 **60.1%** 짧게 걸렸습니다. 단일 상태 조회는 연결된 두 MCP가 더 빨랐습니다. 좌표 조회에서 공식 MCP는 위치 벡터를, 나머지는 X값만 반환했습니다.
 
-Windows x64 · Unity 6000.6.10f1 · 생성 24회, 조회 12회 중앙값 · [측정 조건과 원본 데이터](docs/comparison.md)
-
-### RAVE 자체 테스트에서 확인한 것
-
-- **변경분만 다시 읽기** — 큐브 100개 중 하나를 끈 뒤 `query --since`로 변경분만 요청하자 응답 크기가 [15,262 B에서 422 B로](docs/results/grid-1.6.3.json) **97%** 줄었습니다.
-- **내 편집 보호** — 미리보기 뒤 `expect`로 지정한 값이 달라지면 `apply`가 충돌을 감지해 [첫 변경 전에 중단](docs/verification.md#rave-편집과-실행-검증)합니다.
-- **플레이 검증** — v1.6.2에서 `watch`로 [3분간 상태 변화 20,924건](docs/results/stream-1.6.2.json)을 순번 누락 없이 받았습니다. `--strict-evidence`를 켜면 누락도 실패로 판정합니다.
-- **개발 빌드까지 검사** — Windows 개발 빌드에서 이동을 검증하고 테스트용 오류를 잡았습니다. [일반 빌드에는 관찰기 DLL이 포함되지 않았습니다.](docs/results/standard-1.6.3.json)
+Windows x64 · Unity 6000.6.10f1 · RAVE v1.6.3 · 생성 24회, 조회 12회 중앙값 · [측정 조건과 원본 데이터](docs/comparison.md) · [이전 버전 대비 생성 시간 40.6% 단축](docs/verification.md)
 
 ## 빠른 시작
 
@@ -61,7 +67,7 @@ Unity 에디터 연결도 각각 확인해 줘.
 
 ## Standard와 Full
 
-기본 **Standard**로 씬 편집과 플레이 검증을 할 수 있습니다. **Full**은 신뢰하는 C# 코드를 에디터에서 직접 실행할 때 선택하세요. 973 KiB의 Rust CLI가 포함돼 있어 별도 런타임 설치가 필요 없습니다.
+기본 **Standard**로 씬 편집과 플레이 검증을 할 수 있습니다. **Full**은 신뢰하는 C# 코드를 에디터에서 직접 실행할 때 선택하세요.
 
 [설치·업데이트·제거](docs/setup.md) · [Unity 공식 MCP·isuzu UnityMCP 비교](docs/comparison.md) · [실시간 검증](docs/runtime.md) · [CLI](docs/cli.md) · [AGENTS.md 예시](docs/setup.md#프로젝트별-agentsmd-예시) · [기여하기](CONTRIBUTING.md)
 
