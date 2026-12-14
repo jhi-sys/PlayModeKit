@@ -4,7 +4,8 @@ import os
 import json
 import re
 from pathlib import Path
-import tempfile
+import argparse
+from workspace import Run
 import threading
 import time
 import tomllib
@@ -14,7 +15,10 @@ root = Path(__file__).resolve().parents[1]
 version = tomllib.loads((root / "Cargo.toml").read_text())["package"]["version"]
 setup = root / "dist" / ("v" + version) / "RAVE-Setup.exe"
 up, down, enter, esc = "\x1b[A", "\x1b[B", "\r", "\x1b"
-work = Path(tempfile.mkdtemp(dir=root / ".build", prefix="pty-"))
+parser = argparse.ArgumentParser()
+parser.add_argument("--keep-artifacts", action="store_true")
+workspace = Run("pty", parser.parse_args().keep_artifacts)
+work = workspace.path
 env = dict(
     os.environ,
     NO_COLOR="1",
@@ -221,3 +225,4 @@ session(
 )
 assert manifest.read_bytes() == empty
 print("PASS detached bridge details, cancellation, reinstall and record-only recovery")
+workspace.finish()

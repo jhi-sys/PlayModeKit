@@ -6,7 +6,7 @@ Codex CLI에서 Unity 프로젝트를 편집하고 실제 게임 동작을 검�
 
 ## 설치
 
-v1.7.0에서는 `--edition core`(이전 `standard`)와 `--edition extended`(이전 `full`)를 사용합니다. 이전 값도 입력으로 허용합니다. 새 CLI가 반환하는 에디션과 `system.editions` 키는 `core`와 `extended`입니다. 구버전 프로젝트에 위임한 명령은 해당 버전의 이름을 반환할 수 있습니다.
+v1.7.0부터 `--edition core`(이전 `standard`)와 `--edition extended`(이전 `full`)를 사용합니다. 이전 값도 입력으로 허용합니다. 새 CLI가 반환하는 에디션과 `system.editions` 키는 `core`와 `extended`입니다. 구버전 프로젝트에 위임한 명령은 해당 버전의 이름을 반환할 수 있습니다.
 
 에이전트는 [Core ZIP 명령줄 설치](agent-setup.md)부터 시작하세요. [Windows 설치 도우미](setup.md#빠른-시작)를 내려받았다면 아래 명령으로 두 에디션을 설치할 수도 있습니다. Windows x64 터미널에서 실행한 `rave.exe`는 인자가 없으면 관리 화면을 엽니다. 파이프와 비대화형 실행에서는 도움말을 출력하고 종료합니다. 자동화할 때는 명령을 명시하세요.
 

@@ -8,7 +8,7 @@ Use **Windows x64 PowerShell**. The Core ZIP needs no clone, build or Setup wiza
 
 **[Choose an edition](../README.en.md#rave-core-and-rave-extended).** Start with Core for new installations, including Git-based team installs. Preserve the current edition during updates. Writing game scripts does not require Extended. If the task needs `execute_code` or a `script` tool that compiles C# at invocation, explain the need and confirm with the user before installing Extended. Only run reviewed code in a trusted project.
 
-In v1.7.0, Standard became Core and Full became Extended. Use `--edition core` or `--edition extended`. Old option values `standard` and `full` remain aliases. Read `core` and `extended` in v1.7.0 discovery results. Older project CLIs and bridges can still report the old names.
+In v1.7.0, Standard became Core and Full became Extended. Use `--edition core` or `--edition extended`. Old option values `standard` and `full` remain aliases. Read `core` and `extended` in discovery results since v1.7.0. Older project CLIs and bridges can still report the old names.
 
 ## 1. Check for an existing CLI
 
@@ -25,7 +25,7 @@ For a new install, verify the release ZIP before extraction. **Omit `--codex` fo
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$base = 'https://github.com/jhi-sys/RAVE/releases/download/v1.7.0'
+$base = 'https://github.com/jhi-sys/RAVE/releases/download/v1.7.1'
 $work = Join-Path $env:TEMP ("rave-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 $zip = Join-Path $work 'RAVE-Core-win-x64.zip'
@@ -44,7 +44,7 @@ $u = Join-Path $env:LOCALAPPDATA 'Programs\RAVE\rave.exe'
 & $u --version
 ```
 
-Expect `result.scope` to be `global` and version `1.7.0`. This leaves project files untouched. Use the installed `$u` from here on. For a user-only install, check `& $u projects --discover` for CLI and skill status, then stop.
+Expect `result.scope` to be `global` and version `1.7.1`. This leaves project files untouched. Use the installed `$u` from here on. For a user-only install, check `& $u projects --discover` for CLI and skill status, then stop.
 
 ## 3. Inspect the requested Unity project
 

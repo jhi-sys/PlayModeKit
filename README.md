@@ -9,10 +9,10 @@
 <p align="center">
   <a href="#빠른-시작"><strong>빠른 시작</strong></a> ·
   <a href="docs/agent-setup.md">에이전트 설치 가이드</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Setup.exe">Setup.exe</a> ·
   <a href="#rave-core와-rave-extended">에디션 비교</a> ·
   <a href="docs/comparison.md">성능 비교</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.7.0">v1.7.0</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.7.1">v1.7.1</a> ·
   <a href="README.en.md">English</a>
 </p>
 
@@ -25,7 +25,7 @@
 
 ## 왜 RAVE인가요?
 
-- **가벼운 실행** — 별도 런타임 설치나 MCP 서버 설정이 필요 없습니다. [974.5 KiB Rust CLI](docs/results/core-1.7.0.json)로 `rave --version`을 실행하는 데 9.10 ms가 걸렸습니다(Windows x64, 30회 중앙값).
+- **가벼운 실행** — 별도 런타임 설치나 MCP 서버 설정이 필요 없습니다. v1.7.0의 [974.5 KiB Rust CLI](docs/results/core-1.7.0.json)로 `rave --version`을 실행하는 데 9.10 ms가 걸렸습니다(Windows x64, 30회 중앙값).
 - **변경분만 조회** — 큐브 100개 중 하나를 끄고 v1.6.3의 `query --since`로 변경분만 읽자 응답이 [15,262 B에서 422 B](docs/results/grid-1.6.3.json)로 줄었습니다. 에이전트는 [JSON과 종료 코드](docs/cli.md#출력과-운영)로 다음 동작을 결정합니다.
 - **플레이 검증** — `watch`로 [3분간 상태 변화 20,924건](docs/results/stream-1.6.2.json)을 순번 누락 없이 받았습니다(v1.6.2). `--strict-evidence`를 켜면 누락도 실패로 판정합니다. [Windows 개발 빌드](docs/results/core-1.7.0.json)에서도 이동을 검증하고 오류를 잡았습니다.
 - **한 번에 실행 취소** — `apply --dry-run`으로 계획을 미리 확인하세요. `expect`로 지정한 값이 바뀌면 첫 변경 전에 멈춥니다. 적용 도중 실패하면 [해당 계획의 편집만 되돌립니다](docs/verification.md).
@@ -83,9 +83,9 @@ Unity 에디터 연결도 각각 확인해 줘.
 | C# 즉시 실행 (`execute_code`) | — | ✅ |
 | C# 파일을 실행하는 `script` 도구 | — | ✅ |
 | Roslyn 컴파일러 포함 | — | ✅ |
-| v1.7.0 ZIP 다운로드 | [1.58 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Core-win-x64.zip) | [5.08 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Extended-win-x64.zip) |
+| v1.7.1 ZIP 다운로드 | [1.40 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Core-win-x64.zip) | [4.90 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Extended-win-x64.zip) |
 
-[SHA-256 확인](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
+[SHA-256 확인](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
 
 > **Extended는 Unity 에디터 권한으로 C#을 실행합니다.** 신뢰할 수 있는 프로젝트에서 검토한 코드만 실행하세요. [보안 안내](SECURITY.md)
 

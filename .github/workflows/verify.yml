@@ -30,6 +30,8 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: stable
       - run: python tests/package.py
+      - run: python tests/cleanup.py
+      - run: .\scripts\clean.ps1 -DryRun -Deep
       - run: python tests/install.py
       - run: python tests/updates.py
       - run: python tests/lifecycle.py

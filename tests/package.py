@@ -2,11 +2,13 @@
 
 import hashlib
 import json
-from pathlib import Path
+import posixpath
+import re
 import struct
 import tomllib
 import zipfile
 import zlib
+from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 version = tomllib.loads((root / "Cargo.toml").read_text("utf-8"))["package"]["version"]
@@ -23,26 +25,43 @@ assert raw[-8:] == b"UPSET120"
 length = struct.unpack("<Q", raw[-16:-8])[0]
 bundle = raw[-length - 48 : -48]
 assert hashlib.sha256(bundle).digest() == raw[-48:-16]
-assert (
-    raw[: -length - 48]
-    == (root / "target/release/rave-manager.exe").read_bytes()
-)
+assert raw[: -length - 48] == (root / "target/release/rave-manager.exe").read_bytes()
 data = zlib.decompress(bundle)
 start = struct.unpack("<I", data[:4])[0] + 4
 index = json.loads(data[4:start])
 catalog = (root / "scripts/package-files.txt").read_text("utf-8").splitlines()
-assert len(set(p.lower() for p in catalog)) == len(catalog)
+assert len({p.lower() for p in catalog}) == len(catalog)
+assert not any(
+    p.startswith(("tests/", "docs/results/")) or p == "docs/verification.md"
+    for p in catalog
+)
+
+
+def check_document(path, source, packaged, files):
+    # Only the destinations of links to omitted files may change.
+    def expected(match):
+        dest, sep, fragment = match[1].decode().partition("#")
+        if not dest:
+            return match[0]
+        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), dest))
+        if resolved in files:
+            return match[0]
+        assert (root / resolved).is_file(), (path, resolved)
+        return f"](https://github.com/jhi-sys/RAVE/blob/v{version}/{resolved}{sep}{fragment})".encode()
+
+    assert re.sub(rb"\]\(([^():\s]+)\)", expected, source) == packaged, path
+
+
 for edition, name in zip(("core", "extended"), names):
-    files = {
-        n: root / "target/release" / n
-        for n in ("rave.exe", "rave-manager.exe")
-    }
+    files = {n: root / "target/release" / n for n in ("rave.exe", "rave-manager.exe")}
     for path in catalog:
         dest = path
-        if path.startswith("extras/full/"):
+        if path.startswith("extras/extended/"):
             if edition == "core":
                 continue
-            dest = "Packages/dev.unitypilot.bridge/" + path.removeprefix("extras/full/")
+            dest = "Packages/dev.unitypilot.bridge/" + path.removeprefix(
+                "extras/extended/"
+            )
         files[dest] = root / path
     assert (
         "Packages/dev.unitypilot.bridge/Editor/Handlers/CodeExecutor.cs" in files
@@ -50,15 +69,21 @@ for edition, name in zip(("core", "extended"), names):
     assert "skills/rave/SKILL.md" in files
     with zipfile.ZipFile(dist / (name + ".zip")) as archive:
         assert sorted(archive.namelist()) == sorted(f"{name}/{p}" for p in files)
-        meta=json.loads(archive.read(f"{name}/Packages/dev.unitypilot.bridge/package.json"))
-        assert meta["displayName"] == "RAVE " + edition.title() and meta["version"] == version
+        meta = json.loads(
+            archive.read(f"{name}/Packages/dev.unitypilot.bridge/package.json")
+        )
+        assert (
+            meta["displayName"] == "RAVE " + edition.title()
+            and meta["version"] == version
+        )
         for p, local in files.items():
             offset, size = index.pop(f"{edition}/{p}")
-            assert (
-                local.read_bytes()
-                == archive.read(f"{name}/{p}")
-                == data[start + offset : start + offset + size]
-            ), p
+            packed = archive.read(f"{name}/{p}")
+            assert packed == data[start + offset : start + offset + size], p
+            if p.endswith(".md") and (p.startswith("docs/") or "/" not in p):
+                check_document(p, local.read_bytes(), packed, files)
+            else:
+                assert local.read_bytes() == packed, p
     print("PASS", edition, len(files), "packaged files")
 assert not index
 print("PASS hashes, archive membership and setup payload equality")
