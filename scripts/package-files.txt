@@ -262,6 +262,7 @@ README.en.md
 README.md
 SECURITY.md
 THIRD_PARTY.md
+docs/agent-setup.md
 docs/cli.md
 docs/comparison.en.md
 docs/comparison.md

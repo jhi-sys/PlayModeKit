@@ -6,8 +6,9 @@
   <strong>Batch Unity edits and verify gameplay with Codex CLI.</strong>
 </p>
 <p align="center">
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/RAVE-Setup.exe"><strong>↓ Windows Setup</strong></a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.2">v1.6.2 · ZIPs</a> ·
+  <a href="docs/agent-setup.md"><strong>Agent setup</strong></a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.2">v1.6.2</a> ·
   <a href="README.md">한국어</a>
 </p>
 
@@ -27,18 +28,26 @@ On the next edit, Codex can request just the scene changes with `query --since` 
 
 ## Quick start
 
-1. **Once per Windows user** — [Check the SHA-256 digest](docs/setup.en.md) of the unsigned [installer](https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/RAVE-Setup.exe). Choose **English → Install for this user**. The Codex skill is selected by default.
-2. **Once per project** — Save and close the project. Open **RAVE** from Start, select the project, then choose **Install bridge → Personal project (Standard) → Apply**. For shared projects, use the [Git install](docs/setup.en.md#shared-projects-and-portable-installs).
-3. **Check the connection** — Reopen the project in Unity, wait for compilation, then select **Tools → RAVE → Check connection**.
-
-Enter Play Mode and start a fresh Codex session in your project folder. You can watch logs without adding game code.
+**Give Codex CLI the repository link.** Open a personal Unity project folder on Windows x64 and paste this request. You can start before the `$rave` skill is installed.
 
 ```text
-$rave Watch logs for 10 seconds.
-If a new exception occurs,
-show its stack trace.
-Leave the game running.
+https://github.com/jhi-sys/RAVE
+Follow docs/agent-setup.md to
+install RAVE Standard for this
+project from the command line.
+Check the Codex skill and the
+Unity connection separately.
 ```
+
+The [agent setup guide](docs/agent-setup.md) uses the Standard ZIP, checks its SHA-256 digest and skips the interactive Windows installer.
+
+1. **Once per user** — From the extracted ZIP, run `.\rave.exe install --global --codex` to install the CLI and skill. Other agents can omit `--codex`.
+2. **Once per project** — Run `projects --discover` first. If the bridge is missing, save and close the project. Use `install --edition standard` for a personal project or `install --team` for a [shared project](docs/setup.en.md#shared-projects-and-portable-installs).
+3. **Verify the connection** — Reopen Unity and wait for compilation. Run `health --check` and confirm the expected project path and `result.verified` set to `true`.
+
+For a keyboard menu, use [Windows Setup](docs/setup.en.md#install). Once installed, start a fresh Codex session and try this while the game is running.
+
+> `$rave Watch logs for 10 seconds. Show the stack trace of any new exception and leave the game running.`
 
 ## Standard and Full
 

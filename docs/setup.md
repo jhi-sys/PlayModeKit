@@ -1,6 +1,6 @@
 # RAVE v1.6.2 설치와 첫 검증
 
-[README](../README.md) · [English](setup.en.md) · [CLI와 자동화](cli.md) · [제거와 복원](cli.md#제거와-복원)
+[README](../README.md) · [English](setup.en.md) · [에이전트용 명령줄 설치](agent-setup.md) · [CLI와 자동화](cli.md) · [제거와 복원](cli.md#제거와-복원)
 
 ## 요구 사항
 
@@ -102,7 +102,7 @@ RAVE는 `%LOCALAPPDATA%\Programs\RAVE`에 설치됩니다. 관리자는 이전 �
 https://github.com/jhi-sys/RAVE.git?path=/Packages/dev.unitypilot.bridge#v1.6.2
 ```
 
-- Unity 프로젝트 **밖에서** `.\rave.exe install --codex`를 실행하면 프로젝트를 수정하지 않고 사용자용 배포본과 스킬만 설치합니다. 결과의 `scope`가 `codex_only`인지 확인합니다.
+- 압축을 푼 폴더에서 `.\rave.exe install --global --codex`를 실행하면 사용자용 CLI와 해당 에디션, 스킬을 설치합니다. `result.scope`가 `global`이면 프로젝트 파일은 그대로입니다.
 - 포터블로 사용할 때는 압축을 푼 위치를 유지하고 `install`에서 `--codex`를 생략합니다. 선택적으로 `.\Install-CodexSkill.ps1`을 실행해 해당 경로의 스킬만 등록할 수 있습니다.
 
 ## 중지와 제거
