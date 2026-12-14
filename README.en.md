@@ -1,145 +1,95 @@
+<div align="center">
+
 # UnityPilot
 
-[![Release](https://img.shields.io/badge/release-v1.2.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.2.0)
-![Windows](https://img.shields.io/badge/Windows-x64-0078D4)
-![Unity](https://img.shields.io/badge/Unity-6000.6.10f1-222222)
-![Rust](https://img.shields.io/badge/CLI-Rust-b94718)
-[![License](https://img.shields.io/badge/license-MIT-16805e)](LICENSE)
+**Edit Unity scenes from Codex CLI and check what actually happens in Play Mode.**
 
-[한국어](README.md) · **English** · [Releases](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.2.0) · [Runtime plans](skills/unitypilot/references/runtime.md)
+[![Release v1.2.0](https://img.shields.io/badge/release-v1.2.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.2.0)
+![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)
+[![Tested on Unity 6000.6.10f1](https://img.shields.io/badge/tested_on-Unity_6000.6.10f1-333333)](docs/verification.md)
+[![License MIT](https://img.shields.io/badge/license-MIT-16805e)](LICENSE)
 
-UnityPilot lets Codex CLI edit a Unity scene, run the game and check what happened. A native Rust executable connects to a C# bridge inside the Editor. No separate server process is required.
+**[Download Windows Setup · 5.14 MB](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Setup.exe)** · [Quick start](#quick-start) · [Compare tools](#which-tool-fits) · [한국어](README.md)
 
-> Use `$unitypilot` to check the player's jump. Record the starting height, trigger a jump and verify that the player rises at least 0.5 units within one second. Save a screenshot and the log if the check fails.
+</div>
 
-- Inspect objects, edit prefabs and group multiple scene operations into one Undo step.
-- Track field changes and exceptions during Play Mode or in a Windows Development Build.
-- Search asset references by GUID with the Editor closed.
-- Get compact JSON results, newline-delimited events and file paths for larger reports.
+> `$unitypilot` Watch my current Play Mode session for ten seconds. Report any new exceptions with their stacks. Leave the game running.
 
-## Requirements and downloads
+Use `watch` to observe a session you started. Use `run` to start a test, evaluate conditions and capture the screen on failure. Save the steps as JSON to repeat the same check after the next edit.
 
-Windows x64 and Unity Editor. The package declares Unity 2022.3 as its minimum. We tested Unity 6000.6.10f1. Unity Package Manager resolves Newtonsoft JSON. Tests, uGUI, Timeline and Recorder tools depend on their respective Unity packages.
+## Quick start
 
-Sign in with a GitHub account that has access to this private repository.
-
-**[Download UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Setup.exe)** for the guided Windows installer. It includes both editions. Use a ZIP if you need a portable copy.
-
-| Download | Use it for |
-|---|---|
-| [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-win-x64.zip) | Recommended for editing, testing and monitoring gameplay |
-| [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Full-win-x64.zip) | Includes Roslyn for `execute_code` and JSON `script` definitions |
-
-Both archives contain the same CLI. Choose one bridge per project. Compare the download's `Get-FileHash` output with [SHA256SUMS](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/SHA256SUMS).
-
-## Install
-
-1. **Once per Windows user**, open Setup and choose English. Move with ↑↓, select with Enter, and go back with Esc. Select **Install / repair**. Codex skill registration and a Start menu shortcut are optional. This step leaves project files, PATH, MCP settings and AGENTS.md untouched.
-2. **For each project**, save and close it. Open **UnityPilot → Projects** from Start. Select the exact path or drop a project folder into the path prompt. Select **Install → Standard → Apply**. Choose Full only for trusted code. Changing editions affects just this project. Review absolute `file:` paths before committing a manifest.
-3. Choose **Open Unity and verify** or open it later through Unity Hub. After compilation, use **Tools → UnityPilot → Check connection** in Unity. You can also use **Check connection** in the manager. The launch option expects the exact version in the default Hub location.
-4. Start a fresh Codex session in the project and ask `$unitypilot` for the current project's path, Editor PID, edition and Play Mode state. The skill indicator only reports its installation. Multiple sessions may target the same project. Serialize changes and Play Mode control.
-
-```powershell
-$project = 'D:\Game'
-$u = "$env:LOCALAPPDATA\Programs\UnityPilot\unitypilot.exe"
-& $u projects --installed
-& $u --project $project health --check
-```
-
-Check the path and `verified`. This confirms the authenticated Editor and main thread responded, without starting Play Mode. When offline, inspect `error.local`.
-
-### Remove or restore
-
-- **Stop local bridge** stops the current listener. **Start on launch** is shared by all projects.
-- Close the target and select **Remove from project**. Preview the scope and confirm. Select the previous local package option to undo a switch. With a direct code dependency, resolve the listed references first. The manager keeps source files, recordings, reports and other projects. Only confirmed project credentials are eligible for cleanup.
-- For trusted projects, **Verify removal in Unity** runs a fresh batch Editor and checks the package lock and compiler log. Until then the result is pending. Backups live under `%LOCALAPPDATA%\UnityPilot\managed\backups`.
-- To uninstall shared files, detach projects and close the installed manager. Open the downloaded **UnityPilot-Setup.exe → Remove user install**. Review references and modified files. Check unregistered projects manually. Backups and user data stay.
-
-<details>
-<summary>Open projects, shared projects and portable installs</summary>
-
-- For an open project, select **Install package from disk** in Unity Package Manager and choose `Packages/dev.unitypilot.bridge/package.json`. Keep the package at that path.
-- For team projects, keep machine-specific paths out of source control. Pin Standard using **Install package from git URL** with repository read access.
+1. **Once per user**, open [UnityPilot-Setup.exe](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Setup.exe). Choose **English → Install / repair** with ↑↓ and Enter. The Codex skill and Start menu shortcut are selected by default.
+2. **For each project**, save and close it. Open **UnityPilot → Projects** from Start, pick the project folder, then choose **Install → Standard → Apply**.
+3. **Check the connection.** Open the project in Unity. Once compilation finishes, choose **Tools → UnityPilot → Check connection**. Confirm the path and Editor PID.
+4. **Start a fresh Codex session in the project directory** and paste this request.
 
 ```text
-https://github.com/jhi-sys/UnityPilot.git?path=/Packages/dev.unitypilot.bridge#v1.2.0
+$unitypilot Check the current project path and Editor PID.
+In Edit Mode, verify compilation and, if it passes, play for five seconds.
+Save logs and a screenshot on failure. If the game is already running, leave it running.
 ```
 
-- Running `.\unitypilot.exe install --codex` **outside a Unity project** installs the CLI and skill only. Check for `scope: codex_only`.
-- For a portable installation, omit `--codex` and keep the extracted directory in place. Optionally use `.\Install-CodexSkill.ps1` to point Codex at that executable.
+Start with **Standard** for editing, tests and runtime checks. Choose **Full** to run trusted C# snippets directly in the Editor. Setup includes both editions.
 
-</details>
+[Setup guide](docs/setup.en.md) · [Shared projects and Git](docs/setup.en.md#shared-projects-and-portable-installs) · [Remove or restore](docs/setup.en.md#remove-or-restore) · [SHA-256](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/SHA256SUMS)
 
-### Optional project instructions
+## Which tool fits?
 
-If your team prefers UnityPilot, copy the relevant lines into your project's AGENTS.md. The installer never edits this file.
+| Your main task | Start with | Trade-off |
+|---|---|---|
+| Repeat a gameplay check after a Codex edit | **UnityPilot** | Keep actions, deadlines, assertions and failure evidence in one plan. The release targets Windows x64 and needs a bridge in each project. |
+| Manage Editor versions, modules and CI builds | **[Unity CLI and official MCP](https://docs.unity.com/en-us/unity-cli/replace-mcp-server-unity-cli)** | Unity supplies the management commands and the Pipeline integration. Driving the Editor through Pipeline needs Unity 6 or later. |
+| Edit from several MCP clients, macOS or Linux | **[isuzu-shiranui/UnityMCP](https://github.com/isuzu-shiranui/UnityMCP/blob/v4.4.2/README.en.md)** | The Editor hosts MCP directly and a native CLI is available. If you already use its MCP connection, latency alone is a weak reason to migrate. |
+
+### How long does a status check take?
+
+We read **Play Mode and compilation state** in the same Unity 6000.6.10f1 Editor on Windows x64. Timings are medians of 180 calls each. Sizes cover the CLI executable alone.
+
+| Metric | UnityPilot 1.2.0 | isuzu 4.4.2 | Unity CLI 1.3.0 |
+|---|---:|---:|---:|
+| New CLI process per call | **14.24 ms** | 23.59 ms | 572.35 ms |
+| Initialized MCP client | 0.609 ms | 0.605 ms | 3.333 ms |
+| CLI executable | **0.89 MB** | 6.98 MB | 50.67 MB |
+
+For a shell command, UnityPilot took **about 40% less time** than isuzu. With initialized MCP clients, the two medians differed by 0.004 ms. Unity's official status command returns more Editor information. These measurements exclude builds, model latency and token costs.
+
+[Method and trade-offs](docs/comparison.en.md) · [All samples](docs/results/comparison.json) · [Reproduce](tests/compare/README.md)
+
+## What can you verify?
+
+| Question | Check |
+|---|---|
+| Did the movement event arrive within 0.5 seconds? | [Movement plan](examples/probe.json) checks event order, displacement from a baseline and the action count. |
+| Did a button actually change state? | [uGUI plan](examples/click.json) requires `pressed` to become true within one second of the click. |
+| Can I undo a bulk edit? | Preview the [100-cube grid](examples/grid.json) and apply it as one Undo group. |
+| Which assets refer to a prefab while Unity is closed? | Use `graph refs` to find GUID references in files. See [CLI examples](docs/setup.en.md#first-check). |
+
+The runtime examples target the test scene. Adapt [watch paths and input hooks](skills/unitypilot/references/runtime.md) to your own game. The observer stays out of non-development Player builds.
+
+## Docs and downloads
+
+- **Codex** · [Skill](skills/unitypilot/SKILL.md) · [Setup and CLI examples](docs/setup.en.md) · [Add a project tool](docs/extensions.md)
+- **Verification** · [Runtime plans](skills/unitypilot/references/runtime.md) · [46 Standard checks](docs/results/standard.json) · [42 Full checks](docs/results/full.json) · [Build and tests, Korean](docs/verification.md#소스에서-재현)
+- **Portable** · [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-win-x64.zip) · [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.2.0/UnityPilot-Full-win-x64.zip) · [Releases](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.2.0)
+
+<details>
+<summary>Optional project instructions for AGENTS.md</summary>
+
+Setup leaves `AGENTS.md` untouched. Add the lines that fit your project's existing rules.
 
 ```markdown
 ## Unity development
 
-- Prefer the unitypilot skill for Unity Editor operations.
-- Confirm the target project and inspect existing state before edits.
-- Prefer structured tools over arbitrary C# snippets.
-- Verify compilation after script edits and test changed gameplay behavior.
-- Preserve user-owned Play Mode sessions.
-- Report new errors, failed assertions and anything left unverified.
+- Use the unitypilot skill for Unity Editor operations.
+- Confirm the project path and inspect the current state before editing.
+- Verify compilation and test the changed behavior in Play Mode.
+- Preserve Play Mode sessions started by the user.
+- Report failed assertions, new errors and anything left unverified.
 ```
 
-## First check
+</details>
 
-In the same shell, set the path to the open project. Start in Edit Mode.
+---
 
-```powershell
-$project = 'D:\Game'
-$smoke = '{"seconds":5,"failOn":"error","history":256}'
-& $u --project $project verify
-if ($LASTEXITCODE -eq 0) {
-    $smoke | & $u --project $project run - --capture-on-fail Temp/failure.png
-}
-```
-
-This checks compilation and watches for runtime errors for five seconds. To verify gameplay, add explicit [assertions and input hooks](skills/unitypilot/references/runtime.md). Use `watch` to observe an existing Play Mode session without stopping it.
-
-| Task | Run from the project root |
-|---|---|
-| Find a scene object | `& $u query --name Player` |
-| Inspect components | `& $u inspect --object-path /Player` |
-| Run PlayMode tests | `& $u verify --no-compile --test play --filter Movement` |
-| Inspect exceptions | `& $u logs --stack-trace --limit 10` |
-| Stream a running game | `& $u watch --seconds 10 --stream` |
-| Capture the game camera | `& $u capture --view game` |
-| Find references offline | `& $u graph refs Assets/Prefabs/Hero.prefab` |
-| Discover a tool | `& $u tools prefab` then `& $u tools prefab_instantiate` |
-
-## Extend the Editor
-
-Save this example as `Assets/Editor/PilotSceneTools.cs`. Once Unity finishes compiling, run `& $u call active_scene_summary`. Both editions discover attributed methods.
-
-```csharp
-using UnityEngine.SceneManagement;
-using UnityPilot.Editor.Core;
-using UnityPilot.Editor.Core.Attributes;
-
-internal static class PilotSceneTools
-{
-    [McpTool("active_scene_summary", "Read the active scene and its root count.",
-        Idempotency = McpIdempotency.Safe)]
-    public static object Summary()
-    {
-        var scene = SceneManager.GetActiveScene();
-        return new { scene.name, scene.path, scene.rootCount };
-    }
-}
-```
-
-## Documentation and scope
-
-- [Codex skill](skills/unitypilot/SKILL.md) · [Runtime plans](skills/unitypilot/references/runtime.md) · [Batch example](examples/batch.json)
-- [Upstream tool reference](docs/upstream/tools.md) · [Input recording](docs/upstream/input-tools.md) · [JSON tool definitions](docs/upstream/defined-tools.md)
-- [Build and verification, Korean](docs/verification.md) · [Standard results](docs/results/standard.json) · [Full results](docs/results/full.json)
-
-The Editor bridge listens on loopback. Keep the files in `%LOCALAPPDATA%\UnityPilot` private. Use **Tools → UnityPilot** to stop the bridge or change startup behavior. Full can execute arbitrary C# with Editor privileges. Only run trusted code. The observer assembly is excluded from non-development Player builds.
-
-## License
-
-[MIT](LICENSE). The Editor bridge is derived from [UnityMCP 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/tree/7647bcab0ef8af53aff4c8f76cda502343d501ce). See [NOTICE.md](NOTICE.md) and [third-party licenses](THIRD_PARTY.md).
+UnityPilot is an independent project with a Rust CLI and runtime observer. Its C# Editor bridge is derived from [UnityMCP 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/blob/v4.4.2/README.en.md). [MIT](LICENSE) · [Origin and modifications](NOTICE.md) · [Dependency licenses](THIRD_PARTY.md)

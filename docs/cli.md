@@ -1,6 +1,6 @@
 # UnityPilot CLI 사용 가이드
 
-[한국어 README](../README.md) · [English](../README.en.md)
+[한국어 README](../README.md) · [설치와 첫 검증](setup.md) · [프로젝트 도구 추가](extensions.md) · [English](../README.en.md)
 
 Codex CLI에서 Unity 프로젝트를 편집하고 실제 게임 동작을 검증하는 Windows x64 도구입니다. Rust CLI와 Unity C# 패키지를 함께 사용합니다. Unity를 열지 않고도 파일 참조를 조사할 수 있습니다.
 
@@ -37,7 +37,7 @@ $project = 'D:\Game'
 & $u --project $project install --edition full --replace
 ```
 
-`--replace`는 기존 로컬 `file:` 경로를 전환할 때 사용합니다. Git, 레지스트리, 내장 패키지는 Unity에서 직접 관리하세요. 로컬 경로가 저장되는 `Packages/manifest.json`을 팀에 공유하기 전 [기본판 Git 버전 고정](../README.md#빠른-시작)을 검토하세요.
+`--replace`는 기존 로컬 `file:` 경로를 전환할 때 사용합니다. Git, 레지스트리, 내장 패키지는 Unity에서 직접 관리하세요. 로컬 경로가 저장되는 `Packages/manifest.json`을 팀에 공유하기 전 [기본판 Git 버전 고정](setup.md#팀-프로젝트와-포터블-설치)을 검토하세요.
 
 ### 제거와 복원
 
