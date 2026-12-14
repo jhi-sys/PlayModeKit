@@ -12,6 +12,7 @@ pub enum Tone {
     Ink,
     Dim,
     Mint,
+    Lime,
     Gold,
     Iris,
     Rose,
@@ -20,17 +21,18 @@ use Tone::*;
 impl Tone {
     fn ansi(self) -> &'static str {
         match self {
-            Ink => "\x1b[38;2;231;237;249m",
-            Dim => "\x1b[38;2;156;173;200m",
-            Iris => "\x1b[38;2;174;159;255m",
-            Mint => "\x1b[38;2;86;227;237m",
-            Gold => "\x1b[38;2;255;201;111m",
-            Rose => "\x1b[38;2;255;147;157m",
+            Ink => "\x1b[38;2;246;243;255m",
+            Dim => "\x1b[38;2;189;181;216m",
+            Iris => "\x1b[38;2;190;169;255m",
+            Mint => "\x1b[38;2;94;245;212m",
+            Lime => "\x1b[38;2;219;255;107m",
+            Gold => "\x1b[38;2;255;206;129m",
+            Rose => "\x1b[38;2;255;152;147m",
         }
     }
 }
-const BASE: &str = "\x1b[48;2;16;21;34m";
-const FOCUS: &str = "\x1b[48;2;48;52;86m";
+const BASE: &str = "\x1b[48;2;22;19;45m";
+const FOCUS: &str = "\x1b[48;2;56;46;92m";
 const STRONG: &str = "\x1b[1m";
 const NORMAL: &str = "\x1b[22m";
 fn clean(s: &str) -> String {
@@ -139,7 +141,7 @@ impl Row {
         }
         let bg = if focus { FOCUS } else { BASE };
         let bold = if focus { STRONG } else { NORMAL };
-        let accent = if focus { Mint } else { Iris };
+        let accent = if focus { Lime } else { Iris };
         format!(
             "{bg}{bold}{}{mark}{}{text}{NORMAL}{gap}{}{value}  {BASE}",
             accent.ansi(),
@@ -203,6 +205,29 @@ impl Screen {
         self.footer = s.into();
     }
 }
+fn header(cols: usize, color: bool) -> String {
+    let logo = if cols >= 54 {
+        "RAVE  /  Unity Editor"
+    } else {
+        "RAVE"
+    };
+    let version = format!("v{VERSION}");
+    let mark = if color {
+        format!("{}[{}✓{}]", Iris.ansi(), Lime.ansi(), Iris.ansi())
+    } else {
+        "[✓]".to_owned()
+    };
+    let gap = " ".repeat(cols.saturating_sub(width(logo) + version.len() + 8));
+    if color {
+        format!(
+            " {mark}  {STRONG}{}{logo}{NORMAL}{gap}{}{version}  ",
+            Ink.ansi(),
+            Dim.ansi()
+        )
+    } else {
+        format!(" {mark}  {logo}{gap}{version}  ")
+    }
+}
 impl Ui {
     pub fn draw(&self, screen: &Screen, cursor: &mut Cursor) {
         let (columns, height) = term::size();
@@ -216,25 +241,12 @@ impl Ui {
         let compact = height < 17;
         let roomy = height >= 24;
         let mut rows = Vec::<String>::new();
-        let version = format!("v{VERSION}");
-        let logo = if cols >= 54 {
-            "RAVE  /  Unity Editor"
-        } else {
-            "RAVE"
-        };
-        let gap = " ".repeat(cols.saturating_sub(width(logo) + version.len() + 8));
-        rows.push(format!(
-            " {}◢{}◤  {strong}{}{logo}{regular}{gap}{}{version}  ",
-            ink(Mint),
-            ink(Iris),
-            ink(Ink),
-            ink(Dim)
-        ));
+        rows.push(header(cols, color));
         if !compact {
             rows.push(format!(
                 " {}━━{}━━{}{}",
-                ink(Mint),
                 ink(Iris),
+                ink(Lime),
                 ink(Dim),
                 "─".repeat(cols.saturating_sub(6))
             ))
@@ -372,6 +384,16 @@ impl Ui {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn header_fits_both_layouts_without_color() {
+        for cols in 19..=84 {
+            let title = header(cols, false);
+            assert_eq!(width(&title), cols);
+            assert!(title.starts_with(" [✓]  RAVE"));
+            assert_eq!(title.contains("Unity Editor"), cols >= 54);
+            assert!(!title.contains('\x1b'));
+        }
+    }
     #[test]
     fn fits_korean_rows_and_strips_escape_sequences() {
         let row = Row::new("한글 프로젝트 Unity \x1b[2J").tag("Full   1.0.0 → 1.3.0", Gold);

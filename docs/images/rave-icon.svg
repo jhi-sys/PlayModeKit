@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img"><title>RAVE</title><defs><linearGradient id="neon" x1="0" y1="0" x2=".92" y2=".56"><stop stop-color="#C487FF"/><stop offset=".42" stop-color="#9E94FF"/><stop offset="1" stop-color="#56E3ED"/></linearGradient></defs><rect x="0" y="0" width="128" height="128" rx="29" fill="#0C1023"/><g transform="translate(14 13) scale(1)" opacity="1"><path d="M0 47H18L41 5H70L48 39H92L26 100L41 63H0Z" fill="url(#neon)"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-labelledby="title desc">
+  <title id="title">RAVE</title>
+  <desc id="desc">Lavender brackets around a lime check mark.</desc>
+<rect x="0" y="0" width="120" height="120" rx="28" fill="#16132D"/>
+<g transform="translate(10 10) scale(1)" opacity="1"><path d="M31 10H10V90H31M69 10H90V90H69" fill="none" stroke="#BBA5FF" stroke-width="9.5" opacity="1" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 51L44 66 72 34" fill="none" stroke="#DBFF6B" stroke-width="11" opacity="1" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

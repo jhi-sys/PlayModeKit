@@ -280,6 +280,7 @@ docs/results/full-1.4.0.json
 docs/results/full-1.5.0.json
 docs/results/full-1.6.0.json
 docs/results/full-1.6.1.json
+docs/results/full-1.6.2.json
 docs/results/full.json
 docs/results/performance-1.5.0.json
 docs/results/profile.json
@@ -288,6 +289,7 @@ docs/results/standard-1.4.0.json
 docs/results/standard-1.5.0.json
 docs/results/standard-1.6.0.json
 docs/results/standard-1.6.1.json
+docs/results/standard-1.6.2.json
 docs/results/standard.json
 docs/runtime.md
 docs/setup.en.md

@@ -2,6 +2,36 @@
 
 Windows x64, Unity 6000.6.10f1, Rust 1.100.1 MSVC, CPU/GPU 카운터를 제공하는 D3D11 에디터를 사용했습니다. 사용자 게임과 분리된 작은 씬에 카메라, 큐브, 입력을 받는 컴포넌트와 uGUI 버튼을 넣었습니다.
 
+## RAVE v1.6.2 검증 결과
+
+[Standard 67개](results/standard-1.6.2.json)와 [Full 63개](results/full-1.6.2.json), Rust 테스트 16개가 통과했습니다. Standard에서는 Windows 개발 빌드와 배포 빌드도 검사했습니다. 에디터가 열린 상태에서 각 에디션의 CLI를 30회 새로 실행해 `status`를 측정했습니다. 중앙값은 Standard 9.552 ms, Full 10.359 ms였습니다. `rave.exe`는 996,352바이트이며 설치 관리자와 브리지는 별도입니다.
+
+### 이동 입력 중복 재현
+
+[이동 시나리오](../examples/probe.json)는 시작 X 좌표를 저장하고 게임에 등록된 `advance` 액션을 한 번 보냅니다. 이후 `moved` 이벤트, X 증가량 2 이상, `count` 1을 순서대로 검사합니다. 각 조건의 기한은 0.5초입니다. 키보드 드라이버는 이 실험의 검사 범위에 포함되지 않습니다.
+
+[테스트용 컴포넌트](../tests/fixture/PilotTarget.cs)의 `OnEnable`과 `OnDisable`에서 같은 핸들러를 두 번씩 등록하고 해제하는 복사본과 원본을 각각 새 프로젝트에서 실행했습니다. 두 실행 모두 `journal.errors`와 `journal.lost`는 0이었습니다. 중복 등록한 쪽은 앞의 두 조건을 통과한 뒤 마지막 조건에서 실패했습니다. 결과의 `failedStep`은 0부터 셉니다.
+
+```json
+[
+  {"coverage": "scenario", "passed": false, "failedStep": 4, "reason": "Step 4 deadline missed", "values": {"count": 2, "x": 4.0}},
+  {"coverage": "scenario", "passed": true, "failedStep": null, "reason": null, "values": {"count": 1, "x": 2.0}}
+]
+```
+
+### Reproduce the double input
+
+Use a disposable test project only. [Build from source](#소스에서-재현) and run `python tests/e2e.py --unity $editor --tag Replay`. Open `.build/projectReplay` in Unity. In its copy of `Assets/PilotTarget.cs`, repeat the subscription inside `OnEnable` and the matching unsubscription inside `OnDisable`. Wait for compilation. Run these commands in the repository root, remove the duplicate lines in the test project, then rerun the commands.
+
+```powershell
+$project = (Resolve-Path .build/projectReplay).Path
+$cli = (Resolve-Path target/release/rave.exe).Path
+& $cli --project $project call fixture_setup
+& $cli --project $project run examples/probe.json --stream
+```
+
+The plan sends one registered game action. Both runs emit `moved` and travel at least two units with zero logged errors. Only the fixed version satisfies `count == 1`. The JSON above shows selected fields from both reports, failing run first.
+
 ## RAVE v1.6.1 검증 결과
 
 - [Standard 67개](results/standard-1.6.1.json), [Full 63개](results/full-1.6.1.json), Rust 테스트 15개가 통과했습니다. 상태 조회는 각 에디션에서 30회 실행한 결과입니다.
@@ -151,6 +181,6 @@ python tests/e2e.py --unity $editor --full
 
 `tests/lifecycle.py`는 `.build/ab-*`에 새 프로젝트 두 개를 만듭니다. 자동 제거 검사는 기본 Unity Hub 위치의 6000.6.10f1을 사용합니다. 에디터 없이 설치만 검증하려면 `python tests/lifecycle.py`를 실행하세요.
 
-`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.6.1`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
+`tests/e2e.py --unity`는 새 `.build/project` 또는 `.build/full-test` 폴더만 만듭니다. 기존 폴더가 있으면 덮어쓰지 않습니다. 해당 테스트 프로젝트를 직접 열어둔 경우 `--unity`를 생략해 재실행할 수 있습니다. 다시 새 환경을 만들 때는 명령 끝에 영숫자 접미사 옵션 `--tag B` 등을 추가하세요. 테스트는 `dist/v1.6.2`의 ZIP에서 CLI와 브리지를 임시 사용자 폴더로 설치합니다. 동일한 CLI 바이너리와 격리된 테스트 프로젝트로 통합 동작을 확인합니다. 자동 실행은 배치 모드와 `-unityPilotServer`를 함께 사용합니다. 일반 배치 빌드에서는 서버가 시작되지 않습니다. 테스트 전용 fixture_setup은 테스트 씬을 다시 만드므로 테스트용 Assets를 실제 게임에 복사하지 마세요.
 
 프로파일을 다시 측정하려면 기본판 테스트 프로젝트를 Unity로 연 뒤 테스트 씬을 활성화하고 Edit Mode에서 `python tests/measure.py`를 실행합니다. 결과는 `.build/project-artifacts` 아래에 생성됩니다. GUI 장치가 없는 에디터는 첫 Play 전환에서 그래픽 오류를 기록할 수 있어 D3D11을 사용했습니다. 개발용 플레이어의 `--headless` 검사는 별도로 통과했습니다.
