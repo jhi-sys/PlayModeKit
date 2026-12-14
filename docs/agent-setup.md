@@ -21,7 +21,7 @@ For a new install, verify the release ZIP before extraction. **Omit `--codex` fo
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$base = 'https://github.com/jhi-sys/RAVE/releases/download/v1.6.2'
+$base = 'https://github.com/jhi-sys/RAVE/releases/download/v1.6.3'
 $work = Join-Path $env:TEMP ("rave-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 $zip = Join-Path $work 'RAVE-win-x64.zip'
@@ -40,7 +40,7 @@ $u = Join-Path $env:LOCALAPPDATA 'Programs\RAVE\rave.exe'
 & $u --version
 ```
 
-Expect `result.scope` to be `global` and version `1.6.2`. This leaves project files untouched. Use the installed `$u` from here on. For a user-only install, check `& $u projects --discover` for CLI and skill status, then stop.
+Expect `result.scope` to be `global` and version `1.6.3`. This leaves project files untouched. Use the installed `$u` from here on. For a user-only install, check `& $u projects --discover` for CLI and skill status, then stop.
 
 ## 3. Inspect the requested Unity project
 

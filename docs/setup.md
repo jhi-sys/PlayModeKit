@@ -1,10 +1,10 @@
-# RAVE v1.6.2 설치와 첫 검증
+# RAVE v1.6.3 설치와 첫 검증
 
 [README](../README.md) · [English](setup.en.md) · [에이전트용 명령줄 설치](agent-setup.md) · [CLI와 자동화](cli.md) · [제거와 복원](cli.md#제거와-복원)
 
 ## 요구 사항
 
-공개 릴리스는 GitHub 로그인 없이 받을 수 있습니다. v1.6.2 Setup은 코드 서명이 없습니다. 다운로드 후 PowerShell의 `Get-FileHash .\RAVE-Setup.exe` 결과를 [SHA256SUMS](https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/SHA256SUMS)와 대조하세요.
+공개 릴리스는 GitHub 로그인 없이 받을 수 있습니다. v1.6.3 Setup은 코드 서명이 없습니다. 다운로드 후 PowerShell의 `Get-FileHash .\RAVE-Setup.exe` 결과를 [SHA256SUMS](https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/SHA256SUMS)와 대조하세요.
 
 - Windows x64. 배포용 실행 파일에는 별도 Rust, Python, Node.js 설치가 필요 없습니다.
 - Unity 패키지의 선언된 최저 버전은 2022.3입니다. **Unity 6000.6.10f1**에서 에디터와 Windows 빌드를 검증했습니다.
@@ -14,7 +14,7 @@
 
 ### 1. 사용자 설치는 한 번만
 
-1. [RAVE-Setup.exe](https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/RAVE-Setup.exe)를 열고 **한국어 → 설치 시작**을 선택합니다. 기본값은 Codex 스킬과 시작 메뉴 바로가기를 포함합니다. ↑↓로 이동하고 Space로 옵션을 전환한 뒤 **설치 시작**에서 Enter를 누르세요. Esc로 취소합니다.
+1. [RAVE-Setup.exe](https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe)를 열고 **한국어 → 설치 시작**을 선택합니다. 기본값은 Codex 스킬과 시작 메뉴 바로가기를 포함합니다. ↑↓로 이동하고 Space로 옵션을 전환한 뒤 **설치 시작**에서 Enter를 누르세요. Esc로 취소합니다.
 2. 현재 사용자 폴더에 CLI와 두 에디션의 패키지를 설치합니다. Codex가 아직 없어도 진행할 수 있습니다. PATH, MCP 설정, 프로젝트의 `AGENTS.md`와 패키지 목록은 그대로 둡니다.
 
 ### 2. 프로젝트마다 등록
@@ -81,7 +81,7 @@ RAVE는 `%LOCALAPPDATA%\Programs\RAVE`에 설치됩니다. 관리자는 이전 �
 1. [최신 Setup](https://github.com/jhi-sys/RAVE/releases/latest)을 엽니다. **글로벌 업데이트 · 복구**에서 CLI와 Codex 스킬 버전을 따로 확인합니다. **다른 CLI**는 스킬이 예전 포터블 파일을 가리킨다는 뜻입니다. 기존 배포본과 일치하는 스킬은 선택해서 다시 연결할 수 있습니다. 수정한 스킬은 그대로 둡니다.
 2. **선택한 항목 적용**으로 사용자 설치를 업데이트합니다. 프로젝트별 패키지는 이때 바뀌지 않습니다. 이 화면은 내려받은 Setup과 로컬 설치를 비교합니다. GitHub의 새 버전을 자동 조회하지 않습니다.
 3. 프로젝트 이름이나 경로를 `/`로 검색합니다. 브리지가 실행 중인 에디터, 관리 기록, Unity Hub 목록, 현재 폴더와 최근에 선택한 프로젝트를 모아 표시합니다. 찾지 못했다면 **프로젝트 추가**로 경로를 입력하세요.
-4. 대상 프로젝트를 Unity에서 저장하고 닫은 뒤 `R`로 새로고침합니다. **에디션 유지 업데이트**에서 예를 들어 `Full 1.0.0 → Full 1.6.2`을 확인합니다. 기본 선택은 **취소**입니다. ↓로 **업데이트**를 선택하고 Enter를 누르세요.
+4. 대상 프로젝트를 Unity에서 저장하고 닫은 뒤 `R`로 새로고침합니다. **에디션 유지 업데이트**에서 예를 들어 `Full 1.0.0 → Full 1.6.3`을 확인합니다. 기본 선택은 **취소**입니다. ↓로 **업데이트**를 선택하고 Enter를 누르세요.
 5. **Unity 열고 연결 확인**으로 실제 연결까지 검사합니다. 되돌릴 때는 Unity를 닫고 **이전 패키지 복원**을 선택합니다. 복원하려면 이전 패키지 파일이 원래 경로에 있어야 합니다. 구버전으로 복원한 경우 해당 버전의 CLI가 필요할 수 있습니다.
 
 이전과 같은 버전의 로컬 패키지는 **기존 설치 등록**으로 연결 정보만 기록합니다. 폴더를 이동했다면 이전 경로가 사라졌고 manifest가 일치하는 경우에 **이전 경로에서 기록 이전**을 확인하세요. 잘못된 기록은 `W`로 확인할 수 있습니다.
@@ -99,7 +99,7 @@ RAVE는 `%LOCALAPPDATA%\Programs\RAVE`에 설치됩니다. 관리자는 이전 �
 - **Install package from git URL**로 직접 추가할 때는 아래 주소를 사용하세요. [Unity의 Git 의존성 안내](https://docs.unity3d.com/6000.0/Documentation/Manual/upm-git.html)
 
 ```text
-https://github.com/jhi-sys/RAVE.git?path=/Packages/dev.unitypilot.bridge#v1.6.2
+https://github.com/jhi-sys/RAVE.git?path=/Packages/dev.unitypilot.bridge#v1.6.3
 ```
 
 - 압축을 푼 폴더에서 `.\rave.exe install --global --codex`를 실행하면 사용자용 CLI와 해당 에디션, 스킬을 설치합니다. `result.scope`가 `global`이면 프로젝트 파일은 그대로입니다.

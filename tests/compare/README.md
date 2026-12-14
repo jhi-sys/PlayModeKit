@@ -1,8 +1,8 @@
-# RAVE v1.6.2 and two connected MCP clients
+# RAVE v1.6.3 and two connected MCP clients
 
-[한국어 비교](../../docs/comparison.md) · [English comparison](../../docs/comparison.en.md) · [Reads](../../docs/results/reads-1.6.2.json) · [Writes](../../docs/results/grid-1.6.2.json)
+[한국어 비교](../../docs/comparison.md) · [English comparison](../../docs/comparison.en.md) · [Reads](../../docs/results/reads-1.6.3.json) · [Writes](../../docs/results/grid-1.6.3.json)
 
-Use a fresh checkout on Windows x64, a licensed Unity 6000.6.10f1 Editor, Git, Python 3.11+ and Unity CLI 1.3.0. The test scene is temporary. The commands below run from the repository root. Check the [RAVE release hashes](https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/SHA256SUMS) before extracting the Standard ZIP.
+Use a fresh checkout on Windows x64, a licensed Unity 6000.6.10f1 Editor, Git, Python 3.11+ and Unity CLI 1.3.0. The test scene is temporary. The commands below run from the repository root. Check the [RAVE release hashes](https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/SHA256SUMS) before extracting the Standard ZIP.
 
 Run once per fresh checkout. Select `reads` to time status and X coordinates, or `grid` to place 100 cubes and compare RAVE query response sizes. The grid fixture opens a new empty scene after each trial. Keep it out of real projects.
 
@@ -47,9 +47,11 @@ try {
 }
 ```
 
-[GridFixture.cs](GridFixture.cs) checks 100 unique names, all positions, cube meshes and box colliders. [grid.py](grid.py) saves timings and byte counts in `.build/grid-1.6.2.json`. For the separate [strict stream run](../../docs/results/stream-1.6.2.json), build the source with `.\build.ps1` and run `python -B tests/e2e.py --unity $editor --tag Stream --soak-seconds 180` with a fresh tag. See [pressure.py](../pressure.py) for sequence checks.
+[GridFixture.cs](GridFixture.cs) checks 100 unique names, all positions, cube meshes and box colliders. [grid.py](grid.py) saves timings and byte counts in `.build/grid-1.6.3.json`. For the [published grid comparison](../../docs/results/grid-1.6.3.json), run the grid fixture four times in separate clean workspaces using matching Standard ZIPs in the order 1.6.2, 1.6.3, 1.6.3, 1.6.2. Each run writes 12 samples per client after two warmups. Pool the two sets of samples per version and client and take the median of all 24 values. The file retains both sets as `firstMs` and `secondMs`. The status and read measurements use one run with 1.6.3.
 
-[ReadFixture.cs](ReadFixture.cs) creates 64 root objects with local X positions 1 through 64. [reads.py](reads.py) validates all values on every run. It writes only tool versions and timings to `.build/reads-1.6.2.json`. See the [pinned CLI build](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) for the official executable used here.
+For the separate [v1.6.2 strict stream run](../../docs/results/stream-1.6.2.json), build the source with `.\build.ps1` and run `python -B tests/e2e.py --unity $editor --tag Stream --soak-seconds 180` with a fresh tag. See [pressure.py](../pressure.py) for sequence checks.
+
+[ReadFixture.cs](ReadFixture.cs) creates 64 root objects with local X positions 1 through 64. [reads.py](reads.py) validates all values on every run. It writes only tool versions and timings to `.build/reads-1.6.3.json`. See the [pinned CLI build](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) for the official executable used here.
 
 ---
 

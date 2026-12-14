@@ -7,33 +7,35 @@
 </p>
 <p align="center">
   <a href="docs/agent-setup.md"><strong>Agent setup</strong></a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.2/RAVE-Setup.exe">Setup.exe</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.2">v1.6.2</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.6.3">v1.6.3</a> ·
   <a href="README.md">한국어</a>
 </p>
 
 ## When to choose RAVE over Unity MCP
 
-Choose RAVE when you want Codex to **edit in bulk, review only the changes and replay gameplay checks**. Reuse the same plans without configuring a separate MCP server.
+Give Codex a repeatable plan to **edit a Unity scene and verify gameplay**. Review just the changes and undo the whole edit in one step. No separate MCP server setup is required.
 
-| Tool | Read 64 positions | Create 100 cubes |
+**Placing 100 cubes took 40.6% less time in v1.6.3.** The same 10×10 grid took [67.59 ms in v1.6.2 and 40.13 ms in v1.6.3](docs/verification.md).
+
+| Tool | Create 100 cubes | Read 64 positions |
 |---|---:|---:|
-| **RAVE** | **18.57 ms** | 76.23 ms |
-| isuzu MCP | 43.17 ms | 355.38 ms |
-| Unity MCP | 7.00 s | **52.53 ms** |
+| **RAVE** | **40.13 ms** | **17.66 ms** |
+| Unity MCP | 45.79 ms | 7.02 s |
+| isuzu MCP | 305.85 ms | 44.26 ms |
 
-RAVE took **57% less time** to read and **79% less time** to create than isuzu MCP. Official Unity MCP created the grid fastest. Both connected MCP clients were faster for one status check.
+On this grid, RAVE took **12.4% less time** than official Unity MCP and **86.9% less** than isuzu MCP. With `repeat` and `grid`, the layout took **137 B** of JSON arguments, compared with 960 B for Unity MCP and 6,790 B for isuzu.
 
-**Smaller commands for repeated edits.** RAVE uses `repeat` and `grid` to lay out 100 cubes in a 10×10 grid. JSON arguments totaled **137 B** for RAVE, 960 B for Unity MCP and 6,790 B for isuzu MCP.
+Reading 64 positions took **60.1% less time** than isuzu. Both connected MCP clients were faster for a single status check. For the position reads, official Unity MCP returned vectors while the others returned X only.
 
-Windows x64 · Unity 6000.6.10f1 · medians of 12 trials per task. Official Unity MCP returned position vectors. The others returned X only. [Method and data](docs/comparison.en.md)
+Windows x64 · Unity 6000.6.10f1 · Medians of 24 grid trials and 12 read trials · [Method and data](docs/comparison.en.md)
 
 ### What we tested in RAVE
 
-- **Read just the changes.** With one of 100 cubes disabled, `query --since` cut the response size by **97%**, [from 15,262 B to 422 B](docs/results/grid-1.6.2.json).
+- **Read just the changes.** With one of 100 cubes disabled, `query --since` cut the response size by **97%**, [from 15,262 B to 422 B](docs/results/grid-1.6.3.json).
 - **Protect work in progress.** When a checked value changed after preview, `apply` with `expect` [stopped before the first write](docs/verification.md#edit-and-runtime-checks).
-- **Verify gameplay.** In [three minutes of Play Mode](docs/results/stream-1.6.2.json), `watch` received 20,924 changes with no sequence gaps. `--strict-evidence` fails the check if stream data goes missing.
-- **Test a development build.** RAVE verified movement and caught an injected error in a Windows development build. [The non-development build excluded the observer DLL.](docs/verification.md#edit-and-runtime-checks)
+- **Verify gameplay.** In [three minutes of Play Mode on v1.6.2](docs/results/stream-1.6.2.json), `watch` received 20,924 changes with no sequence gaps. `--strict-evidence` fails the check if stream data goes missing.
+- **Test a development build.** RAVE verified movement and caught an injected error in a Windows development build. [The non-development build excluded the observer DLL.](docs/results/standard-1.6.3.json)
 
 ## Quick start
 

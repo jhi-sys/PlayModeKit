@@ -1,18 +1,18 @@
 # RAVE, official Unity MCP and isuzu UnityMCP
 
-[English README](../README.en.md) · [한국어](comparison.md) · [Raw samples](results/reads-1.6.2.json) · [Reproduce](../tests/compare/README.md)
+[English README](../README.en.md) · [한국어](comparison.md) · [Raw samples](results/reads-1.6.3.json) · [Reproduce](../tests/compare/README.md)
 
-## RAVE 1.6.2 and two connected MCP clients
+## RAVE 1.6.3 and two connected MCP clients
 
 Given 64 known scene paths, how long does it take to read all 64 local X coordinates? We also checked Play Mode status once per invocation in the same Editor. Times are medians of 12 and 30 trials respectively.
 
 | Client | 64 coordinates | One status check |
 |---|---:|---:|
-| RAVE Standard 1.6.2 · CLI | **18.572 ms** | 12.795 ms |
-| isuzu UnityMCP 4.4.2 · HTTP | 43.174 ms | **0.766 ms** |
-| Unity CLI 1.3.0 · MCP over stdio · Pipeline 1.1.0 | 7,002.601 ms | 3.727 ms |
+| RAVE Standard 1.6.3 · CLI | **17.663 ms** | 10.431 ms |
+| isuzu UnityMCP 4.4.2 · HTTP | 44.259 ms | **0.598 ms** |
+| Unity CLI 1.3.0 · MCP over stdio · Pipeline 1.1.0 | 7,020.074 ms | 3.024 ms |
 
-RAVE saved 24.602 ms (57.0%) over isuzu on 64 reads. Both connected MCP clients were faster for a single status check. If your work consists mostly of single queries, these results offer little reason to switch.
+RAVE saved 26.596 ms (60.1%) over isuzu on 64 reads. Both connected MCP clients were faster for a single status check. If your work consists mostly of single queries, these results offer little reason to switch.
 
 ### What each client requested
 
@@ -26,13 +26,15 @@ In a separate empty scene in the same Editor version, each tool placed 100 cubes
 
 | Client | Request | Median time | JSON argument bytes |
 |---|---|---:|---:|
-| RAVE CLI | One `apply` plan using `repeat` and `grid` | 76.228 ms | 137 B |
-| isuzu MCP | 100 sequential `gameobject_create` calls with positions | 355.382 ms | 6,790 B |
-| Official Unity MCP | One `gameobject_create_many` call with a position array | 52.530 ms | 960 B |
+| RAVE CLI | One `apply` plan using `repeat` and `grid` | **40.129 ms** | 137 B |
+| isuzu MCP | 100 sequential `gameobject_create` calls with positions | 305.848 ms | 6,790 B |
+| Official Unity MCP | One `gameobject_create_many` call with a position array | 45.791 ms | 960 B |
 
-After two warmups per client, we timed 12 trials each. Unity MCP created the grid fastest. RAVE used the smallest input and took 78.55% less time than isuzu. A compact rule fits this regular layout. Arbitrary positions may need more input.
+In each of two sessions, we warmed up each tool twice and timed 12 trials. Across all 24 trials per tool, RAVE took 12.4% less time than official Unity MCP and 86.9% less than isuzu. The [version comparison](verification.md) measured 67.59 ms for v1.6.2 and 40.13 ms for v1.6.3.
 
-The [runner](../tests/compare/grid.py) sums the UTF-8 lengths of compact JSON arguments, including the nested tool name in RAVE's plan. This excludes shell syntax, RPC envelopes, responses and prompts. It does not measure model tokens. [Raw samples and response sizes](results/grid-1.6.2.json)
+The same `apply` command now parses the primitive once, uses one undo group, selects only the last cube and skips detailed per-object JSON for simple repeats. Component initialization still selects each object for callbacks. Parenting or custom transforms use the existing path.
+
+The [runner](../tests/compare/grid.py) sums the UTF-8 lengths of compact JSON arguments, including the nested tool name in RAVE's plan. This excludes shell syntax, RPC envelopes, responses and prompts. It does not measure model tokens. [Raw samples and response sizes](results/grid-1.6.3.json)
 
 ### RAVE checks outside the client comparison
 
