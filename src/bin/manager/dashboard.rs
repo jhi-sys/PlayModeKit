@@ -2,10 +2,10 @@
 use super::*;
 use view::Tone;
 
-fn kind(v: &Value) -> &'static str {
+pub(super) fn kind(v: &Value) -> &'static str {
     match v.as_str() {
-        Some(FULL) => "Full",
-        Some(STD) => "Standard",
+        Some(EXTENDED | "full") => "Extended",
+        Some(CORE | "standard") => "Core",
         _ => "—",
     }
 }
@@ -131,7 +131,7 @@ impl Ui {
                 })
                 .tag(
                     if bundle.is_some() {
-                        "Standard + Full"
+                        "Core + Extended"
                     } else {
                         "CLI"
                     },
@@ -195,7 +195,10 @@ impl Ui {
         let check = &after["system"];
         if check["cliVersion"] != VERSION
             || (codex && check["skill"]["state"] != "installed")
-            || (bundle.is_some() && [STD, FULL].iter().any(|k| check["editions"][*k] != VERSION))
+            || (bundle.is_some()
+                && [CORE, EXTENDED]
+                    .iter()
+                    .any(|k| check["editions"][*k] != VERSION))
         {
             return Err("Installation incomplete. Run Setup to repair.".into());
         }
@@ -365,13 +368,13 @@ impl Ui {
             let mut kinds = Vec::new();
             for (id, label, tag, hint, tone) in [
                 (
-                    STD,
+                    CORE,
                     if fresh {
                         self.t("개인 프로젝트", "Personal project")
                     } else {
-                        "Standard"
+                        "Core"
                     },
-                    self.t("Standard · 권장", "Standard · recommended"),
+                    self.t("Core · 권장", "Core · recommended"),
                     self.t(
                         "오프라인 설치 · 이 PC의 절대 경로를 사용합니다.",
                         "Offline · uses an absolute path on this PC.",
@@ -381,7 +384,7 @@ impl Ui {
                 (
                     "git",
                     self.t("팀 프로젝트", "Team project"),
-                    "Standard · Git",
+                    "Core · Git",
                     self.t(
                         "버전 태그 고정 · 팀원 모두 Git이 필요합니다.",
                         "Pinned release · requires Git for each teammate.",
@@ -389,13 +392,13 @@ impl Ui {
                     Iris,
                 ),
                 (
-                    FULL,
+                    EXTENDED,
                     if fresh {
                         self.t("개인 프로젝트 · C# 실행", "Personal · C# execution")
                     } else {
-                        "Full"
+                        "Extended"
                     },
-                    "Full",
+                    "Extended",
                     self.t(
                         "신뢰하는 코드만 실행하세요. 이 PC의 절대 경로를 사용합니다.",
                         "Trusted code only · uses an absolute path on this PC.",
@@ -427,17 +430,21 @@ impl Ui {
         } else {
             self.t("적용", "Apply")
         };
-        let to = if edition == FULL { "Full" } else { "Standard" };
+        let to = if edition == EXTENDED {
+            "Extended"
+        } else {
+            "Core"
+        };
         let from = if p["version"].is_string() {
             format!("{} {}  →  ", kind(old), text(&p["version"]))
         } else {
             String::new()
         };
         let msg = if reinstall.is_some() {
-            let warning = if edition == FULL {
+            let warning = if edition == EXTENDED {
                 self.t(
-                    "\nFull은 에디터에서 C# 코드를 실행할 수 있습니다. 신뢰하는 코드만 사용하세요.",
-                    "\nFull can execute C# in the Editor. Only run trusted code.",
+                    "\nExtended는 에디터에서 C# 코드를 실행할 수 있습니다. 신뢰하는 코드만 사용하세요.",
+                    "\nExtended can execute C# in the Editor. Only run trusted code.",
                 )
             } else {
                 ""
@@ -446,7 +453,7 @@ impl Ui {
                 self.t("현재 manifest를 백업하고 이 PC의 로컬 경로로 다시 연결합니다. 팀 저장소에 이 경로를 커밋하지 마세요.",
                 "Back up the current manifest and reconnect using a local path. Keep this path out of team commits."))
         } else if edition == "git" {
-            format!("{}\nStandard  {VERSION}  ·  Git\n{}\n\n{}",root.display(),team::url(),
+            format!("{}\nCore  {VERSION}  ·  Git\n{}\n\n{}",root.display(),team::url(),
                 self.t("manifest에 공유 주소를 기록합니다. Unity에서 Git으로 내려받은 후 연결을 확인하세요.",
                 "Write the shared URL to the manifest. Let Unity fetch it with Git, then check the connection."))
         } else {
@@ -743,13 +750,13 @@ impl Ui {
                 if ready && closed {
                     for (id, label, tone) in [
                         (
-                            STD,
-                            self.t("브리지 다시 설치 · Standard", "Reinstall Standard"),
+                            CORE,
+                            self.t("브리지 다시 설치 · Core", "Reinstall Core"),
                             Mint,
                         ),
                         (
-                            FULL,
-                            self.t("브리지 다시 설치 · Full", "Reinstall Full"),
+                            EXTENDED,
+                            self.t("브리지 다시 설치 · Extended", "Reinstall Extended"),
                             Gold,
                         ),
                     ] {
@@ -873,8 +880,8 @@ impl Ui {
                 Details => {
                     self.show(&format!("{}\n{} {}\n\n{}",root.display(),
                         kind(&p["recordedEdition"]),text(&p["recordedVersion"]),
-                        self.t("Packages/manifest.json에 dev.unitypilot.bridge 항목이 없습니다. 이전 로컬 설치 기록만 남았습니다.\n\nUnity를 닫은 뒤 Standard 또는 Full을 다시 설치할 수 있습니다. 팀 Git 설치는 기록 정리 후 브리지 설치에서 선택하세요.",
-                        "Packages/manifest.json has no dev.unitypilot.bridge entry. Only the old local registration remains.\n\nClose Unity before reinstalling Standard or Full. For a team Git install, archive the record first, then choose Install bridge.")));
+                        self.t("Packages/manifest.json에 dev.unitypilot.bridge 항목이 없습니다. 이전 로컬 설치 기록만 남았습니다.\n\nUnity를 닫은 뒤 Core 또는 Extended를 다시 설치할 수 있습니다. 팀 Git 설치는 기록 정리 후 브리지 설치에서 선택하세요.",
+                        "Packages/manifest.json has no dev.unitypilot.bridge entry. Only the old local registration remains.\n\nClose Unity before reinstalling Core or Extended. For a team Git install, archive the record first, then choose Install bridge.")));
                     Ok(())
                 }
                 Register => self.register(root, p),

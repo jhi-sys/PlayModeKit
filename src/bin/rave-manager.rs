@@ -13,8 +13,8 @@ type Result<T> = std::result::Result<T, String>;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const CLI: &str = "rave.exe";
 const FOOTER: &[u8] = b"UPSET120";
-const STD: &str = "standard";
-const FULL: &str = "full";
+const CORE: &str = "core";
+const EXTENDED: &str = "extended";
 fn io_error(e: io::Error) -> String {
     e.to_string()
 }
@@ -63,7 +63,7 @@ impl Bundle {
         let tmp = Self(dir);
         for (name, (offset, size)) in table {
             if name.contains([':', '\\'])
-                || !(name.starts_with("standard/") || name.starts_with("full/"))
+                || !(name.starts_with("core/") || name.starts_with("extended/"))
                 || name
                     .split('/')
                     .any(|n| n.is_empty() || n == "." || n == "..")
@@ -107,7 +107,7 @@ fn call(exe: &Path, root: Option<&Path>, args: &[&str]) -> Result<Value> {
 }
 fn deploy(exe: &Path, bundle: Option<&Bundle>, skill: bool, shortcut: bool) -> Result<Value> {
     let mut dirs = if let Some(tmp) = bundle {
-        vec![tmp.0.join(FULL).join(CLI), tmp.0.join(STD).join(CLI)]
+        vec![tmp.0.join(EXTENDED).join(CLI), tmp.0.join(CORE).join(CLI)]
     } else {
         vec![exe.with_file_name(CLI)]
     };
@@ -116,8 +116,8 @@ fn deploy(exe: &Path, bundle: Option<&Bundle>, skill: bool, shortcut: bool) -> R
     if main == user_home()?.join(CLI) {
         let system = call(&main, None, &["projects", "--discover"])?;
         let active = &system["system"]["editions"];
-        if active[STD] != VERSION && active[FULL] == VERSION {
-            args.extend(["--edition", FULL]);
+        if active[CORE] != VERSION && active[EXTENDED] == VERSION {
+            args.extend(["--edition", EXTENDED]);
         }
     }
     if skill {
@@ -327,7 +327,7 @@ impl Ui {
                 screen.row(
                     Row::new(format!(
                         "{}  {}",
-                        text(&h["edition"]),
+                        dashboard::kind(&h["edition"]),
                         text(&h["bridgeVersion"])
                     ))
                     .tag(format!("{} tools", h["toolCount"]), Iris),
@@ -591,7 +591,7 @@ fn run() -> Result<()> {
         );
     }
     let _terminal = term::Mode::start()?;
-    let probe = bundle.map_or_else(|| exe.with_file_name(CLI), |tmp| tmp.0.join(STD).join(CLI));
+    let probe = bundle.map_or_else(|| exe.with_file_name(CLI), |tmp| tmp.0.join(CORE).join(CLI));
     let mut ui = Ui {
         ko: true,
         cli: user_home()?.join(CLI),

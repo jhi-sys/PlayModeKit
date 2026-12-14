@@ -64,12 +64,21 @@ fn index() -> Res<PathBuf> {
     CURRENT.index()
 }
 pub(crate) fn data() -> Res<Value> {
-    let v = CURRENT.inventory()?;
+    let mut v = CURRENT.inventory()?;
     if ["files", "skills", "active"]
         .iter()
         .any(|s| !v[s].is_object())
     {
         return Err(conflict("Invalid install inventory"));
+    }
+    // Resolve v1.6 installs in memory. A current key always takes precedence.
+    for legacy in ["standard", "full"] {
+        let current = install::canonical(legacy);
+        if let Some(dir) = v["active"].as_object_mut().unwrap().remove(legacy)
+            && v["active"].get(current).is_none()
+        {
+            v["active"][current] = dir;
+        }
     }
     Ok(v)
 }
@@ -174,7 +183,12 @@ pub fn dispatch(args: &[String]) -> Option<ExitCode> {
             .next()?
             .as_os_str()
             .to_str()?;
-        if !name.starts_with(&format!("{version}-{edition}")) || pkg != base.join(name).join(REL) {
+        let suffix = name.strip_prefix(version)?.strip_prefix('-')?;
+        let installed = suffix.split('-').next()?;
+        if !matches!(install::canonical(edition), "core" | "extended")
+            || install::canonical(installed) != install::canonical(edition)
+            || pkg != base.join(name).join(REL)
+        {
             return None;
         }
         product

@@ -8,7 +8,7 @@ parser=argparse.ArgumentParser()
 parser.add_argument("--unity",type=Path,help="Start a fresh 6000.6.10f1 fixture with this Editor")
 parser.add_argument("--tag",default="",help="Optional suffix for a fresh fixture directory")
 parser.add_argument("--soak-seconds",type=int,default=0,help="Add optional profiler and strict-stream checks on a fresh fixture")
-parser.add_argument("--full",action="store_true")
+parser.add_argument("--extended","--full",dest="full",action="store_true")
 parser.add_argument("--builds",action="store_true")
 parser.add_argument("--cli",default=ROOT/"target/release/rave.exe",type=Path)
 args=parser.parse_args()
@@ -38,7 +38,7 @@ def prepare():
     (project/"Packages").mkdir()
     cache=json.loads((ROOT/"tests/manifest.json").read_text())
     (project/"Packages/manifest.json").write_text(json.dumps(cache))
-    name="RAVE-Full-win-x64" if args.full else "RAVE-win-x64"
+    name="RAVE-Extended-win-x64" if args.full else "RAVE-Core-win-x64"
     version=tomllib.loads((ROOT/"Cargo.toml").read_text())["package"]["version"]
     with zipfile.ZipFile(ROOT/"dist"/("v"+version)/(name+".zip")) as archive:
         archive.extractall(artifacts)
@@ -164,7 +164,7 @@ def suite():
     if fixture.read_bytes()!=Path("tests/fixture/Editor/PilotFixtureTools.cs").read_bytes():raise RuntimeError("Unexpected project")
     health=invoke("health","--check")
     check(health["verified"] and health["roundTripMs"]>=0,"authenticated editor round trip")
-    check(health["compatible"] and not health["playing"] and not health["compiling"] and health["ready"] and health["edition"]==("full" if args.full else "standard"),"live version and edition")
+    check(health["compatible"] and not health["playing"] and not health["compiling"] and health["ready"] and health["edition"]==("extended" if args.full else "core"),"live version and edition")
     scan=invoke("projects","--discover")["projects"]
     check(len(scan)==1 and scan[0]["online"] and scan[0]["version"]==health["bridgeVersion"]==scan[0]["runningVersion"]
           and scan[0]["runningEdition"]==health["edition"] and not scan[0]["mismatch"],"live project discovery")

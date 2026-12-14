@@ -83,7 +83,7 @@ def test_b():
                 break
             time.sleep(1)
         h = run("health", "--check", project=b, live=True)
-        assert h["pid"] == proc.pid and h["edition"] == "standard" and h["verified"]
+        assert h["pid"] == proc.pid and h["edition"] == "core" and h["verified"]
         assert run("status", project=b, live=True)["isPlaying"] is False
         print("PASS B live health and status after detaching A", h["roundTripMs"], "ms")
     finally:
@@ -109,25 +109,25 @@ for args in (["--check-bundle"], ["--install-global", "--codex"]):
     assert r.returncode == 0, (r.stdout, r.stderr)
 assert (a / rel).read_bytes() == original and str(cli) in skill.read_text("utf-8")
 assert not subprocess.run([cli], env=env, capture_output=True, timeout=5).returncode
-with zipfile.ZipFile(DIST / "RAVE-win-x64.zip") as archive:
+with zipfile.ZipFile(DIST / "RAVE-Core-win-x64.zip") as archive:
     archive.extractall(work)
-portable = work / "RAVE-win-x64/rave.exe"
+portable = work / "RAVE-Core-win-x64/rave.exe"
 link = Path(run("install", "--global", "--shortcut", exe=portable)["global"]["shortcut"])
 assert link.is_relative_to(roaming) and link.is_file()
 print("PASS setup, shortcut, non-interactive help, no implicit project edit")
 unchanged = [p.read_bytes() for p in (cli, skill)]
 for project in (a, b):
-    assert run("install", "--edition", "standard", project=project)["manifestChanged"]
+    assert run("install", "--edition", "core", project=project)["manifestChanged"]
 assert (a / rel).read_bytes() == (b / rel).read_bytes()
 assert len(run("projects", "--installed")) == 2
 previous_b = (b / rel).read_bytes()
-run("install", "--edition", "full", project=a, fail=True)
-assert run("install", "--edition", "full", "--replace", project=a)["edition"] == "full"
+run("install", "--edition", "extended", project=a, fail=True)
+assert run("install", "--edition", "full", "--replace", project=a)["edition"] == "extended"
 assert (b / rel).read_bytes() == previous_b and unchanged == [p.read_bytes() for p in (cli, skill)]
 assert not dry(None, "--global")["canRemove"]
 assert detach(a, "--restore")["restored"].startswith("file:")
 assert (a / rel).read_bytes() == previous_b
-run("install", "--edition", "full", "--replace", project=a)
+run("install", "--edition", "extended", "--replace", project=a)
 lock = a / "Temp/UnityLockfile"
 lock.touch()
 assert run("uninstall", "--dry-run", project=a, fail=True)["code"] == "busy"

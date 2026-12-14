@@ -188,7 +188,7 @@ find_project = [("Cloud Atelier", ["/", "atelier", enter])]
 session(
     cli,
     find_project + [
-        ("Reinstall Standard", [down, down, down, enter]),
+        ("Reinstall Core", [down, down, down, enter]),
         ("dev.unitypilot.bridge", [enter]),
         ("Show details", [down, down, enter]),
         ("Cancel", [enter]),
@@ -200,14 +200,14 @@ assert manifest.read_bytes() == empty
 session(
     cli,
     find_project + [
-        ("Reinstall Full", [enter]),
+        ("Reinstall Extended", [enter]),
         ("Cancel", [down, enter]),
         ("Package updated", [enter]),
         ("Remove from project", [esc, esc, esc]),
     ],
     (28, 94),
 )
-assert f"{version}-standard" in json.loads(manifest.read_bytes())["dependencies"][name]
+assert f"{version}-core" in json.loads(manifest.read_bytes())["dependencies"][name]
 manifest.write_bytes(empty)
 session(
     cli,

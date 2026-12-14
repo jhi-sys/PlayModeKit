@@ -211,7 +211,7 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
         "PASS deduplication and Git, embedded, broken, unknown and newer package protection"
     )
     run("install", "--update", error="usage")
-    run("install", "--update", "--edition", "standard", root=a, error="usage")
+    run("install", "--update", "--edition", "core", root=a, error="usage")
     revision = by_path[a]["revision"]
     lock = a / "Temp/UnityLockfile"
     lock.touch()
@@ -227,7 +227,7 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
     run("install", "--update", "--expect", revision, root=a, error="conflict")
     assert ma.read_bytes() == initial
     marker.touch()
-    for p, m, original, kind in [(a, ma, initial, "full"), (b, mb, other, "standard")]:
+    for p, m, original, kind in [(a, ma, initial, "extended"), (b, mb, other, "core")]:
         info = scan(p)["projects"]
         assert (
             len(info) == 1
@@ -253,7 +253,7 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
         assert m.read_bytes() == original
         assert ma.read_bytes() == initial and mb.read_bytes() == other
     print(
-        "PASS explicit selection, open editor, stale review, Full/Standard upgrade and exact BOM/CRLF restore"
+        "PASS explicit selection, open editor, stale review, Extended/Core upgrade and exact BOM/CRLF restore"
     )
 
     def preview():
@@ -265,7 +265,7 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
     mt.write_bytes(clean)
     pin = f"https://github.com/jhi-sys/RAVE.git?path=/Packages/{KEY}#v{VERSION}"
     run("install", "--team", error="usage")
-    for extra in (["--replace"], ["--update"], ["--edition", "full"]):
+    for extra in (["--replace"], ["--update"], ["--edition", "extended"]):
         run("install", "--team", *extra, root=team, error="usage")
     for existing in (a, git, embedded):
         run("install", "--team", root=existing, error="conflict")
@@ -282,7 +282,7 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
         root=team,
     )
     assert (
-        install["edition"] == "standard"
+        install["edition"] == "core"
         and Path(install["backup"]).read_bytes() == clean
     )
     pinned = mt.read_bytes()
@@ -313,7 +313,7 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
     assert preview()["canRemove"]
     permit = preview()["planId"]
     existing = w / "Copied folder"
-    home_pkg = user / "versions" / (VERSION + "-standard") / REL
+    home_pkg = user / "versions" / (VERSION + "-core") / REL
     manifest = project(existing, "file:" + home_pkg.as_posix())
     original = manifest.read_bytes()
     hubfile = w / "roaming/UnityHub/projects-v1.json"
@@ -374,13 +374,13 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
     row = stale_row()
     assert row["state"] == "stale_record" and not row["managed"]
     assert row["recordedProduct"] == "PlayModeKit"
-    assert row["recordedEdition"] == "standard" and row["recordedVersion"] == "1.5.0"
+    assert row["recordedEdition"] == "core" and row["recordedVersion"] == "1.5.0"
     assert run("projects", "--installed", root=stale)[0]["state"] == "stale_record"
     plan = run("uninstall", "--forget", "--dry-run", root=stale)
     assert not plan["manifestChanged"] and plan["remove"] == []
     assert plan["revision"] == row["revision"]
     confirm = ("uninstall", "--forget", "--confirm", plan["planId"])
-    reinstall = ("install", "--edition", "standard", "--expect", row["revision"])
+    reinstall = ("install", "--edition", "core", "--expect", row["revision"])
     lock = stale / "Temp/UnityLockfile"
     lock.touch()
     assert stale_row()["open"]
@@ -415,7 +415,7 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
     assert not receipt.exists() and Path(archived["archived"]).read_bytes() == before
     assert mf.read_bytes() == empty and stale_row()["state"] == "missing"
     run(*confirm, root=stale, error="conflict")
-    for edition in ["standard", "full"]:
+    for edition in ["core", "extended"]:
         write(receipt, prior)
         result = run("install", "--edition", edition, "--expect", stale_row()["revision"], root=stale)
         assert result["edition"] == edition and Path(result["backup"]).read_bytes() == empty

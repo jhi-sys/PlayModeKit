@@ -23,11 +23,26 @@ pub fn local_package(root: &Path, uri: &str) -> Option<PathBuf> {
     let path = uri.strip_prefix("file:")?;
     Some(root.join("Packages").join(path))
 }
+// Older CLIs, manifests and live Editors may still use the v1.6 labels.
+// Translate at the boundary without rewriting a receipt or its plan hash.
+pub fn canonical(kind: &str) -> &str {
+    match kind {
+        "standard" => "core",
+        "full" => "extended",
+        other => other,
+    }
+}
+pub fn edition_value(v: &Value) -> Value {
+    match v.as_str() {
+        Some(k) => json!(canonical(k)),
+        None => v.clone(),
+    }
+}
 pub fn edition(pkg: &Path) -> &'static str {
     if pkg.join("Editor/Handlers/CodeExecutor.cs").is_file() {
-        "full"
+        "extended"
     } else {
-        "standard"
+        "core"
     }
 }
 pub fn diagnose(project: Option<&Path>) -> Value {
@@ -253,7 +268,7 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     let expected = take(&mut a, "--expect")?;
     let replace = flag(&mut a, "--replace");
     let custom = take(&mut a, "--package")?;
-    let mut selected = take(&mut a, "--edition")?;
+    let mut selected = take(&mut a, "--edition")?.map(|s| canonical(&s).to_owned());
     end(&a)?;
     if team && (register || update || from.is_some()) {
         return Err(usage("Use --project ROOT install --team by itself."));
@@ -285,9 +300,9 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     if custom.is_some() && (user || codex || selected.is_some())
         || selected
             .as_deref()
-            .is_some_and(|k| !matches!(k, "standard" | "full"))
+            .is_some_and(|k| !matches!(k, "core" | "extended"))
     {
-        return Err(usage("Choose a package directory or a managed edition"));
+        return Err(usage("Choose --package DIR or --edition core|extended"));
     }
     // An exact portable no-op can run against an open Editor without writing
     // any registry data or acquiring a user installation lock.
@@ -317,7 +332,7 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
             && read_json(&root.join("Packages/manifest.json"))?["dependencies"][PACKAGE] == uri
         {
             return Ok(
-                json!({"scope":"team","source":"git","manifestChanged":false,"changed":false,"requestedVersion":VERSION,"edition":"standard","package":uri}),
+                json!({"scope":"team","source":"git","manifestChanged":false,"changed":false,"requestedVersion":VERSION,"edition":"core","package":uri}),
             );
         }
     }
@@ -344,9 +359,9 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
                 ));
             }
             let uri = crate::team::url();
-            let backup=p.apply(Some(&uri),json!({"version":VERSION,"edition":"standard","external":true,"installedAt":stamp().to_string()}))?;
+            let backup=p.apply(Some(&uri),json!({"version":VERSION,"edition":"core","external":true,"installedAt":stamp().to_string()}))?;
             return Ok(
-                json!({"scope":"team","source":"git","manifestChanged":true,"changed":true,"requestedVersion":VERSION,"edition":"standard","package":uri,"backup":display(&backup),"next":"Reopen in Unity with Git on PATH. Verify the resolved package and check health."}),
+                json!({"scope":"team","source":"git","manifestChanged":true,"changed":true,"requestedVersion":VERSION,"edition":"core","package":uri,"backup":display(&backup),"next":"Reopen in Unity with Git on PATH. Verify the resolved package and check health."}),
             );
         }
         if register {
@@ -371,7 +386,7 @@ pub fn run(project: Option<&Path>, mut a: Vec<String>) -> Res<Value> {
     }
     let exe = env::current_exe().map_err(ioerr)?;
     let managed = exe.parent() == Some(global::home()?.as_path());
-    let requested = selected.as_deref().unwrap_or("standard");
+    let requested = selected.as_deref().unwrap_or("core");
     let mut pkg = if let Some(dir) = custom {
         PathBuf::from(dir)
     } else if managed || selected.is_some() {

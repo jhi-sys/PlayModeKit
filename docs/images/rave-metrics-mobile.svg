@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" width="480" height="240" role="img" aria-labelledby="title desc">
   <title id="title">RAVE measurements on Windows x64</title>
-  <desc id="desc">973 KiB CLI. Median CLI version check in 6.16 ms. One change in a 100-cube scene reduced the reply by 97.2%. A three-minute v1.6.2 stream delivered 20,924 events.</desc>
+  <desc id="desc">974.5 KiB CLI. Median CLI version check in 9.10 ms. One change in a v1.6.3 100-cube scene reduced the reply by 97.2%. A three-minute v1.6.2 stream delivered 20,924 events.</desc>
   <rect width="480" height="240" rx="18" fill="#17142F"/>
   <g stroke="#443B64" stroke-width="2">
     <path d="M240 22v76"/>
@@ -9,12 +9,12 @@
   </g>
   <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle">
     <g transform="translate(0 0)">
-      <text x="120" y="55" font-size="42" font-weight="700" fill="#F9F7FF">973<tspan fill="#BCA4FF" font-size="25"> KiB</tspan></text>
+      <text x="120" y="55" font-size="42" font-weight="700" fill="#F9F7FF">974.5<tspan fill="#BCA4FF" font-size="25"> KiB</tspan></text>
       <path transform="translate(69 73) scale(.83)" fill="#BCA4FF" fill-rule="evenodd" d="M0 2H24V21H0ZM3 5V18H21V5ZM6 8H9V11H6ZM9 11H12V14H9ZM6 14H9V17H6ZM13 14H19V17H13Z"/>
       <text x="100" y="89" text-anchor="start" font-weight="600" font-size="18" fill="#D4CBF0">Rust CLI</text>
     </g>
     <g transform="translate(240 0)">
-      <text x="120" y="55" font-size="42" font-weight="700" fill="#F9F7FF">6.16<tspan fill="#DFFF72" font-size="25"> ms</tspan></text>
+      <text x="120" y="55" font-size="42" font-weight="700" fill="#F9F7FF">9.10<tspan fill="#DFFF72" font-size="25"> ms</tspan></text>
       <path transform="translate(47 73) scale(.83)" fill="#DFFF72" fill-rule="evenodd" d="M9 0H17V3H14V5H18V7H21V10H23V19H21V22H18V24H7V22H4V19H2V10H4V7H7V5H11V3H9ZM8 8V10H5V19H8V21H17V19H20V10H17V8ZM11 10H14V14H17V17H11Z"/>
       <text x="77" y="89" text-anchor="start" font-weight="600" font-size="18" fill="#D4CBF0">CLI --version</text>
     </g>

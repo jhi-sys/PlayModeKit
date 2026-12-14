@@ -6,7 +6,9 @@ Codex CLI에서 Unity 프로젝트를 편집하고 실제 게임 동작을 검�
 
 ## 설치
 
-에이전트는 [Standard ZIP 명령줄 설치](agent-setup.md)부터 시작하세요. [Windows 설치 도우미](setup.md#빠른-시작)를 내려받았다면 아래 명령으로 두 에디션을 설치할 수도 있습니다. Windows x64 터미널에서 실행한 `rave.exe`는 인자가 없으면 관리 화면을 엽니다. 파이프와 비대화형 실행에서는 도움말을 출력하고 종료합니다. 자동화할 때는 명령을 명시하세요.
+v1.7.0에서는 `--edition core`(이전 `standard`)와 `--edition extended`(이전 `full`)를 사용합니다. 이전 값도 입력으로 허용합니다. 새 CLI가 반환하는 에디션과 `system.editions` 키는 `core`와 `extended`입니다. 구버전 프로젝트에 위임한 명령은 해당 버전의 이름을 반환할 수 있습니다.
+
+에이전트는 [Core ZIP 명령줄 설치](agent-setup.md)부터 시작하세요. [Windows 설치 도우미](setup.md#빠른-시작)를 내려받았다면 아래 명령으로 두 에디션을 설치할 수도 있습니다. Windows x64 터미널에서 실행한 `rave.exe`는 인자가 없으면 관리 화면을 엽니다. 파이프와 비대화형 실행에서는 도움말을 출력하고 종료합니다. 자동화할 때는 명령을 명시하세요.
 
 ### 사용자 설치와 프로젝트 등록
 
@@ -17,7 +19,7 @@ Codex CLI에서 Unity 프로젝트를 편집하고 실제 게임 동작을 검�
 $u = "$env:LOCALAPPDATA\Programs\RAVE\rave.exe"
 $project = 'D:\Game'
 # 닫힌 프로젝트마다 반복합니다.
-& $u --project $project install --edition standard
+& $u --project $project install --edition core
 & $u projects --installed
 # Unity를 연 뒤 실행합니다.
 & $u projects
@@ -38,7 +40,7 @@ $project = 'D:\Game'
 & $u --project $project install --register --from 'D:\OldGame'
 ```
 
-- `--team`은 닫혀 있고 브리지가 없는 프로젝트에 [Standard Git 주소](setup.md#팀-프로젝트와-포터블-설치)를 추가합니다. 같은 주소는 다시 쓰지 않습니다. Git 설치는 이후 Unity Package Manager로 관리합니다.
+- `--team`은 닫혀 있고 브리지가 없는 프로젝트에 [Core Git 주소](setup.md#팀-프로젝트와-포터블-설치)를 추가합니다. 같은 주소는 다시 쓰지 않습니다. Git 설치는 이후 Unity Package Manager로 관리합니다.
 - `--register`는 현재 사용자 설치와 일치하는 기존 연결을 manifest 변경 없이 등록합니다. `--from`은 사라진 경로의 이전 기록을 일치하는 새 프로젝트로 이전할 때 사용합니다.
 - `projects --discover`의 `upmSource`, `requestedVersion`과 `resolvedCommit`은 의존성 종류, 요청한 버전과 일치하는 잠금 파일의 커밋을 구분합니다. 실제 로드된 버전은 `runningVersion`으로 확인하세요. 손상된 기록은 `warnings`에 별도로 표시됩니다. 전역 제거는 파악된 미등록 로컬 참조와 확인할 수 없는 기록이 남으면 중지됩니다.
 
@@ -58,7 +60,7 @@ $project = 'D:\Game'
 `--update`는 사용자 설치에 같은 에디션의 새 패키지가 있을 때만 동작합니다. 원본 manifest를 프로젝트 밖에 백업하고 이전 로컬 참조를 기록합니다. 이전 패키지 폴더를 유지하면 [복원](#제거와-복원)할 수 있습니다. **에디션도 변경할 때**는 다음처럼 목적 에디션을 명시합니다.
 
 ```powershell
-& $u --project $project install --edition full --replace
+& $u --project $project install --edition extended --replace
 ```
 
 `--replace`는 기존 로컬 `file:` 경로를 전환할 때 사용합니다. Git, 레지스트리, 내장 패키지는 Unity에서 직접 관리하세요. 로컬 경로가 저장되는 `Packages/manifest.json`을 팀에 공유하기 전 [기본판 Git 버전 고정](setup.md#팀-프로젝트와-포터블-설치)을 검토하세요.
@@ -67,7 +69,7 @@ $project = 'D:\Game'
 
 `projects --discover`의 `state`가 `stale_record`이면 로컬 설치 기록만 남았습니다. `recordedProduct`, `recordedEdition`, `recordedVersion`은 과거 설치 정보입니다. Unity를 닫고 [관리자 복구](setup.md#패키지-없이-남은-설치-기록)를 사용하세요. CLI에서는 아래 두 작업 중 하나를 선택합니다.
 
-- 다시 연결하려면 `& $u --project $project install --edition standard --expect $revision`을 사용합니다. `$revision`에는 해당 프로젝트의 최신 `revision`을 넣으세요.
+- 다시 연결하려면 `& $u --project $project install --edition core --expect $revision`을 사용합니다. `$revision`에는 해당 프로젝트의 최신 `revision`을 넣으세요.
 - 제거 상태를 유지하려면 `& $u --project $project uninstall --forget --dry-run`의 경로와 버전을 확인한 뒤 `& $u --project $project uninstall --forget --confirm $planId`로 방금 확인한 `planId`를 전달하세요. 명령은 관리 기록만 보관합니다.
 
 ### 제거와 복원
@@ -213,5 +215,5 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 - 전역 옵션은 명령 앞에 둡니다. `--budget` 기본값은 16384바이트입니다. 큰 결과는 임시 파일에 기록하고 경로와 미리보기를 전달합니다. `--out FILE`은 실행 전에 임시 파일을 같은 폴더에 확보하고 완료 후 대상 파일을 교체합니다. 상위 폴더는 미리 만들어야 합니다. `error.operationStarted: false`는 출력 준비 단계에서 멈춘 경우입니다. `stage: output_delivery`에서 `operationExit: 0`이면 작업 자체는 성공했으므로 재실행하지 마세요. 잘린 결과는 `summary`에 실패 이유, 대상과 실제 값 등 핵심 필드를 예산에 맞게 먼저 담습니다. 스트리밍 이벤트에는 이 크기 제한이 적용되지 않습니다.
 - `--timeout`의 기본값은 120초입니다. 플레이 정리에는 최대 30초를 추가로 사용합니다. 연결이 끊긴 쓰기 요청은 자동 재전송하지 않습니다. 프로세스를 강제 종료한 경우 `status`, `report`로 남은 상태를 확인하세요.
 - Unity의 **Tools → RAVE** 메뉴에서 로컬 브리지와 시작 시 실행 설정을 관리합니다. 에디터의 루프백 HTTP 서버는 기본 28200~28999 범위를 사용합니다. `%LOCALAPPDATA%\UnityPilot`의 토큰과 인스턴스 파일은 자격 증명입니다. 공유하지 마세요. 로컬 프로젝트와 도구 정의를 신뢰할 수 있을 때만 사용하세요.
-- [에디터 도구](upstream/tools.md) · [입력 기능](upstream/input-tools.md) · [JSON 도구 정의](upstream/defined-tools.md) 문서는 원본 참고용입니다. 실제 사용 가능한 스키마는 `tools NAME`으로 확인합니다. Full에서 C# 스니펫은 `call execute_code --file snippet.cs`로 실행합니다.
+- [에디터 도구](upstream/tools.md) · [입력 기능](upstream/input-tools.md) · [JSON 도구 정의](upstream/defined-tools.md) 문서는 원본 참고용입니다. 실제 사용 가능한 스키마는 `tools NAME`으로 확인합니다. Extended에서 C# 스니펫은 `call execute_code --file snippet.cs`로 실행합니다.
 - [출처와 변경 사항](../NOTICE.md) · [MIT 라이선스](../LICENSE) · [Rust 의존성 고지](../THIRD_PARTY.md)

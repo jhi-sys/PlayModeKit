@@ -171,7 +171,7 @@ rave [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   player EXE PLAN.json [--headless] [--stream] | tail Player.log [--lines N]
   --strict-evidence on run, watch or player streams events and fails on delivery loss.
   graph [summary|find TEXT|refs ASSET|deps ASSET|missing] [--limit 30] [--rebuild]
-  install [--global] [--codex] [--shortcut] [--replace] [--package DIR | --edition standard|full]
+  install [--global] [--codex] [--shortcut] [--replace] [--package DIR | --edition core|extended]
   uninstall --global (--dry-run | --confirm PLAN_ID)
   --project ROOT uninstall --dry-run [--backups] [--adopt] [--restore]
   --project ROOT uninstall --confirm PLAN_ID [--backups] [--adopt] [--restore]
