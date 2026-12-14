@@ -45,7 +45,9 @@ def project(path, uri):
 
 
 with tempfile.TemporaryDirectory(prefix="PlayModeKit update ") as temp:
-    w = Path(temp)
+    # Windows runners can spell TEMP with an 8.3 alias. Discovery returns
+    # canonical project roots, even when Hub reports a short path.
+    w = Path(temp).resolve()
     user = w / "local/Programs/PlayModeKit"
     cli = user / "playmodekit.exe"
     skill = w / "codex/skills/playmodekit"
@@ -116,7 +118,7 @@ with tempfile.TemporaryDirectory(prefix="PlayModeKit update ") as temp:
     dirs = [a, b, git, embedded, future, broken, unknown]
     write(
         w / "roaming/UnityHub/projects-v1.json",
-        {"data": {str(p): {"path": str(p)} for p in dirs}},
+        {"data": {str(p): {"path": str(Path(temp) / p.relative_to(w))} for p in dirs}},
     )
     sys = scan()["system"]
     assert (
