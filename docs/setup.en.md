@@ -1,6 +1,6 @@
 # RAVE v1.6.2 setup and first check
 
-[English README](../README.en.md) · [한국어](setup.md) · [Runtime plans](../skills/rave/references/runtime.md) · [Extend the Editor](extensions.md)
+[English README](../README.en.md) · [한국어](setup.md) · [Command-line setup for agents](agent-setup.md) · [Runtime plans](../skills/rave/references/runtime.md) · [Extend the Editor](extensions.md)
 
 Windows x64 packages include the Rust executables. The Unity package declares 2022.3 as its minimum. Editor and Player tests used 6000.6.10f1. Unity Package Manager resolves Newtonsoft JSON. Test, uGUI, Timeline and Recorder commands depend on the corresponding Unity packages.
 
@@ -95,7 +95,7 @@ This checks compilation and watches for runtime errors for five seconds. To veri
 https://github.com/jhi-sys/RAVE.git?path=/Packages/dev.unitypilot.bridge#v1.6.2
 ```
 
-- Running `.\rave.exe install --codex` **outside a Unity project** sets up the user distribution and skill. Confirm the returned `scope` is `codex_only`.
+- From the extracted ZIP, run `.\rave.exe install --global --codex` to install that edition and the skill for the current user. Check for `result.scope` set to `global`. Project files stay untouched.
 - For a portable installation, omit `--codex` and keep the extracted directory in place. Optionally use `.\Install-CodexSkill.ps1` to point Codex at that executable.
 
 ## Local access and builds
