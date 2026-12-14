@@ -141,6 +141,7 @@ dependencies = [
  "unicode-width",
  "ureq",
  "walkdir",
+ "windows-sys",
 ]
 
 [[package]]

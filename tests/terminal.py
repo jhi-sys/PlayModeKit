@@ -165,13 +165,14 @@ print(
 session(
     cli,
     [
-        ("Cloud Atelier", [down, enter]),
+        ("Cloud Atelier", ["/", "외부"]),
+        ("/ 외부", [enter]),
         ("Install bridge", [enter]),
         ("Team project", [down, enter]),
         ("Cancel", [down, enter]),
         ("Git URL saved", [enter]),
         ("Connection diagnostics", [down, enter]),
-        ("Retry", [esc, esc, esc]),
+        ("Retry", [esc, esc, esc, esc]),
     ],
     (27, 94),
 )
