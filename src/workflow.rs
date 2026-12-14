@@ -58,7 +58,72 @@ fn verify(c: &mut Client, mut a: Vec<String>) -> Res<Value> {
     {
         return Err(usage("--test edit|play [--filter REGEX]"));
     }
+    let baseline = console(c)?;
     let mut result = json!({});
+    let stages = verify_stages(c, compile, mode, filter, &mut result);
+    // Keep the primary failure (including compilation / test details) if
+    // the second console read cannot be made, e.g. a transport failure.
+    let final_logs = console(c);
+    if let Ok(logs) = &final_logs {
+        result["errorDelta"] = delta(&baseline, logs);
+        result["console"] = logs.clone();
+    }
+    if let Err(mut e) = stages {
+        if let Some(logs) = result.get("console") {
+            e["console"] = logs.clone();
+            e["errorDelta"] = result["errorDelta"].clone();
+        } else {
+            e["consoleUnavailable"] = json!(true);
+        }
+        return Err(e);
+    }
+    let logs = final_logs?;
+    if logs["errors"].as_u64().unwrap_or(0) > 0 || logs["total"].as_u64().unwrap_or(0) > 0 {
+        return Err(json!({"code":"console_errors","details":result}));
+    }
+    Ok(result)
+}
+fn console(c: &mut Client) -> Res<Value> {
+    let logs = c.read("console_read_logs", json!({"type":"error","limit":32}))?;
+    if !logs["error"].is_null()
+        || !logs["logs"].is_array()
+        || !logs["errors"].is_u64()
+        || !logs["total"].is_u64()
+    {
+        return Err(json!({"code":"console_unavailable","details":logs}));
+    }
+    Ok(logs)
+}
+
+// Console has no stable event IDs. Compare visible newest-first snapshots
+// only when the entire original suffix is intact. Never relax strict failure.
+fn delta(before: &Value, after: &Value) -> Value {
+    let mut summary = json!({"before":before["errors"],"after":after["errors"],"newErrors":null,"comparison":"unknown"});
+    let complete = |v: &Value| {
+        v["logs"].as_array().is_some_and(|entries| {
+            v["errors"] == entries.len()
+                && v["total"] == entries.len()
+                && v["hiddenByConsoleFilter"].as_u64().unwrap_or(0) == 0
+                && v["truncated"] != true
+        })
+    };
+    if complete(before) && complete(after) {
+        let old = before["logs"].as_array().unwrap();
+        let new = after["logs"].as_array().unwrap();
+        if new.ends_with(old) {
+            summary["comparison"] = json!("visible_entries");
+            summary["newErrors"] = json!(new.len() - old.len());
+        }
+    }
+    summary
+}
+fn verify_stages(
+    c: &mut Client,
+    compile: bool,
+    mode: Option<String>,
+    filter: Option<String>,
+    result: &mut Value,
+) -> Res<()> {
     let status = |c: &mut Client| c.read("compile_status", json!({"limit":40}));
     if compile {
         if c.read("play_mode_status", json!({}))?["isPlaying"] == true {
@@ -120,16 +185,9 @@ fn verify(c: &mut Client, mut a: Vec<String>) -> Res<Value> {
             }
         }
     }
-    let logs = c.read("console_read_logs", json!({"type":"error","limit":10}))?;
-    let errors = logs["errors"].as_u64().unwrap_or(0) > 0
-        || logs["total"].as_u64().unwrap_or(0) > 0
-        || logs.get("error").is_some();
-    result["console"] = logs;
-    if errors {
-        return Err(json!({"code":"console_errors","details":result}));
-    }
-    Ok(result)
+    Ok(())
 }
+
 fn observe(c: &mut Client, cmd: &str, mut a: Vec<String>) -> Res<Value> {
     let own = cmd == "run";
     let keep = own && flag(&mut a, "--keep");
@@ -239,4 +297,19 @@ fn observe(c: &mut Client, cmd: &str, mut a: Vec<String>) -> Res<Value> {
         );
     }
     outcome
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn visible_console_delta_counts_duplicates_and_detects_loss() {
+        let old = json!({"errors":1,"total":1,"logs":["same"]});
+        let new = json!({"errors":2,"total":2,"logs":["same","same"]});
+        assert_eq!(delta(&old, &new)["newErrors"], 1);
+        assert_eq!(delta(&new, &old)["comparison"], "unknown");
+        assert_eq!(delta(&old, &old)["newErrors"], 0);
+        let clipped = json!({"errors":2,"total":2,"logs":["same"],"truncated":true});
+        assert!(delta(&old, &clipped)["newErrors"].is_null());
+    }
 }

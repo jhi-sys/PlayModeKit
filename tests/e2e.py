@@ -1,16 +1,19 @@
 """Real Editor regression suite. The only mutable targets are dedicated disposable fixtures."""
+import zipfile, tomllib
 import argparse, json, os, statistics, subprocess, time, shutil, tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 parser=argparse.ArgumentParser()
 parser.add_argument("--unity",type=Path,help="Start a fresh 6000.6.10f1 fixture with this Editor")
+parser.add_argument("--tag",default="",help="Optional suffix for a fresh fixture directory")
 parser.add_argument("--full",action="store_true")
 parser.add_argument("--builds",action="store_true")
 parser.add_argument("--cli",default=ROOT/"target/release/unitypilot.exe",type=Path)
 args=parser.parse_args()
 cli=args.cli.resolve()
-project=ROOT/".build"/("full-test" if args.full else "project")
+if args.tag and not args.tag.isalnum(): raise SystemExit("Invalid fixture tag")
+project=ROOT/".build"/(("full-test" if args.full else "project")+args.tag)
 artifacts=project.parent/(project.name+"-artifacts")
 artifacts.mkdir(exist_ok=True,parents=True)
 passed=[]
@@ -34,8 +37,19 @@ def prepare():
     (project/"Packages").mkdir()
     cache=json.loads((ROOT/"tests/manifest.json").read_text())
     (project/"Packages/manifest.json").write_text(json.dumps(cache))
-    pkg=(ROOT/"dist/UnityPilot-Full-win-x64" if args.full else ROOT)/"Packages/dev.unitypilot.bridge"
-    invoke("install","--package",pkg)
+    name="UnityPilot-Full-win-x64" if args.full else "UnityPilot-win-x64"
+    version=tomllib.loads((ROOT/"Cargo.toml").read_text())["package"]["version"]
+    with zipfile.ZipFile(ROOT/"dist"/("v"+version)/(name+".zip")) as archive:
+        archive.extractall(artifacts)
+    release=artifacts/name
+    # Exercise the exact release installer. Keep its managed folder and skill
+    # under this fixture, and use the normal Editor instance registry afterwards.
+    sandbox=dict(os.environ,LOCALAPPDATA=str(artifacts/"local"),CODEX_HOME=str(artifacts/"codex"))
+    proc_install=subprocess.run([release/"unitypilot.exe","--project",project,"install","--codex"],
+                                env=sandbox,capture_output=True,check=True)
+    installed=json.loads(proc_install.stdout)["result"]
+    assert installed["manifestChanged"] and Path(installed["codex"]["cli"]).is_file()
+    assert (artifacts/"codex/skills/unitypilot/SKILL.md").is_file()
     proc=subprocess.Popen([args.unity,"-batchmode","-force-d3d11","-unityPilotServer","-projectPath",project,"-logFile",artifacts/"unity.log"],creationflags=subprocess.CREATE_NO_WINDOW)
     deadline=time.monotonic()+240
     while time.monotonic()<deadline and proc.poll() is None:
@@ -55,6 +69,14 @@ def benchmark():
 def suite():
     fixture=project/"Assets/Editor/PilotFixtureTools.cs"
     if fixture.read_bytes()!=Path("tests/fixture/Editor/PilotFixtureTools.cs").read_bytes():raise RuntimeError("Unexpected project")
+    health=invoke("health")
+    check(health["compatible"] and not health["playing"] and not health["compiling"] and health["ready"] and health["edition"]==("full" if args.full else "standard"),"live version and edition")
+    if args.unity:
+        dependency=json.loads((project/"Packages/manifest.json").read_bytes())["dependencies"]["dev.unitypilot.bridge"]
+        location=Path(dependency.removeprefix("file:"))
+        assert location.is_relative_to(artifacts)
+        repeat=invoke("install","--package",location)
+        check(not repeat["manifestChanged"] and repeat["health"]["compatible"],"repeat install while live")
     check(invoke("tools","fixture_setup")["name"]=="fixture_setup","fixture selected")
     info=invoke("tools")
     check(len(info["matches"])>=100 and not info["errors"],"catalog")
@@ -68,7 +90,20 @@ def suite():
     check("Assets/Pilot.unity" in invoke("graph","refs","Assets/PilotTarget.cs")["items"],"GUID reverse refs")
     check(invoke("graph","summary")["updated"]==0,"incremental cache")
     check(len(invoke("batch","examples/batch.json"))==3,"batch")
-    check(invoke("apply","examples/grid.json","--dry-run")["planned"]==200,"preflight")
+    preview=invoke("apply","examples/grid.json","--dry-run")
+    check(preview["planned"]==200 and preview["deferred"],"new component checks deferred")
+    def dry(tool,params,expected=0):
+        return invoke("apply","-","--dry-run",data={"operations":[{"tool":tool,"args":params}]},expected=expected)
+    check(dry("gameobject_set_active",{"object_path":"/NoSuchObject","active":True},2)["code"]=="invalid_params","reject missing object")
+    check(invoke("apply","examples/rollback.json","--dry-run",expected=2)["code"]=="invalid_params","reject missing component type")
+    target={"object_path":"/PilotTarget","component_type":"PilotTarget"}
+    check(dry("inspect_write",dict(target,values={"badField":1}),2)["code"]=="invalid_params","reject missing field")
+    check(dry("inspect_write",dict(target,values={"count":"invalid"}),2)["code"]=="invalid_params","reject invalid value")
+    check(not dry("inspect_write",dict(target,values={"count":42}))["deferred"] and
+          invoke("call","inspect_read","--object-path","/PilotTarget","--component-type","PilotTarget","--property-path","count")["property"]["value"]==0,"serialized preview untouched")
+    snap=invoke("query","--name","Unit99","--limit","0")
+    check(snap["canDiff"] and not invoke("query","--limit","1")["canDiff"],"snapshot coverage")
+    check("sinceExpired" in invoke("query","--since","expired"),"expired snapshot explicit")
     check(invoke("query","--name","Unit99")["total"]==0,"dry run untouched")
     check(invoke("apply","examples/rollback.json",expected=1)["code"]=="apply_failed" and invoke("query","--name","RevertMe")["total"]==0,"undo failure")
     bench=benchmark()
@@ -76,6 +111,8 @@ def suite():
     grid=invoke("apply","examples/grid.json")
     bench["gridMs"]=round((time.perf_counter()-t)*1000,3)
     check(grid["applied"]==200 and invoke("call","inspect_read","--object-path","/Unit99","--component-type","Rigidbody","--property-path","m_Mass")["property"]["value"]==2,"grid and mass")
+    change=invoke("query","--name","Unit99","--since",snap["snapshotId"])
+    check(len(change["added"])==1 and change["canDiff"],"unpaged delta with default CLI args")
     invoke("call","fixture_setup")
     check(invoke("play","--paused")["isPaused"],"play paused")
     check(invoke("step","--count","3","--changes","--paths","@scene:/PilotTarget/Transform/position")["steppedFrames"]==3,"stepping")
@@ -85,6 +122,15 @@ def suite():
     invoke("stop")
     report=invoke("run","examples/probe.json","--stream")
     check(report["values"]=={"count":1,"x":2} and report["journal"]["logs"][0]["count"]==3,"actions, event, assertions, log grouping")
+    def events(steps,expected):
+        plan={"warmupFrames":2,"seconds":1.5,"history":24,"steps":steps}
+        r=invoke("run","-",data=plan,expected=expected)
+        return r["report"] if expected else r
+    moved={"event":"moved","within":0.35}
+    r=events([{"send":"twice"},{"send":"noop"},moved],1)
+    check(r["failedStep"]==2 and "deadline" in r["reason"],"stale events rejected")
+    check(events([{"send":"twice"},moved,moved],0)["passed"],"synchronous duplicate events consumed separately")
+    check("history lost" in events([{"send":"overflow"},moved],1)["reason"],"missing event history fails closed")
     check(invoke("run","examples/click.json")["values"]["pressed"],"uGUI")
     check(invoke("run","-",data={"invalid":True},expected=2)["code"]=="invalid_params","reject invalid plan")
     check(invoke("run","examples/invariant.json","--keep",expected=1)["code"]=="verification_failed" and invoke("status")["isPaused"],"early fail and pause")
@@ -93,6 +139,10 @@ def suite():
     r=invoke("run","examples/thread.json","--capture-on-fail",shot,expected=1)["report"]
     check(r["journal"]["errors"]==1 and r["journal"]["logs"][0]["frame"]==-1 and shot.read_bytes().startswith(b"\x89PNG"),"worker exception evidence")
     check(not invoke("status")["isPlaying"],"owned session cleanup")
+    invoke("call","fixture_error")
+    verify=invoke("verify","--no-compile",expected=1)
+    check(verify["code"]=="console_errors" and verify["details"]["errorDelta"]["before"]>=1 and
+          verify["details"]["errorDelta"]["newErrors"]==0,"existing console errors remain strict")
     invoke("call","console_clear")
     if args.builds:
         for dev in (True,False):

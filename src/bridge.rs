@@ -117,6 +117,61 @@ pub fn projects() -> Value {
             .collect(),
     )
 }
+pub fn health(project: Option<&Path>, timeout: u64) -> Res<Value> {
+    let version = env!("CARGO_PKG_VERSION");
+    let local = install::diagnose(project);
+    let result = Client::new(project, timeout).and_then(|mut c| {
+        let mut info = c.get("/health")?;
+        let bridge = info["bridgeVersion"]
+            .as_str()
+            .or_else(|| info["v"].as_str())
+            .map(str::to_owned);
+        let compatible = bridge.as_deref() == Some(version);
+        if !info["edition"].is_string() {
+            let list = c.get("/tools")?;
+            if let Some(tools) = list["tools"].as_array() {
+                info["edition"] = json!(if tools.iter().any(|x| x["name"] == "execute_code") {
+                    "full"
+                } else {
+                    "standard"
+                });
+            }
+        }
+        info["bridgeVersion"] = json!(bridge);
+        info["cliVersion"] = json!(version);
+        info["compatible"] = json!(compatible);
+        info["online"] = json!(true);
+        info["path"] = json!(c.root());
+        info["local"] = if project.is_some() {
+            local.clone()
+        } else {
+            install::diagnose(Some(c.root()))
+        };
+        info["ready"] = json!(
+            compatible
+                && info["state"] == "running"
+                && info["compiling"] != true
+                && info["mainThread"]["dialog"].is_null()
+                && info["mainThread"]["stalledMs"].as_u64().unwrap_or(0) < 5000
+        );
+        if !compatible {
+            info["code"] = json!("incompatible");
+            info["message"] = json!("Use the matching CLI and Editor bridge release.");
+            return Err(info);
+        }
+        Ok(info)
+    });
+    result.map_err(|mut e| {
+        if e.get("online").is_none() {
+            e["online"] = json!(false);
+            e["ready"] = json!(false);
+            e["cliVersion"] = json!(version);
+            e["local"] = local;
+        }
+        e
+    })
+}
+
 fn request(a: &Agent, t: &Target, path: &str, body: Option<&Value>, left: Duration) -> Res<Value> {
     let url = format!("http://127.0.0.1:{}{}", t.port, path);
     let auth = format!("Bearer {}", t.token);

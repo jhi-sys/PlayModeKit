@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using UnityEngine;
+using UnityPilot.Editor.Handlers;
 using UnityEngine.SceneManagement;
 using UnityPilot.Editor.Core;
 using UnityPilot.Editor.Core.Attributes;
@@ -21,9 +23,115 @@ namespace UnityPilot.Editor.Tools
             foreach (var prop in obj.Properties()) if (!names.Contains(prop.Name)) throw Bad("Unexpected key: " + prop.Name);
         }
 
-        [McpTool("pilot_apply","Preflight and apply scene edits in one Undo group. No asset writes or saves. Dry validates shape only.")]
+        // Don't create throwaway components: Awake, OnValidate and custom
+        // constructors can have irreversible side effects even in Edit Mode.
+        sealed class Preview
+        {
+            readonly HashSet<string> planned = new HashSet<string>();
+            readonly HashSet<GameObject> modified = new HashSet<GameObject>();
+            public readonly JArray Deferred = new JArray();
+            public int DeferredCount { get; private set; }
+            void Defer(string reason)
+            {
+                DeferredCount++;
+                if (Deferred.Count < 8) Deferred.Add(reason);
+            }
+
+            GameObject Resolve(string path, long? id)
+            {
+                if (!id.HasValue && path != null && planned.Contains("/" + path.Trim('/')))
+                {
+                    Defer("Planned target " + path);
+                    return null;
+                }
+                var go = ObjectResolve.Object(path, id);
+                if (EditorUtility.IsPersistent(go)) throw Bad("Only scene objects are allowed");
+                return go;
+            }
+
+            public void Check(string name, JObject a, JObject components)
+            {
+                var parent = (string)a["parent_path"];
+                var parentId = (long?)a["parent_instance_id"];
+                GameObject parentGo = null;
+                if (!string.IsNullOrEmpty(parent) || parentId.HasValue)
+                    parentGo = Resolve(parent, parentId);
+                if (name == "gameobject_create")
+                {
+                    var primitive = (string)a["primitive"];
+                    string label = "GameObject";
+                    if (!string.IsNullOrWhiteSpace(primitive))
+                    {
+                        if (!Enum.TryParse<PrimitiveType>(primitive, true, out var type) || !Enum.IsDefined(typeof(PrimitiveType),type))
+                            throw Bad("Unknown primitive " + primitive);
+                        label = type.ToString();
+                    }
+                    if (!string.IsNullOrWhiteSpace((string)a["name"])) label = (string)a["name"];
+                    string prefix = parentGo != null ? ObjectResolve.PathOf(parentGo) : parent;
+                    planned.Add("/" + ((prefix ?? "").Trim('/') + "/" + label).Trim('/'));
+                    if (components != null)
+                    {
+                        foreach (var property in components.Properties())
+                            GameObjectTools.FindComponentType(property.Name);
+                        if (components.Count > 0) Defer("Component initialization on " + label);
+                    }
+                    return;
+                }
+                var path = (string)a["object_path"];
+                var id = (long?)a["instance_id"];
+                if (name == "inspect_write")
+                {
+                    var values = a["values"] as JObject;
+                    if (values == null)
+                    {
+                        if (string.IsNullOrWhiteSpace((string)a["property_path"]) || a["value"] == null)
+                            throw Bad("Supply property_path and value or values");
+                        values = new JObject {[(string)a["property_path"]] = a["value"]};
+                    }
+                    if (values.Count == 0) throw Bad("Empty values");
+                    void Inspect(GameObject target)
+                    {
+                        if (target == null) return;
+                        if (modified.Contains(target))
+                        {
+                            Defer("Component layout changed on " + target.name);
+                            return;
+                        }
+                        var obj = InspectorAccess.ResolveTarget(target, (string)a["component_type"],
+                            (int?)a["component_index"] ?? 0, values.Properties().Select(p=>p.Name).ToArray());
+                        using var buffer = new SerializedObject(obj);
+                        var result = InspectorAccess.WriteProperties(buffer, values, obj.GetType().FullName, preview:true);
+                        if (result["error"] != null) throw Bad((string)result["error"]);
+                    }
+                    if (a["object_paths"] is JArray paths)
+                    {
+                        if (paths.Count < 1 || paths.Count > 500 || path != null || id.HasValue)
+                            throw Bad("Supply 1..500 object_paths without object_path or instance_id");
+                        foreach (var item in paths) Inspect(Resolve((string)item, null));
+                    }
+                    else Inspect(Resolve(path,id));
+                    return;
+                }
+                var go = Resolve(path,id);
+                if (name == "gameobject_add_component")
+                {
+                    GameObjectTools.FindComponentType((string)a["component_type"]);
+                    if (go != null) modified.Add(go);
+                    Defer("Component initialization on " + (path ?? id.ToString()));
+                }
+                if (name == "gameobject_reparent" && parentGo != null && go != null && parentGo.transform.IsChildOf(go.transform))
+                    throw Bad("Cannot parent an object to itself or its child");
+                if (name == "gameobject_duplicate" && go != null && a["name"] != null)
+                {
+                    string source = ObjectResolve.PathOf(go);
+                    planned.Add(source.Substring(0, source.LastIndexOf('/')+1) + (string)a["name"]);
+                }
+            }
+        }
+
+        [McpTool("pilot_apply","Preflight and apply scene edits in one Undo group. No asset writes or saves. Dry checks bindings and existing targets, reporting deferred checks.")]
         public static JObject Apply([McpArg("plan","operations with tool, args and optional repeat, grid, components")] JObject plan,
-            [McpArg("dry","Validate command shape without running it")] bool dry = false)
+            [McpArg("dry","Validate without applying scene changes")] bool dry = false)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)
                 throw new McpToolException("conflict","apply requires stable Edit Mode",409);
@@ -70,7 +178,36 @@ namespace UnityPilot.Editor.Tools
                 if (count > 2000) throw Bad("At most 2000 operations including added components");
                 commands.Add((tool,args,components,repeat,columns,spacing));
             }
-            if (dry) return new JObject {["scene"]=scene,["planned"]=count,["validated"]="shape",["dry"]=true};
+            JObject Expand(JObject source, int i, int columns, double spacing)
+            {
+                var a = (JObject)source.DeepClone();
+                foreach (var item in a.Descendants().OfType<JValue>())
+                    if (item.Value is string text) item.Value = text.Replace("{i}", i.ToString());
+                if (columns > 0) a["position"] = new JObject {
+                    ["x"] = (i % columns) * spacing, ["y"] = 0, ["z"] = (i / columns) * spacing };
+                return a;
+            }
+            if (dry)
+            {
+                var preview = new Preview();
+                int row = 0;
+                foreach (var cmd in commands)
+                {
+                    for (int i = 0; i < cmd.repeat; i++)
+                    {
+                        try
+                        {
+                            var a = Expand(cmd.args, i, cmd.columns, cmd.spacing);
+                            ToolInvoker.DescribePreviewArguments(cmd.tool, a);
+                            preview.Check(cmd.tool.Name, a, cmd.components);
+                        }
+                        catch (Exception e) { throw Bad($"Operation {row}, repeat {i}: {e.GetBaseException().Message}"); }
+                    }
+                    row++;
+                }
+                return new JObject {["scene"]=scene,["planned"]=count,["dry"]=true,
+                    ["validated"]="bindings_and_existing_targets",["deferredCount"]=preview.DeferredCount,["deferred"]=preview.Deferred};
+            }
 
             Undo.IncrementCurrentGroup();
             int group = Undo.GetCurrentGroup(), done = 0;
@@ -81,11 +218,7 @@ namespace UnityPilot.Editor.Tools
                 {
                     for (int i = 0; i < cmd.repeat; i++)
                     {
-                        var a = (JObject)cmd.args.DeepClone();
-                        foreach (var item in a.Descendants().OfType<JValue>())
-                            if (item.Value is string text) item.Value = text.Replace("{i}", i.ToString());
-                        if (cmd.columns > 0) a["position"] = new JObject {
-                            ["x"] = (i % cmd.columns) * cmd.spacing, ["y"] = 0, ["z"] = (i / cmd.columns) * cmd.spacing };
+                        var a = Expand(cmd.args, i, cmd.columns, cmd.spacing);
                         var r = ToolInvoker.Invoke(cmd.tool,a);
                         if (r["error"] != null || (bool?)r["success"] == false) throw Bad(r.ToString());
                         done++;

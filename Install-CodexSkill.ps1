@@ -6,7 +6,7 @@ if (!$SkillsPath) {
     $SkillsPath = Join-Path $homeDir 'skills'
 }
 $exe = Join-Path $PSScriptRoot 'unitypilot.exe'
-if (!(Test-Path -LiteralPath $exe)) { $exe = Join-Path $PSScriptRoot 'dist\UnityPilot-win-x64\unitypilot.exe' }
+if (!(Test-Path -LiteralPath $exe)) { $exe = Join-Path $PSScriptRoot 'target\release\unitypilot.exe' }
 $exe = (Resolve-Path -LiteralPath $exe).Path
 if ($exe.Contains("'") -or $exe.Contains([char]96)) {throw 'Use a path without apostrophes or backticks.'}
 $target = Join-Path $SkillsPath 'unitypilot'

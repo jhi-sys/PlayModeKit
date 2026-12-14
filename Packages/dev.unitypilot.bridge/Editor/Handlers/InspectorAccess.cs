@@ -382,7 +382,7 @@ namespace UnityPilot.Editor.Handlers
         /// ConfigurableJoint took twenty-one calls before this, one property at a time.
         /// </remarks>
         internal static JObject WriteProperties(
-            SerializedObject serializedObject, JObject values, string componentType)
+            SerializedObject serializedObject, JObject values, string componentType, bool preview = false)
         {
             if (values.Count == 0)
             {
@@ -427,6 +427,9 @@ namespace UnityPilot.Editor.Handlers
                 }
             }
 
+            // Preview validates the same bindings and conversions on a private
+            // SerializedObject which the caller disposes without applying.
+            if (preview) return new JObject();
             serializedObject.ApplyModifiedProperties();
 
             foreach (var pair in values)

@@ -1,5 +1,6 @@
 mod bridge;
 mod graph;
+mod install;
 mod player;
 mod workflow;
 use bridge::Client;
@@ -149,11 +150,11 @@ fn args(mut a: Vec<String>) -> Res<Value> {
     Ok(v)
 }
 
-const HELP: &str = r#"UnityPilot 1.0 - compact JSON for Codex + Unity
+const HELP: &str = r#"UnityPilot 1.1 - compact JSON for Codex + Unity
 unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   projects | status | health | tools [NAME or keyword] | job ID [--wait]
   call TOOL [--key VALUE ... | --args-file FILE|-]    --values.m_Mass 2
-  query [--name TEXT --limit 20] | inspect --object-path /Player
+  query [--name TEXT] [--limit 20 | --since ID] | inspect --object-path /Player
   logs [--type error,warning --limit 20 --stack-trace] | capture --view game
   play [--paused] | stop | pause | resume | step [--count N --paths PATH --changes]
   verify [--no-compile] [--test edit|play] [--filter REGEX]
@@ -163,7 +164,9 @@ unitypilot [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAN
   events [--after N] [--limit N] | report | cancel
   player EXE PLAN.json [--headless] [--stream] | tail Player.log [--lines N]
   graph [summary|find TEXT|refs ASSET|deps ASSET|missing] [--limit 30] [--rebuild]
-  install [--package DIR]     add local bridge to a closed project's manifest
+  install [--codex] [--replace] [--package DIR]
+    --codex copies the distribution and registers the skill. Outside a project it only sets up Codex.
+    --replace explicitly switches a closed project's existing local bridge.
 Use --project before the command. Prefix a numeric-looking string with str:.
 Exit 0 success, 1 validation/tool failure, 2 usage, 3 offline, 4 timeout."#;
 
@@ -175,27 +178,35 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
             end(&a)?;
             return Ok(bridge::projects());
         }
-        "graph" | "install" => {
-            let p = opts
-                .project
-                .clone()
-                .or_else(bridge::local_project)
-                .ok_or_else(|| usage("Pass --project ROOT"))?;
-            return if cmd == "install" {
-                graph::install(&p, a)
-            } else {
-                graph::run(&p, a)
+        "graph" | "install" | "health" => {
+            let root = opts.project.clone().or_else(bridge::local_project);
+            return match cmd.as_str() {
+                "install" => install::run(root.as_deref(), a),
+                "health" => {
+                    end(&a)?;
+                    bridge::health(root.as_deref(), opts.timeout)
+                }
+                _ => graph::run(&root.ok_or_else(|| usage("Pass --project ROOT"))?, a),
             };
         }
         "player" | "tail" => return player::run(&cmd, a, opts.timeout),
         _ => {}
     }
+    // Raw calls, plans and even watch scenarios can mutate state. Only these
+    // fixed, read-only commands may auto-select a single unrelated Editor.
+    if !matches!(
+        cmd.as_str(),
+        "tools" | "job" | "status" | "query" | "inspect" | "logs" | "events" | "report"
+    ) && project.is_none()
+        && bridge::local_project().is_none()
+    {
+        return Err(err(
+            "project_required",
+            "Run from the Unity project or specify --project ROOT before this command.",
+        ));
+    }
     let mut c = Client::new(project, opts.timeout)?;
     match cmd.as_str() {
-        "health" => {
-            end(&a)?;
-            c.get("/health")
-        }
         "job" => {
             let id = next(&mut a, "job id")?;
             let wait = flag(&mut a, "--wait");
@@ -245,12 +256,7 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                 _ => return Err(usage("Unknown command; see unitypilot --help")),
             };
             let mut v = args(a)?;
-            if (cmd == "logs" || cmd == "query") && v.get("limit").is_none() {
-                v["limit"] = json!(20)
-            }
-            if cmd == "logs" && v.get("type").is_none() {
-                v["type"] = json!("error,warning")
-            }
+            defaults(&cmd, &mut v);
             if tool == "execute_code"
                 && let Some(file) = v.as_object_mut().and_then(|o| o.remove("file"))
             {
@@ -273,10 +279,24 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                 );
                 v["save_path"] = json!(c.root().join("Temp/UnityPilot").join(name));
             }
-            c.call(&tool, v)
+            let paged = v["offset"].as_i64().is_some_and(|n| n > 0);
+            let mut result = c.call(&tool, v)?;
+            if cmd == "query" && result["snapshotId"].is_string() {
+                result["canDiff"] = json!(!paged && result["truncated"] != true);
+            }
+            Ok(result)
         }
     }
 }
+fn defaults(cmd: &str, v: &mut Value) {
+    if (cmd == "logs" || cmd == "query" && v.get("since").is_none()) && v.get("limit").is_none() {
+        v["limit"] = json!(20);
+    }
+    if cmd == "logs" && v.get("type").is_none() {
+        v["type"] = json!("error,warning");
+    }
+}
+
 struct Options {
     project: Option<PathBuf>,
     timeout: u64,
@@ -324,7 +344,10 @@ fn main() -> ExitCode {
         Err(e) => {
             let code = match e["code"].as_str() {
                 Some("usage" | "invalid_params") => 2,
-                Some("offline" | "ambiguous" | "transport" | "auth") => 3,
+                Some(
+                    "offline" | "project_required" | "incompatible" | "ambiguous" | "transport"
+                    | "auth",
+                ) => 3,
                 Some("timeout") => 4,
                 _ => 1,
             };
@@ -385,6 +408,16 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn query_deltas_are_never_implicitly_paged() {
+        let mut q = json!({"since":"snap-id"});
+        defaults("query", &mut q);
+        assert!(q.get("limit").is_none());
+        let mut q = json!({});
+        defaults("query", &mut q);
+        assert_eq!(q["limit"], 20);
+    }
+
     #[test]
     fn inputs() {
         let v = args(

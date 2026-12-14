@@ -1042,7 +1042,7 @@ namespace UnityPilot.Editor.Core
         /// preview, and the caller has to hear about that now. A direct tool has no bindings, so
         /// its arguments are echoed minus the two flags the invoker consumes itself.
         /// </remarks>
-        private static JObject DescribePreviewArguments(McpToolDescriptor descriptor, JObject arguments)
+        internal static JObject DescribePreviewArguments(McpToolDescriptor descriptor, JObject arguments)
         {
             if (descriptor.Direct != null)
             {

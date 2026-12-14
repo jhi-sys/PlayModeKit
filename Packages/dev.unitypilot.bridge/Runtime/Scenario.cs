@@ -10,7 +10,7 @@ namespace UnityPilot
     {
         private readonly Dictionary<string, Probe> probes = new Dictionary<string, Probe>();
         private readonly Dictionary<string, object> recorded = new Dictionary<string, object>();
-        private readonly HashSet<string> signals = new HashSet<string>();
+        private long eventCursor;
         private readonly JObject[] steps, guards;
         private readonly JArray passedSteps = new JArray();
         private readonly string failOn;
@@ -21,6 +21,7 @@ namespace UnityPilot
         private int warmed;
         private int step, samples, frameCount;
         private string reason;
+        private int? failedStep;
         public readonly Journal Log;
         public readonly string Id;
         public readonly bool PauseOnFail;
@@ -97,7 +98,12 @@ namespace UnityPilot
                     if (!probes.ContainsKey((string)g["record"]) || string.IsNullOrWhiteSpace((string)g["as"]) ||
                         !names.Add((string)g["as"])) throw new ArgumentException("record needs a probe and a unique as name");
                 }
-                else if (g["event"] != null) { Keys(g,"event","within"); }
+                else if (g["event"] != null)
+                {
+                    Keys(g,"event","within");
+                    if (g["event"].Type != JTokenType.String || string.IsNullOrWhiteSpace((string)g["event"]))
+                        throw new ArgumentException("Expected event name");
+                }
                 else if (g["send"] != null) { Keys(g,"send"); }
                 else if (g["click"] != null) { Keys(g,"click"); }
                 else throw new ArgumentException("Unknown step");
@@ -107,7 +113,6 @@ namespace UnityPilot
 
         public void Mark(string name, string value)
         {
-            if (signals.Count < 1024) signals.Add(name);
             Log.Record("event", name, value);
         }
         private static bool Numeric(object a) => a is float or double or int or long or uint or byte or short or sbyte or ushort or ulong or decimal;
@@ -141,10 +146,12 @@ namespace UnityPilot
         {
             var elapsed = now - stepStart;
             if (s["wait"] != null) return elapsed >= (double)s["wait"];
+            // Include synchronous callbacks in the action, never a stale event before it.
+            if (s["send"] != null || s["click"] != null) eventCursor = Log.Cursor;
             if (s["send"] != null) { Observer.Send((string)s["send"]); return true; }
             if (s["click"] != null) { Observer.Click((string)s["click"]); return true; }
             if (elapsed > ((double?)s["within"] ?? duration)) throw new Exception($"Step {step} deadline missed");
-            if (s["event"] != null) return signals.Remove((string)s["event"]);
+            if (s["event"] != null) return Log.ConsumeEvent((string)s["event"], ref eventCursor);
             if (s["expect"] != null) return Check(s);
             var p = probes[(string)s["record"]];
             if (!p.Ready) return false;
@@ -187,15 +194,23 @@ namespace UnityPilot
                         if (pair.Value.Sample()) Log.Record("change", pair.Key, pair.Value.Last);
                     foreach (var g in guards)
                         if (!Check(g)) { Finish("Invariant failed: " + g.ToString(Newtonsoft.Json.Formatting.None)); return; }
-                    if (step < steps.Length && now <= duration && Advance(steps[step], now))
+                    if (step < steps.Length && now <= duration)
                     {
-                        passedSteps.Add(new JObject { ["index"] = step, ["frame"] = Time.frameCount, ["t"] = Math.Round(now, 5) });
-                        step++;
-                        stepStart = now;
+                        failedStep = step;
+                        if (Advance(steps[step], now))
+                        {
+                            passedSteps.Add(new JObject { ["index"] = step, ["frame"] = Time.frameCount, ["t"] = Math.Round(now, 5) });
+                            step++;
+                            stepStart = now;
+                        }
+                        failedStep = null;
                     }
                 }
                 if (now >= duration)
+                {
+                    if (step < steps.Length) failedStep = step;
                     Finish(step < steps.Length ? $"Unfinished step {step}" : null);
+                }
             }
             catch (Exception e) { Finish(e.GetBaseException().Message); }
         }
@@ -221,6 +236,10 @@ namespace UnityPilot
                 ["id"] = Id, ["passed"] = reason == null, ["reason"] = reason, ["elapsed"] = Math.Round(Log.Seconds, 5),
                 ["samples"] = samples, ["warmupFrames"] = warmed, ["measuredSeconds"] = Math.Round(Math.Max(0,lastTime),5), ["values"] = values, ["steps"] = passedSteps,
                 ["nextStep"] = step < steps.Length ? steps[step] : null,
+                ["failedStep"] = failedStep.HasValue ? new JValue(failedStep.Value) : JValue.CreateNull(),
+                ["coverage"] = guards.Length > 0 || steps.Any(s => s["expect"] != null || s["event"] != null)
+                    ? "scenario" : "observation",
+                ["stepCount"] = steps.Length, ["guardCount"] = guards.Length,
                 ["performance"] = new JObject { ["intervals"] = frameCount, ["fps"] = Math.Round(fps, 2),
                     ["worstMs"] = Math.Round(worstMs, 3), ["p95Ms"] = Math.Round(p95, 3), ["window"] = sorted.Length },
                 ["journal"] = Log.Summary()

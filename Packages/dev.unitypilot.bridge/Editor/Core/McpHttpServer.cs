@@ -33,7 +33,7 @@ namespace UnityPilot.Editor.Core
         /// answer for an assembly that is not loaded from a package, and CI checks that it too
         /// stays in step.
         /// </remarks>
-        private const string FallbackVersion = "4.4.2";
+        private const string FallbackVersion = "1.1.0";
 
         internal static string ProtocolVersion
         {
@@ -94,6 +94,14 @@ namespace UnityPilot.Editor.Core
         private readonly McpStreamableHttpEndpoint mcpEndpoint;
         private readonly EditorLoopWaker loopWaker;
         private readonly MainThreadWatch mainThread = new();
+        // /health runs off the main thread and must still answer during a reload.
+        private volatile int editorState;
+        private void SampleEditorState()
+        {
+            this.mainThread.MarkPumped();
+            this.editorState = (EditorApplication.isPlaying ? 1 : 0)
+                | (EditorApplication.isCompiling ? 2 : 0) | (EditorApplication.isPaused ? 4 : 0);
+        }
 
         /// <summary>Jobs tracked for calls that outlived the sync window.</summary>
         public McpJobRegistry Jobs => this.jobs;
@@ -194,7 +202,8 @@ namespace UnityPilot.Editor.Core
             this.dispatcher.Pumped = this.mainThread.MarkPumped;
 
             EditorApplication.update += this.dispatcher.Pump;
-            EditorApplication.update += this.mainThread.MarkPumped;
+            this.SampleEditorState();
+            EditorApplication.update += this.SampleEditorState;
 
             if (DetailedLogs)
             {
@@ -1135,10 +1144,16 @@ namespace UnityPilot.Editor.Core
         private JObject BuildHealthResponse()
         {
             var uptimeSec = (DateTime.Now - this.ConnectedSince).TotalSeconds;
+            var state = this.editorState;
 
             return new JObject
             {
                 ["v"] = ProtocolVersion,
+                ["bridgeVersion"] = ProtocolVersion,
+                ["playing"] = (state & 1) != 0,
+                ["compiling"] = (state & 2) != 0,
+                ["paused"] = (state & 4) != 0,
+                ["edition"] = this.GetToolCatalog(false).TryGet("execute_code", out _) ? "full" : "standard",
                 ["project"] = this.productName,
                 ["unity"] = this.unityVersion,
                 ["port"] = this.boundPort,
@@ -1305,7 +1320,7 @@ namespace UnityPilot.Editor.Core
         {
             this.Stop(withdrawDescriptor);
             EditorApplication.update -= this.dispatcher.Pump;
-            EditorApplication.update -= this.mainThread.MarkPumped;
+            EditorApplication.update -= this.SampleEditorState;
             this.loopWaker.Dispose();
 
             // Nothing will pump the queue after this point, so release anything still waiting

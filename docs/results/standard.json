@@ -1,5 +1,7 @@
 {
   "checks": [
+    "live version and edition",
+    "repeat install while live",
     "fixture selected",
     "catalog",
     "variant",
@@ -11,21 +13,33 @@
     "GUID reverse refs",
     "incremental cache",
     "batch",
-    "preflight",
+    "new component checks deferred",
+    "reject missing object",
+    "reject missing component type",
+    "reject missing field",
+    "reject invalid value",
+    "serialized preview untouched",
+    "snapshot coverage",
+    "expired snapshot explicit",
     "dry run untouched",
     "undo failure",
     "grid and mass",
+    "unpaged delta with default CLI args",
     "play paused",
     "stepping",
     "watch preserves existing play",
     "cursor",
     "streamed run",
     "actions, event, assertions, log grouping",
+    "stale events rejected",
+    "synchronous duplicate events consumed separately",
+    "missing event history fails closed",
     "uGUI",
     "reject invalid plan",
     "early fail and pause",
     "worker exception evidence",
     "owned session cleanup",
+    "existing console errors remain strict",
     "player assembly gate development=True",
     "streamed player",
     "development player live",
@@ -35,16 +49,18 @@
   "bench": {
     "versionMs": {
       "n": 30,
-      "median": 6.684,
-      "p95": 8.683
+      "median": 9.54,
+      "p95": 11.181
     },
     "statusMs": {
       "n": 30,
-      "median": 9.601,
-      "p95": 10.581
+      "median": 12.451,
+      "p95": 15.747
     },
-    "gridMs": 134.143
+    "gridMs": 134.546
   },
   "version": "6000.6.10f1",
-  "cliBytes": 703488
+  "cliBytes": 739328,
+  "unityPilot": "1.1.0",
+  "edition": "standard"
 }

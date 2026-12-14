@@ -89,6 +89,20 @@ namespace UnityPilot
                 group["lastTime"] = evt["t"];
             }
         }
+        // Only the game thread appends to the ring. Do not clone the journal on each frame.
+        public bool ConsumeEvent(string name, ref long after)
+        {
+            if (after < Cursor - ring.Length)
+                throw new InvalidOperationException("Event history lost before verifying " + name);
+            while (after < Cursor)
+            {
+                var entry = ring[after++ % ring.Length];
+                if ((string)entry["kind"] == "event" && (string)entry["name"] == name)
+                    return true;
+            }
+            return false;
+        }
+
         public JObject Events(long after, int limit)
         {
             if (after < 0 || after > Cursor || limit < 1 || limit > 4096) throw new ArgumentException("Invalid cursor or limit");

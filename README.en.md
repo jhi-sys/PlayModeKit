@@ -1,12 +1,12 @@
 # UnityPilot
 
-[![Release](https://img.shields.io/badge/release-v1.0.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/release-v1.1.0-2563eb)](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.1.0)
 ![Windows](https://img.shields.io/badge/Windows-x64-0078D4)
 ![Unity](https://img.shields.io/badge/Unity-6000.6.10f1-222222)
 ![Rust](https://img.shields.io/badge/CLI-Rust-b94718)
 [![License](https://img.shields.io/badge/license-MIT-16805e)](LICENSE)
 
-[한국어](README.md) · **English** · [Releases](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.0.0) · [Runtime plans](skills/unitypilot/references/runtime.md)
+[한국어](README.md) · **English** · [Releases](https://github.com/jhi-sys/UnityPilot/releases/tag/v1.1.0) · [Runtime plans](skills/unitypilot/references/runtime.md)
 
 UnityPilot lets Codex CLI edit a Unity scene, run the game and check what happened. A native Rust executable connects to a C# bridge inside the Editor. No separate server process is required.
 
@@ -25,28 +25,59 @@ Sign in with a GitHub account that has access to this private repository.
 
 | Download | Use it for |
 |---|---|
-| [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.0.0/UnityPilot-win-x64.zip) | Recommended for editing, testing and monitoring gameplay |
-| [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.0.0/UnityPilot-Full-win-x64.zip) | Includes Roslyn for `execute_code` and JSON `script` definitions |
+| [Standard ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.1.0/UnityPilot-win-x64.zip) | Recommended for editing, testing and monitoring gameplay |
+| [Full ZIP](https://github.com/jhi-sys/UnityPilot/releases/download/v1.1.0/UnityPilot-Full-win-x64.zip) | Includes Roslyn for `execute_code` and JSON `script` definitions |
 
-Both archives contain the same CLI. Choose one bridge per project. Compare the ZIP's `Get-FileHash` output with [SHA256SUMS](https://github.com/jhi-sys/UnityPilot/releases/download/v1.0.0/SHA256SUMS).
+Both archives contain the same CLI. Choose one bridge per project. Compare the ZIP's `Get-FileHash` output with [SHA256SUMS](https://github.com/jhi-sys/UnityPilot/releases/download/v1.1.0/SHA256SUMS).
 
 ## Install
 
-1. Unzip the archive to a permanent directory. In Unity, choose **Package Manager → + → Install package from disk** and select `Packages/dev.unitypilot.bridge/package.json` inside that directory.
-2. Open PowerShell beside `unitypilot.exe`. Run the installer and check that your project is online.
+Close the target project. In PowerShell beside the extracted executable, replace the sample path and run the following command.
 
 ```powershell
-.\Install-CodexSkill.ps1
-$u = (Resolve-Path .\unitypilot.exe).Path
-& $u projects
+$project = 'D:\Game'
+.\unitypilot.exe --project $project install --codex
 ```
 
-3. Start a new Codex session in the Unity project folder and try `$unitypilot`. The installer records the CLI path in the user skill directory and leaves PATH and MCP settings unchanged.
+This copies the release to `%LOCALAPPDATA%\Programs\UnityPilot` by version and edition, registers the Codex skill and connects the project's local bridge. You can move the original download afterwards. PATH, MCP and project instructions stay unchanged. To upgrade or change editions, run the same command from the new release with `--replace`. This can switch only a local `file:` entry. Manifest backups are in `Library/UnityPilot/backups`.
 
-For a closed project, `& $u --project 'D:\Game' install` backs up the manifest and adds a local absolute package path. For a shared project, you can instead pin the Standard package using **Install package from git URL**. Unity's Git client needs read access to the repository. The CLI and skill still come from the ZIP.
+Open the project, wait for compilation and check the connection. Confirm the project path and look for `ready` and `compatible`. On connection failure, inspect `error.local`. Running the extracted copy may show `other_cli` because the skill points to the managed copy.
+
+```powershell
+$u = (Resolve-Path .\unitypilot.exe).Path
+& $u --project $project health
+```
+
+Start a new Codex session inside the project. Ask `$unitypilot` to verify compilation and watch for runtime errors.
+
+<details>
+<summary>Open projects, shared projects and portable installs</summary>
+
+- For an open project, select **Install package from disk** in Unity Package Manager and choose `Packages/dev.unitypilot.bridge/package.json`. Keep the package at that path.
+- For team projects, keep machine-specific paths out of source control. Pin Standard using **Install package from git URL** with repository read access.
 
 ```text
-https://github.com/jhi-sys/UnityPilot.git?path=/Packages/dev.unitypilot.bridge#v1.0.0
+https://github.com/jhi-sys/UnityPilot.git?path=/Packages/dev.unitypilot.bridge#v1.1.0
+```
+
+- Running `.\unitypilot.exe install --codex` **outside a Unity project** installs the CLI and skill only. Check for `scope: codex_only`.
+- For a portable installation, omit `--codex` and keep the extracted directory in place. Optionally use `.\Install-CodexSkill.ps1` to point Codex at that executable.
+
+</details>
+
+### Optional project instructions
+
+If your team prefers UnityPilot, copy the relevant lines into your project's AGENTS.md. The installer never edits this file.
+
+```markdown
+## Unity development
+
+- Prefer the unitypilot skill for Unity Editor operations.
+- Confirm the target project and inspect existing state before edits.
+- Prefer structured tools over arbitrary C# snippets.
+- Verify compilation after script edits and test changed gameplay behavior.
+- Preserve user-owned Play Mode sessions.
+- Report new errors, failed assertions and anything left unverified.
 ```
 
 ## First check

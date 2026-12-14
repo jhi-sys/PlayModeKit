@@ -4,63 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader};
 use walkdir::WalkDir;
 
-const PACKAGE: &str = "dev.unitypilot.bridge";
-fn display(p: &Path) -> String {
+pub(crate) fn display(p: &Path) -> String {
     p.to_string_lossy()
         .trim_start_matches(r"\\?\")
         .replace('\\', "/")
 }
-pub fn install(project: &Path, mut a: Vec<String>) -> Res<Value> {
-    let dir = take(&mut a, "--package")?;
-    end(&a)?;
-    let pkg = if let Some(d) = dir {
-        PathBuf::from(d)
-    } else {
-        let exe = env::current_exe().map_err(ioerr)?;
-        exe.ancestors()
-            .skip(1)
-            .take(3)
-            .map(|p| p.join("Packages/dev.unitypilot.bridge"))
-            .find(|p| p.join("package.json").is_file())
-            .ok_or_else(|| usage("Specify --package path/to/dev.unitypilot.bridge"))?
-    };
-    let pkg = pkg.canonicalize().map_err(ioerr)?;
-    if read_json(&pkg.join("package.json"))?["name"] != PACKAGE {
-        return Err(usage("Wrong local package"));
-    }
-    let file = project.join("Packages/manifest.json");
-    let mut manifest = read_json(&file)?;
-    let deps = manifest["dependencies"]
-        .as_object_mut()
-        .ok_or_else(|| usage("Missing manifest dependencies"))?;
-    let uri = format!("file:{}", display(&pkg));
-    if deps.get(PACKAGE).is_some_and(|v| v == &uri) {
-        return Ok(json!({"installed":true,"changed":false}));
-    }
-    if deps.contains_key(PACKAGE) || project.join("Packages").join(PACKAGE).exists() {
-        return Err(err(
-            "conflict",
-            "A different UnityPilot bridge is present. Resolve it in Package Manager.",
-        ));
-    }
-    if project.join("Temp/UnityLockfile").exists() {
-        return Err(err(
-            "busy",
-            "Close the project first or use Package Manager > Install package from disk",
-        ));
-    }
-    deps.insert(PACKAGE.into(), json!(uri));
-    let backup = file.with_extension("json.unitypilot.bak");
-    fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&backup)
-        .and_then(|mut f| f.write_all(&fs::read(&file)?))
-        .map_err(|e| err("backup", format!("{}: {e}", backup.display())))?;
-    write_atomic(&file, &serde_json::to_vec_pretty(&manifest).unwrap()).map_err(ioerr)?;
-    Ok(json!({"installed":true,"changed":true,"backup":display(&backup),"package":display(&pkg)}))
-}
-fn write_atomic(p: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_atomic(p: &Path, bytes: &[u8]) -> io::Result<()> {
     let tmp = p.with_extension(format!("{}.tmp", std::process::id()));
     let mut h = fs::OpenOptions::new()
         .write(true)

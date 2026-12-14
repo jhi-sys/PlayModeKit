@@ -6,21 +6,37 @@ Codex CLI에서 Unity 프로젝트를 편집하고 실제 게임 동작을 검�
 
 ## 설치
 
-1. 배포 ZIP을 계속 사용할 위치에 풉니다. 일반적인 작업에는 기본판을 사용하세요. 임의의 C# 스니펫이나 JSON `script` 정의가 필요할 때만 Roslyn을 포함한 Full을 선택합니다. 두 버전의 패키지 이름은 같습니다.
-2. **열려 있는 프로젝트**에서는 Unity Package Manager의 **Install package from disk**로 배포 폴더의 [package.json](../Packages/dev.unitypilot.bridge/package.json)을 선택합니다. **닫힌 프로젝트**에서는 다음 명령으로 로컬 패키지 경로를 등록할 수 있습니다.
-3. Codex 스킬 설치 명령은 사용자 스킬 디렉터리에 실행 파일 경로를 기록합니다. 새 Codex 세션에서 `$unitypilot`을 사용할 수 있습니다. PATH나 MCP 설정을 변경하지 않습니다.
+개인 프로젝트에서 사용하는 권장 방법입니다. ZIP을 풀고 대상 프로젝트를 닫은 다음 배포 폴더의 PowerShell에서 실행합니다. `--project`는 항상 명령 앞에 둡니다.
 
 ```powershell
-# 배포 폴더에서 실행
-$u = (Resolve-Path .\unitypilot.exe).Path
-& $u --project 'D:\Game' install
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-CodexSkill.ps1
-& $u projects
+$project = 'D:\Game'
+.\unitypilot.exe --project $project install --codex
 ```
 
-`install`은 프로젝트의 `Packages/manifest.json`을 변경하기 전에 같은 폴더에 `manifest.json.unitypilot.bak`을 만듭니다. 기존 백업이나 다른 UnityPilot 패키지를 덮어쓰지 않습니다. 절대 경로를 등록하므로 팀 저장소에는 해당 로컬 경로를 그대로 커밋하지 마세요. 공유 프로젝트에는 패키지 디렉터리를 프로젝트의 `Packages/dev.unitypilot.bridge`에 넣는 방식도 가능합니다. 제거할 때는 Package Manager에서 UnityPilot만 제거합니다. 설치 후 다른 의존성이 바뀌었다면 전체 백업을 덮어쓰지 마세요.
+- `--codex`는 배포 폴더의 CLI, 패키지, 예제, 문서, 스킬을 `%LOCALAPPDATA%\Programs\UnityPilot\1.1.0-standard` 또는 `1.1.0-full`에 설치합니다. 내용이 다른 같은 버전이 있으면 번호를 붙여 기존 설치본을 보존합니다. 같은 배포본을 다시 실행하면 동일한 복사본을 재사용합니다.
+- 스킬은 `$env:CODEX_HOME\skills\unitypilot` 또는 `$HOME\.codex\skills\unitypilot`에 설치합니다. 설치 표식이 없는 사용자 스킬은 보존합니다. CLI 경로와 스킬은 한 사용자 환경에서 공유하며, 브리지 버전은 각 프로젝트에서 선택합니다.
+- 프로젝트 폴더 밖에서 프로젝트를 지정하지 않고 `install --codex`를 실행하면 사용자 환경만 설정합니다. Unity 프로젝트 안에서는 해당 프로젝트가 선택됩니다. `scope`와 `manifestChanged`로 작업 범위를 확인하세요.
+- `install`만 실행하면 현재 배포 폴더의 패키지 경로를 연결합니다. 개발 중에는 `install --package DIR`로 패키지 폴더를 지정할 수 있습니다. 이 두 방식은 원본 폴더를 유지해야 합니다. 포터블 스킬 등록에는 `.\Install-CodexSkill.ps1`을 사용합니다.
+- 열린 프로젝트에서 패키지를 교체해야 할 때는 Unity를 닫거나 Package Manager에서 직접 변경합니다. 동일한 경로에 이미 연결돼 있으면 다시 쓰지 않습니다. 설치 직후에는 Unity를 열고 `health`를 실행합니다.
 
-- 소스 체크아웃은 `dist/UnityPilot-win-x64`와 `dist/UnityPilot-Full-win-x64`가 배포 폴더입니다. [빌드와 검증 기록](verification.md)을 참고하세요.
+### 업데이트와 복구
+
+새 ZIP을 풀고 전환할 로컬 프로젝트를 닫은 뒤 실행합니다.
+
+```powershell
+.\unitypilot.exe --project $project install --codex --replace
+```
+
+`--replace`는 기존 로컬 `file:` 의존성만 교체합니다. Git, 레지스트리, 내장 패키지는 Unity에서 직접 관리하세요. 로컬 설치가 프로젝트에 절대 경로를 기록하므로 공유 프로젝트에는 [README의 고정 Git URL](../README.md#빠른-시작)을 권장합니다. Full은 ZIP으로 배포합니다.
+
+변경 전 원본은 매번 `Library/UnityPilot/backups`에 별도 저장됩니다. Unity의 Library를 지우면 백업도 사라집니다. 연결을 되돌리려면 다른 의존성을 유지한 채 UnityPilot 항목만 원래 값으로 복구하세요. Unity에서 제거하려면 Package Manager에서 해당 패키지를 제거합니다. 설치본을 참조 중인 프로젝트나 사용자 스킬이 있는 동안 설치 폴더는 유지하세요.
+
+### 연결 진단
+
+`health`는 연결된 에디터의 경로, 버전, 에디션, 재생·컴파일 상태를 확인합니다. `ready`는 연결 준비 상태입니다. 개별 작업은 실행 모드 등 추가 조건을 확인하세요. 오프라인이거나 버전이 맞지 않으면 코드 3으로 종료합니다. `error.local.bridge`에서 패키지 누락, 끊어진 경로, UPM 관리, manifest 조회 불가 등을 구분합니다. `other_cli`는 스킬이 다른 위치의 CLI를 사용한다는 뜻입니다.
+
+### 요구 사항
+
 - Windows x64와 Unity 6000.6.10f1에서 검증했습니다. 패키지의 선언된 최저 버전은 Unity 2022.3입니다. 다른 버전과 운영체제는 실측 범위 밖입니다.
 - Unity에서 Newtonsoft JSON을 UPM 의존성으로 해석합니다. 테스트, uGUI, Timeline, Recorder는 해당 Unity 패키지가 있어야 활성화됩니다.
 - 이전 UnityMCP와 설치 경로, 패키지명, 어셈블리, 네임스페이스, 상태 폴더와 기본 포트 범위를 분리했습니다. 기존 UnityMCP 프로젝트에 자동으로 연결하지 않습니다. 원본 CLI를 설치할 필요가 없습니다.
@@ -29,7 +45,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-CodexSkill.ps1
 
 > $unitypilot으로 현재 프로젝트의 플레이어 이동을 검증해 줘. 컴파일, 에러 로그, 이동 전후 위치를 확인하고 실패하면 화면과 스택을 남겨 줘.
 
-작업 폴더가 Unity 프로젝트 안이면 경로를 자동 선택합니다. 여러 에디터가 열려 있고 프로젝트 밖이라면 전역 옵션 `--project`로 경로를 지정합니다. 현재 프로젝트가 닫혔을 때 다른 프로젝트로 전환하지 않습니다.
+작업 폴더가 Unity 프로젝트 안이면 경로를 자동 선택합니다. 프로젝트 밖에서는 에디터가 하나일 때도 편집, 플레이 제어, `call`, `batch`, `verify`, `run`, `watch`에 `--project`가 필요합니다. `query`, `status`, `logs` 같은 제한된 조회만 단일 에디터를 자동 선택합니다. 현재 프로젝트가 닫혔을 때 다른 프로젝트로 전환하지 않습니다.
 
 ```powershell
 & $u --project 'D:\Game' status
@@ -47,6 +63,22 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Install-CodexSkill.ps1
 ```
 
 `verify`는 실제 컴파일 종료 시점이 갱신될 때까지 기다리고 전체 콘솔의 기존 오류도 실패로 처리합니다. 테스트가 0건이거나 결과가 미확정이면 통과시키지 않습니다. `verify --no-compile`은 컴파일을 요청하지 않습니다. 복잡한 인자는 UTF-8 파일로 작성해 `call TOOL --args-file FILE`로 넘기세요. 표준 입력은 파일명 대신 `-`를 사용합니다. Windows PowerShell에서는 한글을 파일로 전달하는 편이 안전합니다.
+
+`errorDelta`는 `verify` 시작 직전과 종료 시점의 Console 오류를 비교합니다. 두 시점의 필터 결과가 완전하고 기존 항목이 순서대로 남아 있을 때 추가된 항목을 `newErrors`에 표시합니다. 각각 최신 오류 32개까지 비교하며, 초기화·필터·잘림이 감지되면 `comparison: unknown`, `newErrors: null`입니다. Console은 안정적인 이벤트 ID를 제공하지 않으므로 같은 내용의 오류가 사라졌다 다시 나타난 경우를 구별하지 못합니다. 로그를 지우지 않으며 기존 오류도 계속 실패로 처리합니다.
+
+## 씬 변경 비교
+
+같은 필터와 조회 범위를 유지해야 합니다. 기본 조회 제한은 20개입니다. 아래 예제에서는 필터에 해당하는 전체 결과를 요청합니다.
+
+```powershell
+$before = (& $u query --name Player --limit 0 | ConvertFrom-Json).result
+# 비교할 작업을 수행한 후
+if ($before.canDiff) {
+    & $u query --name Player --since $before.snapshotId
+}
+```
+
+`--since`에는 페이지 제한이 자동 적용되지 않습니다. `canDiff`가 거짓이면 범위를 좁히거나 전체를 다시 읽습니다. 큰 결과는 반환된 `file`에서 읽으세요. `sinceExpired`는 비교 기준이 사라졌다는 뜻이며 이때 반환된 트리는 새 기준입니다. 계층과 요청한 필드만 비교합니다. 개별 직렬화 속성은 `call inspect_read`로 전후 값을 가져오세요.
 
 ## 런타임 검증
 
@@ -85,7 +117,7 @@ $base = Split-Path $u
 
 - `apply`는 한 번의 Editor 요청과 Undo 그룹으로 처리합니다. 선택 사항인 최상위 `scene`은 활성 씬 경로가 일치할 때만 실행하게 합니다. `operations`의 각 행은 `tool`, `args`를 받습니다. `repeat`는 1~1000이며 문자열 인자의 `{i}`는 0부터 시작하는 번호입니다. 생성 시 `grid`는 XZ 평면 배치, `components`는 컴포넌트별 초기 속성입니다. 컴포넌트를 합쳐 최대 2000개입니다.
 - 허용 작업은 `gameobject_create`, `gameobject_duplicate`, `gameobject_reparent`, `gameobject_set_transform`, `gameobject_set_active`, `gameobject_add_component`, 씬 대상 `inspect_write`입니다.
-- `--dry-run`은 구조, 허용 도구와 인자 이름만 검사합니다. 실제 대상과 타입은 실행 시 확인합니다. 실패하면 현재 Undo 그룹을 되돌립니다. 사용자 스크립트가 수행한 파일 쓰기 같은 부수 효과는 되돌릴 수 없습니다. 저장은 별도 `call scene_save`로 수행합니다.
+- `--dry-run`은 구조, 인자 바인딩, 현재 대상과 컴포넌트 타입을 검사합니다. 기존 오브젝트의 `inspect_write`는 직렬화 버퍼에서 속성 경로와 값 변환까지 확인한 뒤 적용하지 않고 버립니다. 새 컴포넌트 초기화와 아직 없는 대상 등 실행 시 확인할 사항은 `deferredCount`와 최대 8개의 `deferred` 예시로 반환합니다. 전체 계획을 시뮬레이션하지 않으므로 이름이나 부모 변경 후 경로에 의존하는 편집은 단계를 나눠 다시 조회하세요. 실패하면 현재 Undo 그룹을 되돌립니다. 사용자 스크립트가 수행한 파일 쓰기 같은 부수 효과는 되돌릴 수 없습니다. 저장은 별도 `call scene_save`로 수행합니다.
 - `batch`는 한 프로세스와 재사용 가능한 연결에서 최대 500개 도구를 순차 호출합니다. 실패 시 앞서 완료된 작업을 반환하며 자동으로 되돌리지 않습니다. 긴 작업의 ID가 남았을 때는 `job ID --wait`로 추적합니다.
 
 ## 오프라인 분석

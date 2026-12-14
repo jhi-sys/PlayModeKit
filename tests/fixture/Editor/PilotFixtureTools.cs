@@ -23,6 +23,12 @@ public static class PilotFixtureTools
         EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene("Assets/Pilot.unity",true)};
         return new JObject { ["saved"]=saved };
     }
+    [McpTool("fixture_error", "Log an intentional test error")]
+    public static JObject Error()
+    {
+        Debug.LogError("pilot intentional baseline");
+        return new JObject();
+    }
     [McpTool("fixture_quit", "Quit the isolated test Editor")]
     public static JObject Exit()
     {
