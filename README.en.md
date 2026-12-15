@@ -9,10 +9,10 @@
 <p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="docs/agent-setup.md">Agent setup</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/zb2b/RAVE/releases/download/v1.9.1/RAVE-Setup.exe">Setup.exe</a> ·
   <a href="#rave-core-and-rave-extended">Editions</a> ·
   <a href="docs/comparison.en.md">Benchmarks</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.9.0">v1.9.0</a> ·
+  <a href="https://github.com/zb2b/RAVE/releases/tag/v1.9.1">v1.9.1</a> ·
   <a href="README.md">한국어</a>
 </p>
 
@@ -42,7 +42,7 @@ No extra runtime or MCP server setup is required.
 **Give Codex CLI the repository link.** Open a personal Unity project folder on Windows x64 and paste this request. You can start before the `$rave` skill is installed.
 
 ```text
-https://github.com/jhi-sys/RAVE
+https://github.com/zb2b/RAVE
 Follow docs/agent-setup.md to
 install RAVE Core for this
 project from the command line.
@@ -77,9 +77,9 @@ For a keyboard menu, use [Windows Setup](docs/setup.en.md#install). Once install
 | Run C# snippets (`execute_code`) | — | ✅ |
 | Run C# files as `script` tools | — | ✅ |
 | Bundled Roslyn compiler | — | ✅ |
-| Download v1.9.0 ZIP | [Core ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Core-win-x64.zip) | [Extended ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Extended-win-x64.zip) |
+| Download v1.9.1 ZIP | [Core ZIP](https://github.com/zb2b/RAVE/releases/download/v1.9.1/RAVE-Core-win-x64.zip) | [Extended ZIP](https://github.com/zb2b/RAVE/releases/download/v1.9.1/RAVE-Extended-win-x64.zip) |
 
-[SHA-256 checksums](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/SHA256SUMS) · [Upgrade an existing project](docs/setup.en.md#upgrading-an-existing-project)
+[SHA-256 checksums](https://github.com/zb2b/RAVE/releases/download/v1.9.1/SHA256SUMS) · [Upgrade an existing project](docs/setup.en.md#upgrading-an-existing-project)
 
 > **Extended runs C# with Unity Editor privileges.** Run only reviewed code in trusted projects. [Security guide](SECURITY.md)
 

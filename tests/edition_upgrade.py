@@ -55,6 +55,7 @@ for previous, digest, editions in [
     ("1.7.0", "ef632d3d8e1c8fdc0bad0dbac0fd8885226e45a0be8a1c35bebbcfc689c9da1e", ("core","extended")),
     ("1.7.1", "a36e388a2d2e1b5fa8b515e84458c45e1d5f7557245a98c2da6d5f2b00035f96", ("core","extended")),
     ("1.8.0", "036ee8b2534e2b29ab0eea8c670f23cebf45c79ef8def69d5dc42e739abd06a0", ("core","extended")),
+    ("1.9.0", "60d322b7a60e6e0545e4ca8e708872e3df380f9c0f4f57787b2204e51acbd964", ("core","extended")),
 ]:
     installer = root / f"dist/v{previous}/RAVE-Setup.exe"
     if previous != "1.6.3" and not installer.exists():

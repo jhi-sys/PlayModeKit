@@ -64,7 +64,7 @@ python tests/e2e.py --unity $editor --tag Trace180 --soak-seconds 180
 ## RAVE v1.7.1 · 배포 및 정리 검증
 
 - **Unity** — Core 81개와 Extended 77개 검사를 통과했습니다. Core의 Windows 개발 빌드에서 이동과 의도한 오류를 확인했고 일반 빌드에서는 관찰기 DLL이 제외됐습니다. Extended에서 Roslyn 실행을 확인했습니다.
-- **업데이트** — [v1.6.3](https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe)과 [v1.7.0](https://github.com/jhi-sys/RAVE/releases/download/v1.7.0/RAVE-Setup.exe)의 설치 파일을 각각 `dist/v1.6.3/`, `dist/v1.7.0/`에 두고 `python tests/edition_upgrade.py`를 실행했습니다. 네 조합 모두 에디션을 유지했고 프로젝트 매니페스트를 원본과 동일하게 복원했습니다.
+- **업데이트** — [v1.6.3](https://github.com/zb2b/RAVE/releases/download/v1.6.3/RAVE-Setup.exe)과 [v1.7.0](https://github.com/zb2b/RAVE/releases/download/v1.7.0/RAVE-Setup.exe)의 설치 파일을 각각 `dist/v1.6.3/`, `dist/v1.7.0/`에 두고 `python tests/edition_upgrade.py`를 실행했습니다. 네 조합 모두 에디션을 유지했고 프로젝트 매니페스트를 원본과 동일하게 복원했습니다.
 - **배포 파일** — [패키지 검사](../tests/package.py)는 ZIP과 설치 관리자에 같은 파일이 들어가는지, 제외한 검증 자료 링크가 해당 릴리스 태그를 가리키는지 확인합니다. [정리 검사](../tests/cleanup.py)는 보존 설정, 만료 기간, 잠금 파일, 외부 폴더 연결을 검사합니다.
 
 ## RAVE v1.7.0 · Core와 Extended
@@ -73,7 +73,7 @@ python tests/e2e.py --unity $editor --tag Trace180 --soak-seconds 180
 - **설치 호환성** — [업데이트 검사](../tests/edition_upgrade.py)는 실제 v1.6.3 설치 프로그램으로 만든 프로젝트를 사용합니다. Standard는 Core로, Full은 Extended로 업데이트했고 복원한 프로젝트 매니페스트가 원본과 바이트 단위로 일치했습니다.
 - **CLI** — 두 ZIP의 `rave.exe`는 동일한 997,888바이트입니다. Windows x64의 Core 검사에서 `rave --version`을 30회 실행한 중앙값은 9.095 ms입니다. 아래 씬 비교와 장시간 스트림 검사는 각 항목에 표기된 이전 릴리스에서 측정했습니다.
 
-Both ZIPs contain the same 974.5 KiB CLI. The Core suite includes Windows Player builds. Extended adds the Roslyn execution test. To reproduce the migration check, place the [previous installer](https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/RAVE-Setup.exe) in `dist/v1.6.3`, build the current release and run `python tests/edition_upgrade.py`. The test uses a temporary profile and disposable projects.
+Both ZIPs contain the same 974.5 KiB CLI. The Core suite includes Windows Player builds. Extended adds the Roslyn execution test. To reproduce the migration check, place the [previous installer](https://github.com/zb2b/RAVE/releases/download/v1.6.3/RAVE-Setup.exe) in `dist/v1.6.3`, build the current release and run `python tests/edition_upgrade.py`. The test uses a temporary profile and disposable projects.
 
 ## RAVE v1.6.3 반복 생성
 

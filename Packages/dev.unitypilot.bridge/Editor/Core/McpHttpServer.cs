@@ -33,7 +33,7 @@ namespace UnityPilot.Editor.Core
         /// answer for an assembly that is not loaded from a package, and CI checks that it too
         /// stays in step.
         /// </remarks>
-        private const string FallbackVersion = "1.9.0";
+        private const string FallbackVersion = "1.9.1";
 
         internal static string ProtocolVersion
         {
