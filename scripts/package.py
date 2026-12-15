@@ -55,7 +55,7 @@ def stage_document(member, dest):
         ):
             if not (root / path).is_file():
                 raise SystemExit(f"Broken evidence link in {member}: {target}")
-            return f"](https://github.com/jhi-sys/RAVE/blob/v{version}/{path}{sep}{fragment})"
+            return f"](https://github.com/zb2b/RAVE/blob/v{version}/{path}{sep}{fragment})"
         return match[0]
 
     text = (root / member).read_bytes().decode("utf-8")

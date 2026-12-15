@@ -182,7 +182,7 @@ session(
 )
 assert json.loads((external / "Packages/manifest.json").read_bytes())["dependencies"][
     name
-] == (f"https://github.com/jhi-sys/RAVE.git?path=/Packages/{name}#v{version}")
+] == (f"https://github.com/zb2b/RAVE.git?path=/Packages/{name}#v{version}")
 print("PASS keyboard team install and offline diagnostics")
 
 # Simulate removal via Unity after restoring the 1.0.0 Full fixture.

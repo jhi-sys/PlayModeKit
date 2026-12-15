@@ -9,10 +9,10 @@
 <p align="center">
   <a href="#빠른-시작"><strong>빠른 시작</strong></a> ·
   <a href="docs/agent-setup.md">에이전트 설치 가이드</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/zb2b/RAVE/releases/download/v1.9.1/RAVE-Setup.exe">Setup.exe</a> ·
   <a href="#rave-core와-rave-extended">에디션 비교</a> ·
   <a href="docs/comparison.md">성능 비교</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.9.0">v1.9.0</a> ·
+  <a href="https://github.com/zb2b/RAVE/releases/tag/v1.9.1">v1.9.1</a> ·
   <a href="README.en.md">English</a>
 </p>
 
@@ -45,7 +45,7 @@ Windows x64 · Unity 6000.6.10f1 · 씬 작업별 12회, 상태 조회 30회, �
 별도 런타임이나 MCP 서버 설정이 필요 없습니다. Windows x64에서 개인 Unity 프로젝트 폴더를 열고 **Codex CLI에 아래 요청을 붙여 넣으세요.** 처음에는 `$rave` 스킬이 없어도 됩니다.
 
 ```text
-https://github.com/jhi-sys/RAVE
+https://github.com/zb2b/RAVE
 docs/agent-setup.md를 읽고
 이 프로젝트에 RAVE Core를
 명령줄로 설치해 줘. Codex 스킬 등록과
@@ -79,9 +79,9 @@ Unity 에디터 연결도 각각 확인해 줘.
 | C# 즉시 실행 (`execute_code`) | — | ✅ |
 | C# 파일을 실행하는 `script` 도구 | — | ✅ |
 | Roslyn 컴파일러 포함 | — | ✅ |
-| v1.9.0 ZIP 다운로드 | [Core ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Core-win-x64.zip) | [Extended ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Extended-win-x64.zip) |
+| v1.9.1 ZIP 다운로드 | [Core ZIP](https://github.com/zb2b/RAVE/releases/download/v1.9.1/RAVE-Core-win-x64.zip) | [Extended ZIP](https://github.com/zb2b/RAVE/releases/download/v1.9.1/RAVE-Extended-win-x64.zip) |
 
-[SHA-256 확인](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
+[SHA-256 확인](https://github.com/zb2b/RAVE/releases/download/v1.9.1/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
 
 > **Extended는 Unity 에디터 권한으로 C#을 실행합니다.** 신뢰할 수 있는 프로젝트에서 검토한 코드만 실행하세요. [보안 안내](SECURITY.md)
 

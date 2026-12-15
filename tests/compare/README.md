@@ -4,7 +4,7 @@
 
 Use the v1.9.0 checkout on Windows x64 with a licensed Unity 6000.6.10f1 Editor, D3D11, Git, Python 3.11+ and the [build tools](../../CONTRIBUTING.md). The runners use the Python standard library. Run each command separately with a fresh output filename.
 
-Build v1.9.0 and put the [v1.8.0 Core ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Core-win-x64.zip) under `dist/v1.8.0/` for the version comparison. Keep a local checkout of [isuzu UnityMCP v4.4.2](https://github.com/isuzu-shiranui/UnityMCP/tree/v4.4.2) and the [signed Windows Unity CLI 1.3.0](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) for the live comparison. The runner exports the pinned package commit to a temporary directory and checks the CLI SHA-256. Unity resolves Pipeline 1.1.0 during project setup.
+Build v1.9.0 and put the [v1.8.0 Core ZIP](https://github.com/zb2b/RAVE/releases/download/v1.8.0/RAVE-Core-win-x64.zip) under `dist/v1.8.0/` for the version comparison. Keep a local checkout of [isuzu UnityMCP v4.4.2](https://github.com/isuzu-shiranui/UnityMCP/tree/v4.4.2) and the [signed Windows Unity CLI 1.3.0](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) for the live comparison. The runner exports the pinned package commit to a temporary directory and checks the CLI SHA-256. Unity resolves Pipeline 1.1.0 during project setup.
 
 ```powershell
 .\build.ps1
@@ -26,7 +26,7 @@ All runners use disposable projects. No model inference, authoring or token cost
 
 [60 paired samples](../../docs/results/agent-1.8.0.json) · [Runner](agent.py) · [검증 기록](../../docs/verification.md)
 
-Use Windows x64, a licensed Unity 6000.6.10f1 Editor and the [source build prerequisites](../../CONTRIBUTING.md). Put the [published Core ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Core-win-x64.zip) in `dist/v1.7.1/`. The runner checks the SHA-256 before extracting the old CLI.
+Use Windows x64, a licensed Unity 6000.6.10f1 Editor and the [source build prerequisites](../../CONTRIBUTING.md). Put the [published Core ZIP](https://github.com/zb2b/RAVE/releases/download/v1.7.1/RAVE-Core-win-x64.zip) in `dist/v1.7.1/`. The runner checks the SHA-256 before extracting the old CLI.
 
 ```powershell
 .\build.ps1
@@ -45,7 +45,7 @@ Each run creates a disposable Core project and records `agent.json` under `.buil
 
 [한국어 비교](../../docs/comparison.md) · [English comparison](../../docs/comparison.en.md) · [Reads](../../docs/results/reads-1.6.3.json) · [Writes](../../docs/results/grid-1.6.3.json)
 
-Use a fresh checkout on Windows x64, a licensed Unity 6000.6.10f1 Editor, Git, Python 3.11+ and Unity CLI 1.3.0. The test scene is temporary. The commands below run from the repository root. Check the [RAVE release hashes](https://github.com/jhi-sys/RAVE/releases/download/v1.6.3/SHA256SUMS) before extracting the Standard ZIP.
+Use a fresh checkout on Windows x64, a licensed Unity 6000.6.10f1 Editor, Git, Python 3.11+ and Unity CLI 1.3.0. The test scene is temporary. The commands below run from the repository root. Check the [RAVE release hashes](https://github.com/zb2b/RAVE/releases/download/v1.6.3/SHA256SUMS) before extracting the Standard ZIP.
 
 Run once per fresh checkout. Select `reads` to time status and X coordinates, or `grid` to place 100 cubes and compare RAVE query response sizes. The grid fixture opens a new empty scene after each trial. Keep it out of real projects.
 
@@ -107,7 +107,7 @@ For the separate [v1.6.2 strict stream run](../../docs/results/stream-1.6.2.json
 
 ## Prepare a disposable project
 
-Use a fresh checkout on Windows x64 with Git, Python 3.11+, a licensed Unity 6000.6.10f1 Editor and [isuzu-unity-cli 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/releases/tag/v4.4.2) on PATH. Run PowerShell from the repository root. Use the x64 [Unity CLI 1.3.0 binary](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) and the [UnityPilot Standard ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.2.0/UnityPilot-win-x64.zip). Adjust the two download paths if needed.
+Use a fresh checkout on Windows x64 with Git, Python 3.11+, a licensed Unity 6000.6.10f1 Editor and [isuzu-unity-cli 4.4.2](https://github.com/isuzu-shiranui/UnityMCP/releases/tag/v4.4.2) on PATH. Run PowerShell from the repository root. Use the x64 [Unity CLI 1.3.0 binary](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) and the [UnityPilot Standard ZIP](https://github.com/zb2b/RAVE/releases/download/v1.2.0/UnityPilot-win-x64.zip). Adjust the two download paths if needed.
 
 ```powershell
 $ErrorActionPreference = 'Stop'

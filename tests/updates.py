@@ -263,12 +263,21 @@ with tempfile.TemporaryDirectory(prefix="RAVE update ") as temp:
     mt = project(team, "")
     clean = b'\xef\xbb\xbf{\r\n "dependencies": {"other":"1.0.0"}\r\n}'
     mt.write_bytes(clean)
-    pin = f"https://github.com/jhi-sys/RAVE.git?path=/Packages/{KEY}#v{VERSION}"
+    pin = f"https://github.com/zb2b/RAVE.git?path=/Packages/{KEY}#v{VERSION}"
     run("install", "--team", error="usage")
     for extra in (["--replace"], ["--update"], ["--edition", "extended"]):
         run("install", "--team", *extra, root=team, error="usage")
     for existing in (a, git, embedded):
         run("install", "--team", root=existing, error="conflict")
+    # The repository transfer must not silently migrate a team's pinned dependency.
+    legacy = w / "Previous owner"
+    previous = f"https://github.com/jhi-sys/RAVE.git?path=/Packages/{KEY}#v1.9.0"
+    old_manifest = project(legacy, previous)
+    saved = old_manifest.read_bytes()
+    run("install", "--team", root=legacy, error="conflict")
+    assert old_manifest.read_bytes() == saved
+    old_row = scan(legacy)["projects"][0]
+    assert old_row["state"] == "external" and old_row["requestedVersion"] == "1.9.0"
     tlock = team / "Temp/UnityLockfile"
     tlock.touch()
     run("install", "--team", root=team, error="busy")

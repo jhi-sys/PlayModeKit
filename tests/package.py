@@ -54,7 +54,7 @@ def check_document(path, source, packaged, files):
         if resolved in files:
             return match[0]
         assert (root / resolved).is_file(), (path, resolved)
-        return f"](https://github.com/jhi-sys/RAVE/blob/v{version}/{resolved}{sep}{fragment})".encode()
+        return f"](https://github.com/zb2b/RAVE/blob/v{version}/{resolved}{sep}{fragment})".encode()
 
     assert re.sub(rb"\]\(([^():\s]+)\)", expected, source) == packaged, path
 
