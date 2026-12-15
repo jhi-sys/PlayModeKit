@@ -9,25 +9,25 @@
 <p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="docs/agent-setup.md">Agent setup</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Setup.exe">Setup.exe</a> ·
   <a href="#rave-core-and-rave-extended">Editions</a> ·
   <a href="docs/comparison.en.md">Benchmarks</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.7.1">v1.7.1</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.8.0">v1.8.0</a> ·
   <a href="README.md">한국어</a>
 </p>
 
 <p align="center">
   <picture>
     <source media="(max-width: 660px)" srcset="docs/images/rave-metrics-mobile.svg">
-    <img src="docs/images/rave-metrics.svg" width="100%" alt="974.5 KiB Rust CLI, 9.10 ms median version check, 97.2% smaller scene reply and 20,924 events in 3 minutes.">
+    <img src="docs/images/rave-metrics.svg" width="100%" alt="1,002 KiB Rust CLI, 71.8% lower median time for a 257-call batch, 87.1% fewer I/O bytes for 64 coordinates, 21,188 events in three minutes.">
   </picture>
 </p>
 
 ## Why RAVE?
 
-- **Run on demand.** No extra runtime or separate MCP server setup. On v1.7.0, the [974.5 KiB Rust CLI](docs/results/core-1.7.0.json) ran `rave --version` in 9.10 ms (median of 30 launches on Windows x64).
-- **Read only the changes.** With one of 100 cubes disabled, `query --since` on v1.6.3 cut the reply [from 15,262 B to 422 B](docs/results/grid-1.6.3.json). Agents can act on JSON results and exit codes.
-- **Verify gameplay.** On v1.6.2, `watch` received [20,924 changes in three minutes](docs/results/stream-1.6.2.json) with no sequence gaps. `--strict-evidence` treats missing events as failures. We also verified movement and caught an injected error in a [Windows development build](docs/results/core-1.7.0.json).
+- **Batch scene reads.** RAVE v1.8.0 groups consecutive reads around other calls. With a compile status check between two groups of reads, median time for 257 calls fell from **126.39 ms on v1.7.1 to 35.63 ms**.
+- **Send less JSON.** Specify a shared property once in [`batch`](skills/rave/SKILL.md) to read 64 coordinates. Combined input and output dropped from **14,572 B to 1,886 B**. [Method and 60 samples](tests/compare/README.md)
+- **Verify in one command.** `verify --plan` checks gameplay after compilation and optional tests pass. Use `--stream-out` to write live events to a file and return one verdict. A [three-minute run](docs/results/stream-1.8.0.json) recorded 21,188 events without gaps and returned 805 bytes on stdout.
 - **Undo a plan in one step.** Preview with `apply --dry-run`. If a value guarded by `expect` changes, RAVE stops before the first write. A failure during the edit [rolls back only that plan](docs/verification.md).
 
 ## RAVE vs Unity MCP
@@ -45,6 +45,8 @@ Reading 64 positions took **60.1% less time** than isuzu. Both connected MCP cli
 Windows x64 · Unity 6000.6.10f1 · RAVE v1.6.3 · Medians of 24 grid trials and 12 read trials · [Method and data](docs/comparison.en.md) · [40.6% less grid time than v1.6.2](docs/verification.md)
 
 ## Quick start
+
+No extra runtime or MCP server setup is required.
 
 **Give Codex CLI the repository link.** Open a personal Unity project folder on Windows x64 and paste this request. You can start before the `$rave` skill is installed.
 
@@ -84,9 +86,9 @@ For a keyboard menu, use [Windows Setup](docs/setup.en.md#install). Once install
 | Run C# snippets (`execute_code`) | — | ✅ |
 | Run C# files as `script` tools | — | ✅ |
 | Bundled Roslyn compiler | — | ✅ |
-| Download v1.7.1 ZIP | [1.40 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Core-win-x64.zip) | [4.90 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Extended-win-x64.zip) |
+| Download v1.8.0 ZIP | [1.42 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Core-win-x64.zip) | [4.91 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Extended-win-x64.zip) |
 
-[SHA-256 checksums](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/SHA256SUMS) · [Upgrade an existing project](docs/setup.en.md#upgrading-an-existing-project)
+[SHA-256 checksums](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/SHA256SUMS) · [Upgrade an existing project](docs/setup.en.md#upgrading-an-existing-project)
 
 > **Extended runs C# with Unity Editor privileges.** Run only reviewed code in trusted projects. [Security guide](SECURITY.md)
 

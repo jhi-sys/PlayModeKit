@@ -1,7 +1,7 @@
 {
   "name": "dev.unitypilot.bridge",
   "displayName": "RAVE Extended",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "unity": "2022.3",
   "license": "MIT",
   "description": "Local Unity editor automation and runtime verification for the RAVE CLI, including trusted C# execution",

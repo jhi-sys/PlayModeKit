@@ -14,6 +14,7 @@ Example for a project with a /Player object and a PlayerController.health field
 ```
 
 - `& $u --timeout 60 --out report.json run plan.json --capture-on-fail Temp/fail.png` owns Play Mode and normally leaves it on completion. `--keep` preserves it for inspection. Use `pauseOnFail: true` with `--keep` to freeze on failure.
+- For long runs choose `--strict-evidence --stream-out NEW.ndjson`. This requires a new path. Inspect `evidence.streamComplete` and `streamLost` in the final report. If delivery was complete, use the file for the event history and `journal.recentEvents` for brief failure context.
 - `& $u watch plan.json --stream` attaches to an already playing, unpaused Editor. Read NDJSON events and the final JSON. `watch --seconds 10` checks logs alone. A separate CLI can use `events --after 0`, `report`, or `cancel`.
 - `& $u player Game.exe plan.json --headless` launches a RAVE Development Build (add --stream for event deltas), waits for its report and enforces a timeout on that child. Omit --headless for graphics. A windowed game or an OS input test may require attention.
 - For paused stepping use `play --paused`, `step --count 60 --changes --paths '@scene:/Player/Transform/position'`, and `stop` in a finally block only if you started play. The path syntax differs from scenario probes.

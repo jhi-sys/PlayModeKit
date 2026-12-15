@@ -25,7 +25,7 @@ For a new install, verify the release ZIP before extraction. **Omit `--codex` fo
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$base = 'https://github.com/jhi-sys/RAVE/releases/download/v1.7.1'
+$base = 'https://github.com/jhi-sys/RAVE/releases/download/v1.8.0'
 $work = Join-Path $env:TEMP ("rave-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
 $zip = Join-Path $work 'RAVE-Core-win-x64.zip'
@@ -44,7 +44,7 @@ $u = Join-Path $env:LOCALAPPDATA 'Programs\RAVE\rave.exe'
 & $u --version
 ```
 
-Expect `result.scope` to be `global` and version `1.7.1`. This leaves project files untouched. Use the installed `$u` from here on. For a user-only install, check `& $u projects --discover` for CLI and skill status, then stop.
+Expect `result.scope` to be `global` and version `1.8.0`. This leaves project files untouched. Use the installed `$u` from here on. For a user-only install, check `& $u projects --discover` for CLI and skill status, then stop.
 
 ## 3. Inspect the requested Unity project
 
@@ -90,5 +90,7 @@ $reply.result | Select-Object path, pid, cliVersion, bridgeVersion, edition, ver
 ```
 
 Match the path, PID, bridge version and edition to the target. If offline after installation, report **installed, connection unverified**. If busy, wait for compilation and retry the check. Report CLI, skill, bridge and live connection separately, including changed files and any remaining step.
+
+When the project uses v1.8.0 or later, prefer shared-property `batch` for multiple objects, `verify --plan` for combined checks, and `--stream-out` with a fresh path for long runtime checks. Older managed projects may delegate to their own CLI version.
 
 For the next task, use [`query`, `batch` and `apply --dry-run`](../skills/rave/SKILL.md) for scene work. Use [`run` from Edit Mode or `watch` during Play Mode](../skills/rave/references/runtime.md). Preserve any play session started by the user.

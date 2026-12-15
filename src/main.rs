@@ -1,3 +1,4 @@
+mod batch;
 mod bridge;
 mod discovery;
 mod editor;
@@ -7,6 +8,7 @@ mod install;
 mod lifecycle;
 mod output;
 mod player;
+mod stream;
 mod team;
 mod workflow;
 use bridge::Client;
@@ -163,13 +165,14 @@ rave [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   query [--name TEXT] [--limit 20 | --since ID] | inspect --object-path /Player
   logs [--type error,warning --limit 20 --stack-trace] | capture --view game
   play [--paused] | stop | pause | resume | step [--count N --paths PATH --changes]
-  verify [--no-compile] [--test edit|play] [--filter REGEX]
-  apply PLAN.json [--dry-run] | batch CALLS.json
+  verify [--no-compile] [--test edit|play] [--filter REGEX] [--plan SCENARIO.json]
+  apply PLAN.json [--dry-run] | batch CALLS.json    array or {tool:"inspect_read",paths,component_type,property_path}
   run PLAN.json [--keep] [--stream] [--capture-on-fail PATH]   start play, verify, clean up
   watch [PLAN.json] [--seconds N] [--stream]      already playing, NDJSON stream
   events [--after N] [--limit N] | report | cancel [--session ID]
   player EXE PLAN.json [--headless] [--stream] | tail Player.log [--lines N]
-  --strict-evidence on run, watch or player streams events and fails on delivery loss.
+  --strict-evidence on run, watch, player or verify --plan streams events and fails on loss.
+  --stream-out NEW.ndjson writes events to a new file instead of stdout.
   graph [summary|find TEXT|refs ASSET|deps ASSET|missing] [--limit 30] [--rebuild]
   install [--global] [--codex] [--shortcut] [--replace] [--package DIR | --edition core|extended]
   uninstall --global (--dry-run | --confirm PLAN_ID)
@@ -260,7 +263,19 @@ fn run(opts: &Options, mut a: Vec<String>) -> Res<Value> {
                 next(&mut a, "tool name")?
             };
             end(&a)?;
-            let catalog = c.get("/tools")?;
+            // Older bridges ignore lookup and return the complete catalog.
+            let lookup = if q.is_empty() || bridge::name(&q).is_ok() {
+                format!("/tools?lookup={q}")
+            } else {
+                "/tools".into()
+            };
+            let catalog = c.get(&lookup)?;
+            if let Some(entry) = catalog.get("entry") {
+                return Ok(entry.clone());
+            }
+            if catalog["matches"].is_array() {
+                return Ok(catalog);
+            }
             let items = catalog["tools"]
                 .as_array()
                 .ok_or_else(|| err("protocol", "No tool catalog"))?;
@@ -357,6 +372,14 @@ fn execute(opts: &mut Options, mut a: Vec<String>) -> Res<Value> {
         }
     }
     if let Some(path) = destination {
+        if matches!(
+            a.first().map(String::as_str),
+            Some("verify" | "run" | "watch" | "player")
+        ) {
+            for pair in a.windows(2).filter(|pair| pair[0] == "--stream-out") {
+                stream::distinct(&path, Path::new(&pair[1]))?;
+            }
+        }
         opts.out=Some(output::Output::reserve(path).map_err(|e| {
             json!({"code":"io","stage":"output_preflight","operationStarted":false,"message":e.to_string()})
         })?);
