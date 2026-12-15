@@ -9,40 +9,36 @@
 <p align="center">
   <a href="#빠른-시작"><strong>빠른 시작</strong></a> ·
   <a href="docs/agent-setup.md">에이전트 설치 가이드</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Setup.exe">Setup.exe</a> ·
   <a href="#rave-core와-rave-extended">에디션 비교</a> ·
   <a href="docs/comparison.md">성능 비교</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.8.0">v1.8.0</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.9.0">v1.9.0</a> ·
   <a href="README.en.md">English</a>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 660px)" srcset="docs/images/rave-metrics-mobile.svg">
-    <img src="docs/images/rave-metrics.svg" width="100%" alt="Rust CLI 1,002 KiB, 혼합 257건 시간 71.8% 단축, 64개 좌표 입출력 87.1% 감소, 3분간 이벤트 21,188건 수신">
-  </picture>
-</p>
+## RAVE · Unity MCP · 직접 작성한 C# 비교
 
-## 왜 RAVE인가요?
+**X 좌표 64개 조회 13.68ms, 큐브 100개 배치 40.63ms.** RAVE는 열린 Unity 에디터에서 각 작업을 명령 한 번으로 처리합니다. 별도의 MCP 서버나 상주 프로세스, 스크립트 런타임을 설치할 필요가 없습니다.
 
-- **일괄 조회** — v1.8.0은 연속된 씬 조회를 자동으로 묶습니다. 중간에 컴파일 상태를 확인하는 혼합 작업 257건의 중앙값이 v1.7.1의 **126.39 ms에서 35.63 ms**로 줄었습니다.
-- **작은 입출력** — 좌표 64개를 읽을 때 [공통 속성을 한 번만 지정](docs/cli.md#같은-프로퍼티-일괄-조회)하면 입력과 응답의 합이 **14,572 B에서 1,886 B**로 줄어듭니다. [측정 조건과 60회 표본](docs/verification.md)
-- **한 명령으로 검증** — `verify --plan`으로 컴파일과 선택한 테스트를 통과한 뒤 플레이를 검증합니다. `--stream-out`은 실시간 이벤트를 파일에 남기고 에이전트에 최종 결과만 보냅니다. [3분간 이벤트 21,188건](docs/results/stream-1.8.0.json)을 누락 없이 기록했고, 최종 출력은 805 B였습니다.
-- **한 번에 실행 취소** — `apply --dry-run`으로 계획을 미리 확인하세요. `expect`로 지정한 값이 바뀌면 첫 변경 전에 멈춥니다. 적용 도중 실패하면 [해당 계획의 편집만 되돌립니다](docs/verification.md).
+<picture>
+  <source media="(max-width: 660px)" srcset="docs/images/rave-metrics-mobile.svg">
+  <img src="docs/images/rave-metrics.svg" width="100%" alt="RAVE / Unity MCP / isuzu MCP · 64 X (ms) 13.68 / 6661.98 / 47.53 · 100 cubes (ms) 40.63 / 50.10 / 341.80 · Play Mode (ms) 10.13 / 2.92 / 0.57 · Direct C# with Unity launch 6.31 s / 6.41 s">
+</picture>
 
-## RAVE와 Unity MCP 비교
+큐브 배치 시간은 공식 Unity MCP보다 **18.9%**, isuzu보다 **88.1%** 짧았습니다. 각 그래프는 막대가 짧을수록 빠릅니다. 좌표 조회에서 `//`는 60ms를 넘은 막대의 생략 표시입니다.
 
-| 도구 | 큐브 100개 생성 | 좌표 64개 조회 |
-|---|---:|---:|
-| **RAVE** | **40.13 ms** | **17.66 ms** |
-| Unity MCP | 45.79 ms | 7.02 s |
-| isuzu MCP | 305.85 ms | 44.26 ms |
+- **RAVE**는 씬을 반복해서 읽고 수정할 때 유리합니다. `batch`로 같은 속성을 묶어 읽고 `apply`로 편집한 내용은 한 번에 실행 취소할 수 있습니다. `verify --plan`으로 컴파일부터 테스트, 플레이 검증까지 이어서 확인합니다.
+- **연결된 MCP**는 짧은 상태 조회에 유리했습니다. 재생 여부 한 건은 두 MCP가 모두 빨랐습니다. RAVE는 매번 CLI를 새로 실행하는 시간까지 포함합니다.
+- **직접 작성한 C#**은 전용 스크립트가 준비돼 있을 때 효율적입니다. 에이전트가 작성한 코드 자체는 조회 **0.76ms**, 생성 **4.24ms**였습니다. RAVE와 MCP 없이 셸에서 Unity를 새로 실행해 결과를 받을 때는 각각 **6.31초**, **6.41초**였습니다.
 
-RAVE는 `repeat`와 `grid`로 10×10 격자를 지정해 JSON 인자 **137 B**로 큐브 100개를 배치했습니다. 공식 Unity MCP는 960 B, isuzu MCP는 6,790 B였습니다. 이 격자에서 RAVE의 생성 시간은 각각 **12.4%**, **86.9%** 짧았습니다.
+Windows x64 · Unity 6000.6.10f1 · 씬 작업별 12회, 상태 조회 30회, 별도 C# 실행은 작업별 6회 중앙값입니다. 공식 Unity MCP는 `job_batch`로 위치 벡터를, RAVE와 isuzu는 X만 요청했습니다. 모델 추론과 코드 작성 시간은 제외했습니다. [측정 방법과 원본 데이터](docs/comparison.md)
 
-좌표 64개 조회는 isuzu보다 **60.1%** 짧게 걸렸습니다. 단일 상태 조회는 연결된 두 MCP가 더 빨랐습니다. 좌표 조회에서 공식 MCP는 위치 벡터를, 나머지는 X값만 반환했습니다.
+**v1.9의 변화** · 대상 앞에 루트 오브젝트가 3,000개 있는 씬에서 공통 속성 64개 조회가 v1.8.0의 **76.99ms에서 16.05ms**로 줄었습니다. [24회 비교 결과](docs/verification.md) · [속성 조건으로 찾기](docs/cli.md#속성-조건으로-찾기)
 
-Windows x64 · Unity 6000.6.10f1 · RAVE v1.6.3 · 생성 24회, 조회 12회 중앙값 · [측정 조건과 원본 데이터](docs/comparison.md) · [이전 버전 대비 생성 시간 40.6% 단축](docs/verification.md)
+```powershell
+# 예시 프로젝트에서 부모까지 활성화돼 있고 체력이 0 이하인 적만 조회
+& "$env:LOCALAPPDATA\Programs\RAVE\rave.exe" query --component Enemy --where "health <= 0" --active true
+```
 
 ## 빠른 시작
 
@@ -68,7 +64,7 @@ Unity 에디터 연결도 각각 확인해 줘.
 
 ## RAVE Core와 RAVE Extended
 
-**처음에는 Core를 추천합니다.** v1.7.0부터 Standard는 Core로, Full은 Extended로 이름이 바뀌었습니다. 두 에디션은 같은 Rust CLI를 사용합니다. Unity 에디터에서 C# 코드를 즉석에서 컴파일하고 실행해야 할 때만 Extended를 선택하세요.
+**처음에는 Core를 추천합니다.** 두 에디션은 같은 Rust CLI를 사용합니다. Unity 에디터에서 C# 코드를 즉석에서 컴파일하고 실행해야 할 때만 Extended를 선택하세요.
 
 | 기능 | Core | Extended |
 |---|:---:|:---:|
@@ -83,9 +79,9 @@ Unity 에디터 연결도 각각 확인해 줘.
 | C# 즉시 실행 (`execute_code`) | — | ✅ |
 | C# 파일을 실행하는 `script` 도구 | — | ✅ |
 | Roslyn 컴파일러 포함 | — | ✅ |
-| v1.8.0 ZIP 다운로드 | [1.42 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Core-win-x64.zip) | [4.91 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Extended-win-x64.zip) |
+| v1.9.0 ZIP 다운로드 | [Core ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Core-win-x64.zip) | [Extended ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/RAVE-Extended-win-x64.zip) |
 
-[SHA-256 확인](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
+[SHA-256 확인](https://github.com/jhi-sys/RAVE/releases/download/v1.9.0/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
 
 > **Extended는 Unity 에디터 권한으로 C#을 실행합니다.** 신뢰할 수 있는 프로젝트에서 검토한 코드만 실행하세요. [보안 안내](SECURITY.md)
 

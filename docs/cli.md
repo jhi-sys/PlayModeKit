@@ -178,6 +178,21 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 
 `smoke.json`은 짧은 시간 동안 수집된 오류만 검사합니다. 나머지 런타임 예제의 PilotTarget, PilotButton과 입력 이벤트는 테스트용입니다. 게임에 맞는 대상과 조건으로 바꿔야 합니다. `--stream`은 실시간 이벤트 묶음과 마지막 결과를 NDJSON으로 출력합니다. `--out`은 마지막 결과만 저장합니다.
 
+## 속성 조건으로 찾기
+
+RAVE v1.9.0의 `query --where`는 에디터에서 조건에 맞는 오브젝트를 골라 `result.items`로 반환합니다. 조건에 맞지 않는 부모는 목록에서 제외합니다. 예를 들어 `Enemy` 컴포넌트의 `health`가 0 이하이고 부모까지 활성화된 적만 찾을 수 있습니다.
+
+```powershell
+& $u query --component Enemy --where "health <= 0" --active true --fields path,value
+& $u query --component Rigidbody --where "m_UseGravity == false" --limit 10
+& $u query --component Transform --where "m_LocalPosition.x >= 5" --name Unit --limit 20 --offset 20
+```
+
+- `--component`는 대소문자가 일치하는 짧은 타입명입니다. 같은 타입이 여러 개면 첫 번째를 읽습니다. 직렬화된 숫자 한 개에 `<`, `<=`, `>`, `>=`, `==`, `!=`를 사용할 수 있고 불리언은 `==`, `!=`만 지원합니다. 실수는 해당 필드의 정밀도로 비교하며 근사 오차를 자동으로 허용하지 않습니다. 조건에 맞는 컴포넌트가 하나도 없다면 `examined`는 0이며 속성의 유효성까지 확인하지 못한 상태입니다.
+- `--active true|false`는 부모까지 고려합니다. `--active-only`는 오브젝트 자체의 활성 상태를 뜻합니다. 두 옵션을 동시에 쓸 수 없습니다. `--active`에는 `--where`가 필요합니다.
+- `items`의 기본 키는 `path`, `instanceId`, `value`입니다. `--fields path,health`처럼 비교한 속성 이름을 쓰면 값은 `value`에 들어갑니다. `total`은 조건에 맞는 전체 개수, `examined`는 속성을 검사한 개수입니다. `next.offset`으로 다음 페이지를 조회하세요.
+- 깊이 기본값은 5입니다. `belowMaxDepth`가 있으면 더 깊은 대상이 있을 수 있습니다. 페이지를 자르기 전에 후보가 500개를 넘으면 오류를 반환합니다. `--name`이나 `--object-path`로 범위를 좁히세요. `--since`는 일반 계층 조회에만 사용할 수 있습니다.
+
 ## 같은 프로퍼티 일괄 조회
 
 씬 오브젝트 여러 개의 같은 속성을 읽을 때 `batch`에 다음 JSON 객체를 전달합니다. 경로를 실제 씬에 맞게 바꿔 `positions.json`에 저장하고 `& $u batch positions.json`으로 실행하세요.
@@ -190,6 +205,8 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
   "property_path": "m_LocalPosition.x"
 }
 ```
+
+v1.9.0부터 브리지도 공통 속성을 묶어서 받고 값만 순서대로 보냅니다. 구버전에서 새 처리 경로를 지원하지 않으면 기존 호출 배열로 돌아갑니다. 경로 탐색 결과는 한 번의 동기 처리 구간에서만 재사용합니다. 구간 사이에 씬이 달라질 수 있으므로 원자적 스냅샷으로 간주하지 마세요.
 
 `result.rows`는 입력 순서대로 `[경로, 값]`을 반환합니다. `component`, `property`와 `type`은 공통입니다. 경로는 1~500개이며 중복도 유지합니다. 다른 종류의 결과가 필요하면 기존 호출 배열을 사용하세요. 개별 호출 실패 시 `failedIndex`(0부터), `failedPath`, `completed`와 원인을 확인하세요. 서로 다른 속성 형식이 반환되면 `incompatible_rows`로 중단합니다.
 

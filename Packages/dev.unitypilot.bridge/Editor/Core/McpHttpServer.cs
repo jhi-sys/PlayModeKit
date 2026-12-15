@@ -33,7 +33,7 @@ namespace UnityPilot.Editor.Core
         /// answer for an assembly that is not loaded from a package, and CI checks that it too
         /// stays in step.
         /// </remarks>
-        private const string FallbackVersion = "1.8.0";
+        private const string FallbackVersion = "1.9.0";
 
         internal static string ProtocolVersion
         {
@@ -596,7 +596,8 @@ namespace UnityPilot.Editor.Core
                 switch (path)
                 {
                     case "/read-batch" when method == "POST":
-                        this.HandleReadBatch(request, response);
+                    case "/read-column" when method == "POST":
+                        this.HandleReadBatch(request, response, path == "/read-column");
                         break;
                     case "/health":
                         this.HandleHealth(response);
@@ -817,10 +818,15 @@ namespace UnityPilot.Editor.Core
 
         // A single bounded dispatcher slice for built-in synchronous reads only.
         // Never infer safety from user-defined tools or their names alone.
-        private void HandleReadBatch(HttpListenerRequest request, HttpListenerResponse response)
+        private void HandleReadBatch(HttpListenerRequest request, HttpListenerResponse response, bool column)
         {
             if (!this.TryReadJsonBody(request, response, out var body)) return;
-            if (!(body["calls"] is JArray calls) || calls.Count < 1 || calls.Count > 32)
+            var component = body["component_type"]?.Type == JTokenType.String ? (string)body["component_type"] : null;
+            var property = body["property_path"]?.Type == JTokenType.String ? (string)body["property_path"] : null;
+            if (!(body[column ? "paths" : "calls"] is JArray calls) || calls.Count < 1 || calls.Count > 32
+                || column && (string.IsNullOrWhiteSpace(component) || string.IsNullOrWhiteSpace(property)
+                    || component.Length > 1024 || property.Length > 1024
+                    || calls.Any(p => p.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)p))))
             {
                 this.WriteEnvelope(response, 400, null, errorCode: "invalid_params", errorMessage: "Expected 1..32 reads");
                 return;
@@ -828,28 +834,61 @@ namespace UnityPilot.Editor.Core
             var catalog = this.GetToolCatalog(false);
             var item = this.dispatcher.Submit(() =>
             {
+                using var index = new Tools.ObjectResolve.ReadIndex();
                 var rows = new JArray();
-                var result = new JObject { ["rows"] = rows };
+                var result = new JObject { [column ? "values" : "rows"] = rows };
                 var elapsed = System.Diagnostics.Stopwatch.StartNew();
                 foreach (var row in calls)
                 {
                     try
                     {
-                        var name = (string)row["tool"];
+                        var name = column ? "inspect_read" : (string)row["tool"];
                         var owner = name == "play_mode_status" ? typeof(UnityPilot.Editor.Tools.PlayModeTools)
                             : name == "inspect_read" ? typeof(UnityPilot.Editor.Tools.InspectorTools) : null;
                         if (owner == null || !catalog.TryGet(name, out var tool) || tool.Method?.DeclaringType != owner
                             || tool.Idempotency != McpIdempotency.Safe || tool.Destructive || !tool.MainThread)
                             throw new McpToolException("invalid_params", "Unsupported read");
-                        var args = row["args"] as JObject ?? new JObject();
-                        if (args["asset_path"] != null) throw new McpToolException("invalid_params", "Scene reads only");
-                        var data = ToolInvoker.Invoke(tool, args);
+                        JObject data;
+                        if (column)
+                        {
+                            // One schema and no per-row invocation/binding for a shared property.
+                            var go = Tools.ObjectResolve.Object((string)row, null);
+                            var target = Tools.ObjectResolve.Component(go, component);
+                            using var serialized = new SerializedObject(target);
+                            data = InspectorAccess.ReadProperty(serialized, property, target.GetType().FullName);
+                        }
+                        else
+                        {
+                            var args = row["args"] as JObject ?? new JObject();
+                            if (args["asset_path"] != null) throw new McpToolException("invalid_params", "Scene reads only");
+                            data = ToolInvoker.Invoke(tool, args);
+                        }
                         if (data["error"] != null && data["error"].Type != JTokenType.Null || (bool?)data["success"] == false)
                         {
                             result["failure"] = new JObject { ["code"]="tool_error", ["tool"]=name, ["details"]=data };
                             break;
                         }
-                        rows.Add(data);
+                        if (!column) rows.Add(data);
+                        else
+                        {
+                            var field = data["property"];
+                            if (rows.Count == 0)
+                            {
+                                result["component"] = data["component"];
+                                result["property"] = field["path"];
+                                result["type"] = field["type"];
+                            }
+                            else if ((string)result["component"] != (string)data["component"]
+                                || (string)result["property"] != (string)field["path"]
+                                || (string)result["type"] != (string)field["type"])
+                            {
+                                result["failure"] = new JObject { ["code"] = "incompatible_rows" };
+                                break;
+                            }
+                            var value = field["value"];
+                            value.Parent.Remove();
+                            rows.Add(value);
+                        }
                     }
                     catch (Exception ex)
                     {

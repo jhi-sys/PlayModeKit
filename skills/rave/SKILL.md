@@ -13,6 +13,7 @@ In PowerShell, set `$u = 'rave.exe'` in each invocation. Use the exact executabl
 |---|---|
 | Check Play Mode | `& $u status` |
 | Find and inspect | `& $u query --name Player --fields name,path,active` then `& $u inspect --object-path /Player` |
+| Filter scene objects (1.9+) | `& $u query --component Enemy --where "health <= 0" --active true --fields path,value` returns `items`. One numeric or boolean condition on the first matching component. Check `examined`, `belowMaxDepth` and `next`. Narrow to at most 500 candidates. No `--since`. |
 | Compare hierarchy | `& $u query --name Player --limit 0` then `& $u query --name Player --since $snapshotId` with the same filters |
 | Edit a scene | `& $u apply plan.json --dry-run`, review deferred checks, then `& $u apply plan.json` |
 | Same property on several scene objects | `& $u batch -` with JSON on stdin, e.g. `{"tool":"inspect_read","paths":["/A","/B"],"component_type":"Transform","property_path":"m_LocalPosition.x"}`. Read `result.rows` as [path, value] pairs. |

@@ -1,8 +1,41 @@
-# RAVE, 공식 Unity MCP, isuzu UnityMCP 비교
+# RAVE, Unity MCP, 직접 작성한 C# 비교
 
-[README](../README.md) · [English](comparison.en.md) · [원본 표본](results/reads-1.6.3.json) · [실험 재현](../tests/compare/README.md)
+[README](../README.md) · [English](comparison.en.md) · [에디터 측정값](results/live-1.9.0.json) · [C# 측정값](results/direct-1.9.0.json) · [재현 절차](../tests/compare/README.md)
+
+## v1.9.0 · 열린 에디터에서 작업할 때
+
+에이전트가 이미 알고 있는 경로로 로컬 X 좌표 64개를 읽거나, 빈 씬에 큐브 100개를 간격 2의 10×10 격자로 배치했습니다. Windows x64, Unity 6000.6.10f1, D3D11 배치 모드에서 각 작업의 중앙값을 비교했습니다.
+
+| 실행 방식 | 좌표 64개 | 큐브 100개 | 재생 상태 1회 |
+|---|---:|---:|---:|
+| RAVE Core 1.9.0 | **13.676 ms** | **40.635 ms** | 10.134 ms |
+| Unity CLI 1.3.0의 MCP · Pipeline 1.1.0 | 6,661.982 ms | 50.100 ms | 2.921 ms |
+| isuzu UnityMCP 4.4.2 | 47.529 ms | 341.799 ms | **0.574 ms** |
+
+- **호출** — RAVE는 공통 속성 `batch` 또는 `apply` 한 번을 새 프로세스로 실행했습니다. 공식 MCP는 `job_batch` 안에 `component get_properties` 64개를 담거나 `gameobject_create_many` 한 번을 호출했습니다. isuzu는 `inspect_read` 64회 또는 `gameobject_create` 100회를 순차 호출했습니다. 상태 조회는 각각 `status`, `editor_status`, `play_mode_status` 한 번입니다.
+- **측정** — [같은 프로젝트](../tests/compare/benchproject.py)에 세 패키지를 넣고 생성과 조회 실험은 별도 에디터에서 실행했습니다. [클라이언트 순서](../tests/compare/live.py) 6가지를 순환했습니다. 항목당 2회 예열 후 씬 작업은 12회, 상태 조회는 30회 측정했습니다. MCP는 연결과 초기화를 마쳤고 RAVE는 프로세스 시작과 종료를 포함합니다. Python에서 요청을 시작해 결과를 해석할 때까지 쟀습니다.
+- **검사** — [좌표](../tests/compare/reads.py)는 1부터 64까지 순서대로 일치해야 합니다. 공식 MCP는 위치 벡터를 반환해 X만 추출했고 나머지는 X만 읽었습니다. [격자](../tests/compare/GridCheck.cs)는 루트 100개, 이름의 고유성, 모든 좌표, 큐브 메시와 BoxCollider를 검사했습니다. 검증과 씬 초기화 시간은 제외했습니다. 이름 접미사는 각 도구의 기본 규칙을 따릅니다.
+
+이 조건에서 RAVE는 큐브 배치 시간이 공식 MCP보다 **18.9%**, isuzu보다 **88.1%** 짧았습니다. 좌표 조회는 isuzu보다 **71.2%** 짧았습니다. 단일 상태 조회는 연결된 두 MCP가 유리했습니다. 공식 MCP의 좌표 조회 시간에는 선택한 배치 구현과 반환 형식의 영향이 함께 들어 있습니다. 다른 명령, 병렬 호출, 즉석 코드 실행 또는 MCP 프로토콜 일반에 같은 차이가 난다고 볼 수 없습니다.
+
+## 에이전트가 RAVE와 MCP 없이 직접 처리할 때
+
+에이전트가 작성한 [Unity Editor C#](../tests/compare/Direct.cs)을 두 브리지 모두 없는 별도 프로젝트에 저장했습니다. [실행기](../tests/compare/direct.py)가 `Unity.exe -batchmode -quit -executeMethod Direct.Run`을 호출했습니다. 작업별 1회 예열 후 순서를 번갈아 6회씩 측정했습니다.
+
+| 시간을 잰 구간 | 좌표 64개 | 큐브 100개 |
+|---|---:|---:|
+| 이미 로드된 C#의 Unity API 작업 본문 | **0.763 ms** | **4.238 ms** |
+| 셸에서 Unity를 실행해 결과 파일을 읽기까지 | 6.309 s | 6.414 s |
+
+두 행은 같은 실행에서 잰 구간으로, 합산하지 않습니다. C#은 루트를 한 번 순회해 Transform 값을 직접 읽고, 생성 시 실행 취소 그룹을 만들지 않습니다. 본문 시간은 씬 준비, 명령 전달과 결과 파일 기록을 제외합니다. 전체 시간에는 에디터 시작, 테스트 씬 준비, 작업, 결과 기록, 종료와 파일 읽기가 포함됩니다. 큐브 검사는 전체 시간에 포함되고, 좌표 검사는 파일을 읽은 직후 별도로 수행합니다.
+
+자주 쓰는 전용 스크립트가 이미 에디터에 로드돼 있다면 직접 실행하는 편이 빠릅니다. 새 프로세스로 Unity를 실행하는 경우는 열린 에디터를 사용하는 도구와 비용 구조가 다릅니다. 단순 소스 편집, 저장된 YAML 분석, AI 모델의 추론·코드 작성 시간, 토큰과 과제 성공률은 측정하지 않았습니다. [대규모 씬에서 v1.8.0과 비교](verification.md)
+
+---
 
 ## RAVE 1.6.3와 연결된 MCP 두 가지
+
+[당시 조회 표본](results/reads-1.6.3.json)
 
 Codex가 씬 경로를 이미 알고 있을 때, 64개 오브젝트의 로컬 X 좌표를 모두 가져오는 시간을 쟀습니다. 같은 에디터에서 재생 상태도 한 번씩 확인했습니다. 아래 수치는 각각 12회와 30회의 중앙값입니다.
 

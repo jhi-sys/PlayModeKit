@@ -355,7 +355,7 @@ namespace UnityPilot.Editor.Handlers
             };
         }
 
-        private static JObject ReadProperty(SerializedObject serializedObject, string propertyPath,
+        internal static JObject ReadProperty(SerializedObject serializedObject, string propertyPath,
             string componentType)
         {
             var prop = SerializedPropertyPath.Find(serializedObject, propertyPath, out var error);

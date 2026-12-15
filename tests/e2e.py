@@ -199,6 +199,53 @@ def agent_reads():
     delta=invoke("query","--name","Unit","--since",preview["summary"]["snapshotId"])
     check("sinceExpired" not in delta and delta["canDiff"],"delta from truncated output")
 
+def scene_queries():
+    args=("query","--name","Unit","--component","Transform","--where","m_LocalPosition.x >= 18")
+    page=invoke(*args,"--active","true","--fields","path,value","--limit","2")
+    check(page["examined"]==100 and page["total"]==10 and page["truncated"] and page["next"]["offset"]==2 and
+          page["items"]==[{"path":"/Unit9","value":18},{"path":"/Unit19","value":18}],"filtered numeric page and cursor")
+    rest=invoke(*args,"--offset","2","--fields","path,m_LocalPosition.x")
+    check(len(rest["items"])==8 and rest["items"][0]["path"]=="/Unit29" and not rest["truncated"],"condition applies before pagination")
+    flags=invoke("query","--name","Unit","--component","Rigidbody","--where","m_UseGravity == true")
+    check(flags["total"]==100 and flags["items"][0]["value"] is True,"typed boolean comparison")
+    for extra in [("--where","m_LocalPosition.x > 0"),("--component","Transform","--where","m_LocalPosition.x <= true"),
+                  ("--component","Transform","--where","m_LocalPosition.x <= 1 || true"),
+                  ("--component","Transform","--where","missing < 1"),("--component","Transform","--where","m_LocalPosition.x > 0","--since","old")]:
+        check(invoke("query","--name","Unit",*extra,expected=2)["code"]=="invalid_params","reject invalid or incompatible property query")
+    assert invoke("call","fixture_duplicates")["created"]
+    paths=["/Group/Twin[1]","/Group/Twin",r"/Group/Esc\/Node","/Group/Twin[1]"]
+    props=dict(component_type="Transform",property_path="m_LocalPosition.x")
+    col=dict(tool="inspect_read",paths=paths,**props)
+    vals=invoke("batch","-",data=col)
+    check([v for _,v in vals["rows"]]==[4,3,5,4],"shared reads preserve duplicate, escaped and inactive paths")
+    calls=[dict(tool="inspect_read",args=dict(object_path=p,**props)) for p in paths]
+    check([x["property"]["value"] for x in invoke("batch","-",data=calls)]==[4,3,5,4],"array reads honor sibling indices")
+    branch=("query","--object-path","/Group","--name","Twin")
+    check(invoke(*branch,"--component","Transform","--where","m_LocalPosition.y == 0.1")["total"]==2,
+          "compare decimal literal at Unity float precision")
+    check(invoke(*branch,"--component","Transform","--where","m_LocalPosition.z == 1e-99",expected=2)["code"]=="invalid_params",
+          "reject silent underflow to zero")
+    conditions=("--component","Transform","--where","m_LocalPosition.x > 1")
+    check(invoke(*branch,*conditions,"--active","true")["total"]==0 and
+          invoke(*branch,*conditions,"--active","false")["total"]==2,"active considers inactive parent and filters ancestors")
+    snap=invoke(*branch,"--limit","0")
+    projected=invoke(*branch,"--fields","name,active","--limit","0")
+    group=snap["scenes"][0]["gameObjects"][0]
+    check(group["name"]=="Group" and group["childrenNotShown"]==1 and len(group["children"])==2,"filtered tree and omitted children")
+    invoke("call","gameobject_set_active","--object-path","/Group","--active","true")
+    delta=invoke(*branch,"--since",snap["snapshotId"])
+    check(len(delta["changed"])==1 and delta["unchanged"]==2 and delta["changed"][0]["path"]=="/Group","ancestor delta reflects a real edit")
+    reduced=invoke(*branch,"--fields","name,active","--since",projected["snapshotId"])
+    check(reduced["unchanged"]==2 and reduced["changed"]==[{"instanceId":group["instanceId"],"name":"Group","childrenNotShown":1}],
+          "narrow delta includes identity and omitted child count")
+    check(invoke(*branch,*conditions,"--active","true")["total"]==2,"property search reflects previous edit")
+    depth=invoke(*branch,"--max-depth","0")
+    check(depth["total"]==0 and depth["belowMaxDepth"]==3,"depth bound counts omitted children")
+    fill={"tool":"gameobject_create","args":{"name":"Cap{i}"},"repeat":501}
+    invoke("apply","-",data={"operations":[fill]})
+    cap=invoke("query","--component","Transform","--name","Cap","--where","m_LocalPosition.x == 0","--limit","1",expected=2)
+    check(cap["code"]=="invalid_params" and "500" in cap["message"],"candidate limit refuses partial answers")
+
 def check_stream(path,report):
     events=[e for line in path.read_bytes().splitlines() for e in json.loads(line)["events"]]
     check(events and [e["seq"] for e in events]==list(range(1,report["journal"]["latest"]+1))
@@ -285,6 +332,7 @@ def suite():
     if args.compare_171:
         from compare.agent import compare
         compare(ROOT,project,cli,artifacts,health)
+    scene_queries()
     invoke("call","fixture_setup")
     check(invoke("play","--paused")["isPaused"],"play paused")
     check(invoke("step","--count","3","--changes","--paths","@scene:/PilotTarget/Transform/position")["steppedFrames"]==3,"stepping")

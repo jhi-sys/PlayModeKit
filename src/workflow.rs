@@ -170,8 +170,10 @@ fn verify_stages(
         {
             return Err(e);
         }
+        let mut delay = 50;
         loop {
-            c.wait(200)?;
+            c.wait(delay)?;
+            delay = (delay * 2).min(200);
             let s = status(c)?;
             if s["isCompiling"] == false
                 && s["isUpdating"] == false

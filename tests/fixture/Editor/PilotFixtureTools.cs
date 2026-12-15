@@ -23,6 +23,19 @@ public static class PilotFixtureTools
         EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene("Assets/Pilot.unity",true)};
         return new JObject { ["saved"]=saved };
     }
+    [McpTool("fixture_duplicates", "Add repeated names and an inactive parent to the disposable scene")]
+    public static JObject Duplicates()
+    {
+        var root = new GameObject("Group");
+        for (int i = 0; i < 3; i++)
+        {
+            var child = new GameObject(i == 2 ? "Esc/Node" : "Twin");
+            child.transform.SetParent(root.transform, false);
+            child.transform.localPosition = new Vector3(i + 3, 0.1f, 0);
+        }
+        root.SetActive(false);
+        return new JObject { ["created"] = true };
+    }
     [McpTool("fixture_history", "Inspect or step the isolated Editor undo history")]
     public static JObject History([McpArg("action", "undo, redo or inspect")] string action = "inspect")
     {

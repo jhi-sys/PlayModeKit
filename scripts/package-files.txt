@@ -110,6 +110,8 @@ Packages/dev.unitypilot.bridge/Editor/Handlers/PlayModeControl.cs
 Packages/dev.unitypilot.bridge/Editor/Handlers/PlayModeControl.cs.meta
 Packages/dev.unitypilot.bridge/Editor/Handlers/PlayModeRequest.cs
 Packages/dev.unitypilot.bridge/Editor/Handlers/PlayModeRequest.cs.meta
+Packages/dev.unitypilot.bridge/Editor/Handlers/PropertyFilter.cs
+Packages/dev.unitypilot.bridge/Editor/Handlers/PropertyFilter.cs.meta
 Packages/dev.unitypilot.bridge/Editor/Handlers/SceneHierarchy.cs
 Packages/dev.unitypilot.bridge/Editor/Handlers/SceneHierarchy.cs.meta
 Packages/dev.unitypilot.bridge/Editor/Handlers/ScreenshotCapture.cs

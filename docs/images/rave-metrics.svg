@@ -1,32 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 120" width="960" height="120" role="img" aria-labelledby="title desc">
-  <title id="title">RAVE measurements on Windows x64</title>
-  <desc id="desc">RAVE v1.8.0 Windows x64 CLI, 1,002 KiB. Mixed 257-call batch median latency down 71.8% from v1.7.1. Shared-property input and output down 87.1% for 64 coordinates. A three-minute v1.8.0 stream delivered 21,188 events.</desc>
-  <rect width="960" height="120" rx="18" fill="#17142F"/>
-  <g stroke="#443B64" stroke-width="2">
-    <path d="M240 22v76"/>
-    <path d="M480 22v76"/>
-    <path d="M720 22v76"/>
-  </g>
-  <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle">
-    <g transform="translate(0 0)">
-      <text x="120" y="55" font-size="42" font-weight="700" fill="#F9F7FF">1,002<tspan fill="#BCA4FF" font-size="25"> KiB</tspan></text>
-      <path transform="translate(69 73) scale(.83)" fill="#BCA4FF" fill-rule="evenodd" d="M0 2H24V21H0ZM3 5V18H21V5ZM6 8H9V11H6ZM9 11H12V14H9ZM6 14H9V17H6ZM13 14H19V17H13Z"/>
-      <text x="100" y="89" text-anchor="start" font-weight="600" font-size="18" fill="#D4CBF0">Rust CLI</text>
-    </g>
-    <g transform="translate(240 0)">
-      <text x="120" y="55" font-size="42" font-weight="700" fill="#F9F7FF">71.8<tspan fill="#DFFF72" font-size="25">%</tspan></text>
-      <path transform="translate(66 73) scale(.83)" fill="#DFFF72" fill-rule="evenodd" d="M9 0H17V3H14V5H18V7H21V10H23V19H21V22H18V24H7V22H4V19H2V10H4V7H7V5H11V3H9ZM8 8V10H5V19H8V21H17V19H20V10H17V8ZM11 10H14V14H17V17H11Z"/>
-      <text x="96" y="89" text-anchor="start" font-weight="600" font-size="18" fill="#D4CBF0">Less time</text>
-    </g>
-    <g transform="translate(480 0)">
-      <text x="120" y="55" font-size="42" font-weight="700" fill="#F9F7FF">87.1<tspan fill="#69F3DF" font-size="25">%</tspan></text>
-      <path transform="translate(54 73) scale(.83)" fill="#69F3DF" fill-rule="evenodd" d="M0 1H4V4H7V7H9V3H12V12H3V9H7V7H4V4H0ZM24 23H20V20H17V17H15V21H12V12H21V15H17V17H20V20H24Z"/>
-      <text x="84" y="89" text-anchor="start" font-weight="600" font-size="18" fill="#D4CBF0">Fewer bytes</text>
-    </g>
-    <g transform="translate(720 0)">
-      <text x="120" y="55" font-size="42" font-weight="700" fill="#F9F7FF">21,188</text>
-      <path transform="translate(37 73) scale(.83)" fill="#FF966F" fill-rule="evenodd" d="M0 11H5V7H8V3H11V8H13V13H15V18H17V14H19V11H25V14H21V18H19V22H14V18H12V14H10V10H8V14H0Z"/>
-      <text x="67" y="89" text-anchor="start" font-weight="600" font-size="18" fill="#D4CBF0">Events in 3 min</text>
-    </g>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1092 438" width="1092" height="438" role="img" aria-labelledby="title desc">
+<title id="title">RAVE 1.9 · Unity Editor timings</title>
+<desc id="desc">Median live times with initialized MCP clients and one fresh RAVE CLI per task. Read 64 X values — RAVE 13.68 ms, Unity MCP 6.66 s, isuzu MCP 47.53 ms. Place 100 cubes — RAVE 40.63 ms, Unity MCP 50.10 ms, isuzu MCP 341.80 ms. Check Play Mode — RAVE 10.13 ms, Unity MCP 2.92 ms, isuzu MCP 0.57 ms. Direct C# shows script body and full Unity batch startup separately.</desc>
+<rect x="0" y="0" width="1092" height="438" rx="20" fill="#16132D"/>
+<g font-family="Segoe UI, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<rect x="24" y="23" width="8" height="8" rx="2" fill="#DEFF76"/><text x="42" y="32" fill="#DEFF76" font-size="14" font-weight="700" text-anchor="start" letter-spacing="1.5">LIVE EDITOR</text>
+<text x="1068" y="32" fill="#C3BBDD" font-size="15" font-weight="500" text-anchor="end">Median · shorter is faster</text>
+<rect x="16" y="51" width="344" height="220" rx="14" fill="#241E43"/>
+<path transform="translate(36 70)" d="M1 2H17V6H1ZM1 9H17V13H1ZM1 16H17V20H1Z" fill="#FFAD83" fill-rule="evenodd"/>
+<text x="68" y="87" fill="#FAF9FF" font-size="22" font-weight="700" text-anchor="start">Read 64 X values</text>
+<text x="36" y="122" fill="#DEFF76" font-size="18" font-weight="650" text-anchor="start">RAVE</text>
+<text x="340" y="122" fill="#DEFF76" font-size="19" font-weight="700" text-anchor="end">13.68 ms</text>
+<rect x="36" y="131" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="36" y="131" width="69.29" height="7" rx="3" fill="#DEFF76"/>
+<text x="36" y="171" fill="#B69DFE" font-size="18" font-weight="650" text-anchor="start">Unity MCP</text>
+<text x="340" y="171" fill="#FAF9FF" font-size="19" font-weight="700" text-anchor="end">6.66 s</text>
+<rect x="36" y="180" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="36" y="180" width="304" height="7" rx="3" fill="#B69DFE"/>
+<path stroke="#241E43" stroke-width="4" d="M311 190l7 -13m3 13l7 -13"/>
+<text x="36" y="220" fill="#65ECD6" font-size="18" font-weight="650" text-anchor="start">isuzu MCP</text>
+<text x="340" y="220" fill="#FAF9FF" font-size="19" font-weight="700" text-anchor="end">47.53 ms</text>
+<rect x="36" y="229" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="36" y="229" width="240.81" height="7" rx="3" fill="#65ECD6"/>
+<text x="36" y="255" fill="#C3BBDD" font-size="14" font-weight="500" text-anchor="start">0 – 60 ms  ·  //  bar clipped</text>
+<rect x="374" y="51" width="344" height="220" rx="14" fill="#241E43"/>
+<path transform="translate(394 70)" d="M10 0L20 5V16L10 21L0 16V5ZM10 3L4 6L10 9L16 6ZM3 8V14L8.5 17V11ZM17 8L11.5 11V17L17 14Z" fill="#FFAD83" fill-rule="evenodd"/>
+<text x="426" y="87" fill="#FAF9FF" font-size="22" font-weight="700" text-anchor="start">Place 100 cubes</text>
+<text x="394" y="122" fill="#DEFF76" font-size="18" font-weight="650" text-anchor="start">RAVE</text>
+<text x="698" y="122" fill="#DEFF76" font-size="19" font-weight="700" text-anchor="end">40.63 ms</text>
+<rect x="394" y="131" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="394" y="131" width="35.29" height="7" rx="3" fill="#DEFF76"/>
+<text x="394" y="171" fill="#B69DFE" font-size="18" font-weight="650" text-anchor="start">Unity MCP</text>
+<text x="698" y="171" fill="#FAF9FF" font-size="19" font-weight="700" text-anchor="end">50.10 ms</text>
+<rect x="394" y="180" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="394" y="180" width="43.52" height="7" rx="3" fill="#B69DFE"/>
+<text x="394" y="220" fill="#65ECD6" font-size="18" font-weight="650" text-anchor="start">isuzu MCP</text>
+<text x="698" y="220" fill="#FAF9FF" font-size="19" font-weight="700" text-anchor="end">341.80 ms</text>
+<rect x="394" y="229" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="394" y="229" width="296.88" height="7" rx="3" fill="#65ECD6"/>
+<text x="394" y="255" fill="#C3BBDD" font-size="14" font-weight="500" text-anchor="start">0 – 350 ms</text>
+<rect x="732" y="51" width="344" height="220" rx="14" fill="#241E43"/>
+<path transform="translate(752 70)" d="M3 1L19 10.5L3 20Z" fill="#FFAD83" fill-rule="evenodd"/>
+<text x="784" y="87" fill="#FAF9FF" font-size="22" font-weight="700" text-anchor="start">Check Play Mode</text>
+<text x="752" y="122" fill="#DEFF76" font-size="18" font-weight="650" text-anchor="start">RAVE</text>
+<text x="1056" y="122" fill="#FAF9FF" font-size="19" font-weight="700" text-anchor="end">10.13 ms</text>
+<rect x="752" y="131" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="752" y="131" width="205.38" height="7" rx="3" fill="#DEFF76"/>
+<text x="752" y="171" fill="#B69DFE" font-size="18" font-weight="650" text-anchor="start">Unity MCP</text>
+<text x="1056" y="171" fill="#FAF9FF" font-size="19" font-weight="700" text-anchor="end">2.92 ms</text>
+<rect x="752" y="180" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="752" y="180" width="59.2" height="7" rx="3" fill="#B69DFE"/>
+<text x="752" y="220" fill="#65ECD6" font-size="18" font-weight="650" text-anchor="start">isuzu MCP</text>
+<text x="1056" y="220" fill="#65ECD6" font-size="19" font-weight="700" text-anchor="end">0.57 ms</text>
+<rect x="752" y="229" width="304" height="7" rx="3" fill="#403660"/>
+<rect x="752" y="229" width="11.63" height="7" rx="3" fill="#65ECD6"/>
+<text x="752" y="255" fill="#C3BBDD" font-size="14" font-weight="500" text-anchor="start">0 – 15 ms</text>
+<rect x="24" y="296" width="8" height="8" rx="2" fill="#FFAD83"/><text x="42" y="305" fill="#FFAD83" font-size="14" font-weight="700" text-anchor="start" letter-spacing="1.5">DIRECT C#  /  NO BRIDGE</text>
+<text x="1067" y="305" fill="#C3BBDD" font-size="15" font-weight="500" text-anchor="end">Separate test · no agent or model time</text>
+<rect x="16" y="322" width="1060" height="107" rx="13" fill="#211C39"/>
+<text x="40" y="352" fill="#FAF9FF" font-size="18" font-weight="650" text-anchor="start">Read 64 X values</text>
+<text x="40" y="394" fill="#C3BBDD" font-size="17" font-weight="500" text-anchor="start">Code only</text>
+<text x="154" y="394" fill="#FFAD83" font-size="21" font-weight="700" text-anchor="start">0.76 ms</text>
+<text x="285" y="394" fill="#C3BBDD" font-size="17" font-weight="500" text-anchor="start">With launch</text>
+<text x="399" y="394" fill="#FFAD83" font-size="21" font-weight="700" text-anchor="start">6.31 s</text>
+<text x="575" y="352" fill="#FAF9FF" font-size="18" font-weight="650" text-anchor="start">Place 100 cubes</text>
+<text x="575" y="394" fill="#C3BBDD" font-size="17" font-weight="500" text-anchor="start">Code only</text>
+<text x="689" y="394" fill="#FFAD83" font-size="21" font-weight="700" text-anchor="start">4.24 ms</text>
+<text x="820" y="394" fill="#C3BBDD" font-size="17" font-weight="500" text-anchor="start">With launch</text>
+<text x="934" y="394" fill="#FFAD83" font-size="21" font-weight="700" text-anchor="start">6.41 s</text>
+<rect x="546" y="339" width="1" height="72" rx="0" fill="#473C67"/>
+</g>
 </svg>

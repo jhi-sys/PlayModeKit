@@ -1,3 +1,27 @@
+# RAVE 1.9.0 performance tests
+
+[Live Editor samples](../../docs/results/live-1.9.0.json) · [Standalone C# samples](../../docs/results/direct-1.9.0.json) · [Scaling samples](../../docs/results/scale-1.9.0.json) · [한국어](../../docs/comparison.md) · [English](../../docs/comparison.en.md)
+
+Use the v1.9.0 checkout on Windows x64 with a licensed Unity 6000.6.10f1 Editor, D3D11, Git, Python 3.11+ and the [build tools](../../CONTRIBUTING.md). The runners use the Python standard library. Run each command separately with a fresh output filename.
+
+Build v1.9.0 and put the [v1.8.0 Core ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Core-win-x64.zip) under `dist/v1.8.0/` for the version comparison. Keep a local checkout of [isuzu UnityMCP v4.4.2](https://github.com/isuzu-shiranui/UnityMCP/tree/v4.4.2) and the [signed Windows Unity CLI 1.3.0](https://public-cdn.cloud.unity3d.com/hub/prod/cli/1.3.0/unity-windows-x64.exe) for the live comparison. The runner exports the pinned package commit to a temporary directory and checks the CLI SHA-256. Unity resolves Pipeline 1.1.0 during project setup.
+
+```powershell
+.\build.ps1
+$editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe'
+$official = "$HOME\Downloads\unity-windows-x64.exe"
+$source = '..\UnityMCP'
+python tests/compare/live.py --unity $editor --official $official --isuzu $source --out live.json
+python tests/compare/direct.py --unity $editor --out direct.json
+python tests/compare/scale.py --unity $editor --out scale.json
+```
+
+- [Live](live.py) runs on a new Editor per task scene with all three packages installed. Two warm-ups precede 12 trials per scene task and 30 per status check. The six client orders rotate. The timer covers the full RAVE process or connected MCP calls through parsing the result. [GridCheck](GridCheck.cs) checks the scene after each write, outside the timer. Reads check all 64 X values against 1 through 64.
+- [Direct](direct.py) runs an [agent-written Editor script](Direct.cs) in a project with no RAVE or MCP packages. One warm-up per task prepares the project cache. Six measurements per task alternate order. `processMs` includes launch, scene setup, running and checking the operation, shutdown and reading the output. `bodyMs` times just the Unity API loop in that same process. The script is in place before timing.
+- [Scale](scale.py) compares complete Core ZIPs in the order 1.8, 1.9, 1.9, 1.8. Each uses a separate project, CLI and matching bridge. The first two sessions start with the base scene, the last two with the large one. The large scene adds 3,000 empty roots before the grid. Each case has three warm-ups and 12 timed trials in shuffled order. Pool both sessions per version for the median and nearest-rank p95. Timing ends when stdout is collected, before decoding JSON. A 1 MiB budget avoids spilling the mixed response to a file.
+
+All runners use disposable projects. No model inference, authoring or token cost is measured. To reproduce older results, check out the corresponding release tag first.
+
 # RAVE v1.8.0 CLI comparison
 
 [60 paired samples](../../docs/results/agent-1.8.0.json) · [Runner](agent.py) · [검증 기록](../../docs/verification.md)
@@ -39,6 +63,7 @@ Expand-Archive "$HOME\Downloads\RAVE-win-x64.zip" $tools
 git clone --depth 1 --branch v4.4.2 https://github.com/isuzu-shiranui/UnityMCP.git "$tools\isuzu-source"
 if ($LASTEXITCODE) { throw 'Clone failed.' }
 Copy-Item tests/compare/CompareEditor.cs "$p\Assets\Editor"
+Copy-Item tests/compare/GridCheck.cs "$p\Assets\Editor"
 Copy-Item "tests/compare/$fixture.cs" "$p\Assets\Editor"
 if ($case -eq 'grid') { New-Item -ItemType File -Path "$p\grid.test" | Out-Null }
 Set-Content "$p\ProjectSettings\ProjectVersion.txt" 'm_EditorVersion: 6000.6.10f1' -Encoding Ascii

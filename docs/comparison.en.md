@@ -1,8 +1,41 @@
-# RAVE, official Unity MCP and isuzu UnityMCP
+# RAVE, Unity MCP and direct C#
 
-[English README](../README.en.md) · [한국어](comparison.md) · [Raw samples](results/reads-1.6.3.json) · [Reproduce](../tests/compare/README.md)
+[English README](../README.en.md) · [한국어](comparison.md) · [Live samples](results/live-1.9.0.json) · [C# samples](results/direct-1.9.0.json) · [Reproduce](../tests/compare/README.md)
+
+## v1.9.0 · Working in an open Editor
+
+We read local X coordinates at 64 known paths, placed 100 cubes in a 10×10 grid with two units of spacing and checked Play Mode status. These are medians from one Windows x64 machine running Unity 6000.6.10f1 in D3D11 batch mode.
+
+| Client | 64 coordinates | 100 cubes | One status check |
+|---|---:|---:|---:|
+| RAVE Core 1.9.0 | **13.676 ms** | **40.635 ms** | 10.134 ms |
+| Unity CLI 1.3.0 MCP · Pipeline 1.1.0 | 6,661.982 ms | 50.100 ms | 2.921 ms |
+| isuzu UnityMCP 4.4.2 | 47.529 ms | 341.799 ms | **0.574 ms** |
+
+- **Operations** — RAVE started one process per task using a shared-property `batch` or `apply`. Unity MCP ran one `job_batch` containing 64 `component get_properties` operations or one `gameobject_create_many` call. The isuzu client issued 64 `inspect_read` or 100 `gameobject_create` calls sequentially. Status used `status`, `editor_status` or `play_mode_status` once.
+- **Timing** — Each [test project](../tests/compare/benchproject.py) included all three packages. Reads and writes used separate Editors. The [runner](../tests/compare/live.py) rotated the six client orders. After two warm-ups per task, we recorded 12 trials per scene operation and 30 per status check. Timing started in Python at invocation and ended after extracting the result. MCP clients were connected and initialized. RAVE includes process start and exit.
+- **Correctness** — [Reads](../tests/compare/reads.py) had to return 1 through 64 in order. Unity MCP returned position vectors and the client extracted X. RAVE and isuzu requested X alone. [Grid verification](../tests/compare/GridCheck.cs) checked 100 roots, unique names, every position, cube meshes and BoxColliders. Name suffixes followed each tool’s defaults. Validation and scene reset were outside the timed interval.
+
+RAVE took **18.9% less time** than Unity MCP and **88.1% less** than isuzu to create the grid. It took **71.2% less time** than isuzu to read 64 X values. Both connected MCP clients answered a single status check faster. The official read result depends on the selected batch implementation and response shape. These figures cannot predict other commands, concurrent requests, code execution or general MCP overhead.
+
+## When an agent writes C# directly
+
+The agent wrote a [Unity Editor script](../tests/compare/Direct.cs) and saved it in a separate project without RAVE or either MCP package. The [runner](../tests/compare/direct.py) invoked `Unity.exe -batchmode -quit -executeMethod Direct.Run`. One warm-up per task preceded six timed runs per task in alternating order.
+
+| Timed interval | 64 coordinates | 100 cubes |
+|---|---:|---:|
+| Unity API work inside the loaded C# script | **0.763 ms** | **4.238 ms** |
+| Launch Unity from the shell through reading the result file | 6.309 s | 6.414 s |
+
+These intervals overlap. The code directly traverses the roots once for reads and creates cubes without an Undo group. The inner timer excludes setup, invocation and result delivery. The process timer includes opening Unity, setting up the fixture, performing the task, writing the response, closing Unity and reading the file. It includes grid validation. The runner validates the coordinates after reading the file.
+
+An already loaded custom script was fastest for the operations themselves. Starting a new Editor has a different cost from using an open session. The experiments exclude source editing, offline YAML analysis, model inference, code generation, tokens and task success rates. [Large-scene comparison with v1.8.0](verification.md)
+
+---
 
 ## RAVE 1.6.3 and two connected MCP clients
+
+[Read samples](results/reads-1.6.3.json)
 
 Given 64 known scene paths, how long does it take to read all 64 local X coordinates? We also checked Play Mode status once per invocation in the same Editor. Times are medians of 12 and 30 trials respectively.
 

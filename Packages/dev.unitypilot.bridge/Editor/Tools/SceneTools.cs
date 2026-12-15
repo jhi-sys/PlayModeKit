@@ -113,7 +113,11 @@ namespace UnityPilot.Editor.Tools
                              "that has since gone back to normal. 'unchanged' counts nodes " +
                              "identical in the fields this reply carries, not objects " +
                              "nothing happened to.")]
-            string since = null)
+            string since = null,
+            [McpArg("where", "One numeric or boolean comparison on the first matching component, e.g. health <= 0. Returns flat items with path, instanceId and value. Up to 500 candidates, no since.")]
+            string condition = null,
+            [McpArg("active", "With where, filter by effective activity including parents.")]
+            bool? active = null)
         {
             return SceneHierarchy.Browse(ToolArgs.Of(
                 ("name", name),
@@ -127,7 +131,9 @@ namespace UnityPilot.Editor.Tools
                 ("limit", limit),
                 ("offset", offset),
                 ("fields", fields),
-                ("since", since)));
+                ("since", since),
+                ("where", condition),
+                ("active", active)));
         }
 
         [McpTool(
