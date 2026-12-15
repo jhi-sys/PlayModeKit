@@ -53,10 +53,11 @@ def check(previous, old, kind):
 for previous, digest, editions in [
     ("1.6.3", "7219c3a4ad286fdec7541dce7890ab1444ea92e5653557092ffbb68977a255b7", ("standard","full")),
     ("1.7.0", "ef632d3d8e1c8fdc0bad0dbac0fd8885226e45a0be8a1c35bebbcfc689c9da1e", ("core","extended")),
+    ("1.7.1", "a36e388a2d2e1b5fa8b515e84458c45e1d5f7557245a98c2da6d5f2b00035f96", ("core","extended")),
 ]:
     installer = root / f"dist/v{previous}/RAVE-Setup.exe"
-    if previous == "1.7.0" and not installer.exists():
-        print("SKIP optional v1.7.0 check, missing", installer)
+    if previous != "1.6.3" and not installer.exists():
+        print("SKIP optional upgrade check, missing", installer)
         continue
     if hashlib.sha256(installer.read_bytes()).hexdigest() != digest:
         raise SystemExit(f"Unexpected installer digest for {previous}")

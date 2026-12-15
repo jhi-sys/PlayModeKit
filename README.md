@@ -9,25 +9,25 @@
 <p align="center">
   <a href="#빠른-시작"><strong>빠른 시작</strong></a> ·
   <a href="docs/agent-setup.md">에이전트 설치 가이드</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Setup.exe">Setup.exe</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Setup.exe">Setup.exe</a> ·
   <a href="#rave-core와-rave-extended">에디션 비교</a> ·
   <a href="docs/comparison.md">성능 비교</a> ·
-  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.7.1">v1.7.1</a> ·
+  <a href="https://github.com/jhi-sys/RAVE/releases/tag/v1.8.0">v1.8.0</a> ·
   <a href="README.en.md">English</a>
 </p>
 
 <p align="center">
   <picture>
     <source media="(max-width: 660px)" srcset="docs/images/rave-metrics-mobile.svg">
-    <img src="docs/images/rave-metrics.svg" width="100%" alt="Rust CLI 974.5 KiB, 버전 확인 중앙값 9.10 ms, 변경분 응답 크기 97.2% 감소, 3분간 이벤트 20,924건 수신">
+    <img src="docs/images/rave-metrics.svg" width="100%" alt="Rust CLI 1,002 KiB, 혼합 257건 시간 71.8% 단축, 64개 좌표 입출력 87.1% 감소, 3분간 이벤트 21,188건 수신">
   </picture>
 </p>
 
 ## 왜 RAVE인가요?
 
-- **가벼운 실행** — 별도 런타임 설치나 MCP 서버 설정이 필요 없습니다. v1.7.0의 [974.5 KiB Rust CLI](docs/results/core-1.7.0.json)로 `rave --version`을 실행하는 데 9.10 ms가 걸렸습니다(Windows x64, 30회 중앙값).
-- **변경분만 조회** — 큐브 100개 중 하나를 끄고 v1.6.3의 `query --since`로 변경분만 읽자 응답이 [15,262 B에서 422 B](docs/results/grid-1.6.3.json)로 줄었습니다. 에이전트는 [JSON과 종료 코드](docs/cli.md#출력과-운영)로 다음 동작을 결정합니다.
-- **플레이 검증** — `watch`로 [3분간 상태 변화 20,924건](docs/results/stream-1.6.2.json)을 순번 누락 없이 받았습니다(v1.6.2). `--strict-evidence`를 켜면 누락도 실패로 판정합니다. [Windows 개발 빌드](docs/results/core-1.7.0.json)에서도 이동을 검증하고 오류를 잡았습니다.
+- **일괄 조회** — v1.8.0은 연속된 씬 조회를 자동으로 묶습니다. 중간에 컴파일 상태를 확인하는 혼합 작업 257건의 중앙값이 v1.7.1의 **126.39 ms에서 35.63 ms**로 줄었습니다.
+- **작은 입출력** — 좌표 64개를 읽을 때 [공통 속성을 한 번만 지정](docs/cli.md#같은-프로퍼티-일괄-조회)하면 입력과 응답의 합이 **14,572 B에서 1,886 B**로 줄어듭니다. [측정 조건과 60회 표본](docs/verification.md)
+- **한 명령으로 검증** — `verify --plan`으로 컴파일과 선택한 테스트를 통과한 뒤 플레이를 검증합니다. `--stream-out`은 실시간 이벤트를 파일에 남기고 에이전트에 최종 결과만 보냅니다. [3분간 이벤트 21,188건](docs/results/stream-1.8.0.json)을 누락 없이 기록했고, 최종 출력은 805 B였습니다.
 - **한 번에 실행 취소** — `apply --dry-run`으로 계획을 미리 확인하세요. `expect`로 지정한 값이 바뀌면 첫 변경 전에 멈춥니다. 적용 도중 실패하면 [해당 계획의 편집만 되돌립니다](docs/verification.md).
 
 ## RAVE와 Unity MCP 비교
@@ -46,7 +46,7 @@ Windows x64 · Unity 6000.6.10f1 · RAVE v1.6.3 · 생성 24회, 조회 12회 �
 
 ## 빠른 시작
 
-Windows x64에서 개인 Unity 프로젝트 폴더를 열고 **Codex CLI에 아래 요청을 붙여 넣으세요.** 처음에는 `$rave` 스킬이 없어도 됩니다.
+별도 런타임이나 MCP 서버 설정이 필요 없습니다. Windows x64에서 개인 Unity 프로젝트 폴더를 열고 **Codex CLI에 아래 요청을 붙여 넣으세요.** 처음에는 `$rave` 스킬이 없어도 됩니다.
 
 ```text
 https://github.com/jhi-sys/RAVE
@@ -83,9 +83,9 @@ Unity 에디터 연결도 각각 확인해 줘.
 | C# 즉시 실행 (`execute_code`) | — | ✅ |
 | C# 파일을 실행하는 `script` 도구 | — | ✅ |
 | Roslyn 컴파일러 포함 | — | ✅ |
-| v1.7.1 ZIP 다운로드 | [1.40 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Core-win-x64.zip) | [4.90 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Extended-win-x64.zip) |
+| v1.8.0 ZIP 다운로드 | [1.42 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Core-win-x64.zip) | [4.91 MiB](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/RAVE-Extended-win-x64.zip) |
 
-[SHA-256 확인](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
+[SHA-256 확인](https://github.com/jhi-sys/RAVE/releases/download/v1.8.0/SHA256SUMS) · [기존 설치 업데이트](docs/setup.md#기존-프로젝트-업데이트)
 
 > **Extended는 Unity 에디터 권한으로 C#을 실행합니다.** 신뢰할 수 있는 프로젝트에서 검토한 코드만 실행하세요. [보안 안내](SECURITY.md)
 

@@ -1,93 +1,12 @@
 use super::*;
 
-// Only built-in, synchronous scene reads may share dispatcher slices.
-// A mixed plan keeps the original per-call semantics including its completed prefix.
-fn can_group(calls: &[Value]) -> bool {
-    calls.len() >= 2
-        && calls.iter().all(|item| {
-            matches!(
-                item["tool"].as_str(),
-                Some("inspect_read" | "play_mode_status")
-            ) && item["args"].get("asset_path").is_none()
-        })
-}
-
-fn grouped_reads(c: &mut Client, calls: &[Value]) -> Res<Option<Value>> {
-    let mut done = Vec::with_capacity(calls.len());
-    while done.len() < calls.len() {
-        let slice = &calls[done.len()..(done.len() + 32).min(calls.len())];
-        let mut data = match c.read_batch(slice) {
-            Ok(reply) => reply,
-            Err(e) if done.is_empty() && e["code"] == "handler_not_found" => return Ok(None),
-            Err(e) => {
-                return Err(
-                    json!({"code":"batch_failed","failedIndex":done.len(),"error":e,"completed":done}),
-                );
-            }
-        };
-        let Some(rows) = data["rows"].as_array_mut() else {
-            return Err(err("protocol", "Missing read batch results"));
-        };
-        let n = rows.len();
-        if n > slice.len() {
-            return Err(err("protocol", "Invalid read batch length"));
-        }
-        done.append(rows);
-        if !data["failure"].is_null() {
-            return Err(
-                json!({"code":"batch_failed","failedIndex":done.len(),"error":data["failure"],"completed":done}),
-            );
-        }
-        if n == 0 {
-            return Err(err("protocol", "Empty read batch"));
-        }
-    }
-    Ok(Some(Value::Array(done)))
-}
-
 pub fn run(c: &mut Client, cmd: &str, mut a: Vec<String>) -> Res<Value> {
     match cmd {
         "verify" => verify(c, a),
         "batch" => {
             let f = next(&mut a, "file")?;
             end(&a)?;
-            let plan = read_json(Path::new(&f))?;
-            let calls = plan
-                .as_array()
-                .filter(|v| (1..=500).contains(&v.len()))
-                .ok_or_else(|| usage("Expected 1..500 {tool,args} entries"))?;
-            for item in calls {
-                bridge::name(item["tool"].as_str().unwrap_or(""))?;
-                if item.get("args").is_some_and(|a| !a.is_object())
-                    || item
-                        .as_object()
-                        .unwrap()
-                        .keys()
-                        .any(|k| k != "tool" && k != "args")
-                {
-                    return Err(usage("Only tool and args are accepted"));
-                }
-            }
-            if can_group(calls)
-                && let Some(result) = grouped_reads(c, calls)?
-            {
-                return Ok(result);
-            }
-            let mut results = Vec::new();
-            for item in calls {
-                match c.call(
-                    item["tool"].as_str().unwrap(),
-                    item.get("args").cloned().unwrap_or(json!({})),
-                ) {
-                    Ok(r) => results.push(r),
-                    Err(e) => {
-                        return Err(
-                            json!({"code":"batch_failed","failedIndex":results.len(),"error":e,"completed":results}),
-                        );
-                    }
-                }
-            }
-            Ok(json!(results))
+            batch::run(c, read_json(Path::new(&f))?)
         }
         "apply" => {
             let dry = flag(&mut a, "--dry-run");
@@ -95,21 +14,85 @@ pub fn run(c: &mut Client, cmd: &str, mut a: Vec<String>) -> Res<Value> {
             end(&a)?;
             c.call("pilot_apply", json!({"plan":plan,"dry":dry}))
         }
-        _ => observe(c, cmd, a),
+        _ => observe(c, Scenario::parse(cmd, a)?),
     }
 }
 fn verify(c: &mut Client, mut a: Vec<String>) -> Res<Value> {
     let compile = !flag(&mut a, "--no-compile");
     let mode = take(&mut a, "--test")?;
     let filter = take(&mut a, "--filter")?;
-    end(&a)?;
+    let scenario = if let Some(path) = take(&mut a, "--plan")? {
+        a.insert(0, path);
+        Some(Scenario::parse("verify", a)?)
+    } else {
+        end(&a)?;
+        None
+    };
     if mode.as_deref().is_some_and(|s| s != "play" && s != "edit")
         || (filter.is_some() && mode.is_none())
     {
         return Err(usage("--test edit|play [--filter REGEX]"));
     }
+    let Some(scenario) = scenario else {
+        return checks(c, compile, mode, filter);
+    };
+    // A pre-existing Play session belongs to its user. Never start a test
+    // runner or request a compile over it, even with --no-compile.
+    let status = c.read("play_mode_status", json!({}))?;
+    if status["isPlaying"] != false || !status["pending"].is_null() {
+        return Err(err("busy", "verify --plan requires stable Edit Mode"));
+    }
+    let mut result = checks(c, compile, mode, filter).map_err(|mut e| {
+        e["stage"] = json!(match e["code"].as_str() {
+            Some("compile_failed") => "compile",
+            Some("test_failed_or_empty" | "test_changed") => "tests",
+            Some("console_errors" | "console_unavailable") => "console",
+            _ => "checks",
+        });
+        e
+    })?;
+    let report = observe(c, scenario).map_err(|mut e| {
+        if e.get("stage").is_none() {
+            e["stage"] = json!("runtime");
+        }
+        e["checks"] = result.take();
+        e
+    })?;
+    result["report"] = report;
+    result["coverage"]["runtime"] = result["report"]["coverage"].clone();
+    // Check errors logged during Play transitions too. The first gate could
+    // only have passed with an empty console.
+    let logs = console(c).map_err(|mut e| {
+        e["stage"] = json!("console_after_play");
+        e["detailsBeforeConsole"] = result.take();
+        e
+    })?;
+    if logs["errors"] != 0 || logs["total"] != 0 {
+        result["errorDelta"] = delta(&result["console"], &logs);
+        result["console"] = logs;
+        return Err(json!({"code":"console_errors","stage":"console_after_play","details":result}));
+    }
+    Ok(result)
+}
+
+fn checks(
+    c: &mut Client,
+    compile: bool,
+    mode: Option<String>,
+    filter: Option<String>,
+) -> Res<Value> {
     let baseline = console(c)?;
     let mut result = json!({"coverage":{"console":true,"compile":compile,"tests":mode}});
+    if !compile && mode.is_none() {
+        result["errorDelta"] = delta(&baseline, &baseline);
+        let errors = baseline["errors"] != 0 || baseline["total"] != 0;
+        result["console"] = baseline;
+        return if errors {
+            Err(json!({"code":"console_errors","details":result}))
+        } else {
+            Ok(result)
+        };
+    }
     let stages = verify_stages(c, compile, mode, filter, &mut result);
     // Keep the primary failure (including compilation / test details) if
     // the second console read cannot be made, e.g. a transport failure.
@@ -213,8 +196,10 @@ fn verify_stages(
         if started["started"] != true {
             return Err(err("busy", "Another test is running"));
         }
+        let mut poll_ms = 50;
         loop {
-            c.wait(200)?;
+            c.wait(poll_ms)?;
+            poll_ms = (poll_ms * 2).min(200);
             let t = c.read("test_results", json!({"limit":50,"include_passed":false}))?;
             if t["runId"] != started["runId"] || t["runId"].is_null() {
                 return Err(err(
@@ -263,25 +248,59 @@ fn stream_cadence(plan: &Value) -> (u64, u64) {
     (capacity, wait)
 }
 
-fn observe(c: &mut Client, cmd: &str, mut a: Vec<String>) -> Res<Value> {
-    let own = cmd == "run";
-    let keep = own && flag(&mut a, "--keep");
-    let capture = take(&mut a, "--capture-on-fail")?;
-    let strict = flag(&mut a, "--strict-evidence");
-    let stream = flag(&mut a, "--stream") || strict;
-    let seconds = take(&mut a, "--seconds")?;
-    let mut plan = if !own && a.is_empty() {
-        json!({})
-    } else {
-        read_json(Path::new(&next(&mut a, "scenario file")?))?
-    };
-    end(&a)?;
-    if !plan.is_object() {
-        return Err(usage("Expected scenario object"));
+struct Scenario {
+    own: bool,
+    keep: bool,
+    capture: Option<String>,
+    plan: Value,
+    events: stream::Stream,
+}
+
+impl Scenario {
+    fn parse(cmd: &str, mut a: Vec<String>) -> Res<Self> {
+        let own = cmd != "watch";
+        let keep = cmd == "run" && flag(&mut a, "--keep");
+        let capture = take(&mut a, "--capture-on-fail")?;
+        let events = stream::Stream::parse(&mut a)?;
+        let seconds = take(&mut a, "--seconds")?;
+        let mut plan = if !own && a.is_empty() {
+            json!({})
+        } else {
+            read_json(Path::new(&next(&mut a, "scenario file")?))?
+        };
+        end(&a)?;
+        if !plan.is_object() {
+            return Err(usage("Expected scenario object"));
+        }
+        if let Some(s) = seconds {
+            plan["seconds"] = json!(integer(&s, 1, 86400)?);
+        }
+        Ok(Self {
+            own,
+            keep,
+            capture,
+            plan,
+            events,
+        })
     }
-    if let Some(s) = seconds {
-        plan["seconds"] = json!(integer(&s, 1, 86400)?);
-    }
+}
+
+#[derive(serde::Serialize)]
+struct EventBlock<'a> {
+    session: &'a str,
+    events: &'a [Value],
+    lost: u64,
+}
+
+fn observe(c: &mut Client, scenario: Scenario) -> Res<Value> {
+    let Scenario {
+        own,
+        keep,
+        capture,
+        plan,
+        events: mut sink,
+    } = scenario;
+    let stream = sink.enabled;
     let status = c.read("play_mode_status", json!({}))?;
     if status["isPlaying"] == own || !status["pending"].is_null() {
         return Err(err(
@@ -299,6 +318,9 @@ fn observe(c: &mut Client, cmd: &str, mut a: Vec<String>) -> Res<Value> {
             "Resume Play Mode to record real-time samples",
         ));
     }
+    // Relative screenshot paths are resolved inside Unity's project.
+    let screenshot = capture.as_ref().map(|p| c.root().join(p));
+    sink.open(screenshot.as_deref())?;
     let (capacity, initial_wait) = stream_cadence(&plan);
     let start = c.call(
         "pilot_monitor",
@@ -313,41 +335,72 @@ fn observe(c: &mut Client, cmd: &str, mut a: Vec<String>) -> Res<Value> {
             requested = true;
             c.call("play_mode_play", json!({}))?;
         }
-        let mut after = 0;
+        let mut after = 0_u64;
         let mut lost = 0_u64;
-        let mut poll_ms = initial_wait;
+        let mut poll_ms = if stream { initial_wait } else { 50 };
         loop {
             let step = c.read(
                 "pilot_monitor",
                 json!({"action":"poll","session":id,"after":after,"stream":stream,"limit":capacity}),
             )?;
-            if stream
-                && let Some(events) = step["events"].as_array()
-                && !events.is_empty()
-            {
-                if events.len() as u64 * 3 >= capacity {
-                    poll_ms = (poll_ms / 2).max(3);
-                } else if events.len() as u64 * 8 < capacity {
-                    poll_ms = (poll_ms + 3).min(100);
-                }
-                lost += step["lost"]
+            if stream {
+                let events = step["events"]
+                    .as_array()
+                    .ok_or_else(|| err("protocol", "Missing stream events"))?;
+                let gap = step["lost"]
                     .as_u64()
                     .ok_or_else(|| err("protocol", "Missing stream loss counter"))?;
-                emit(&json!({"session":id,"events":events,"lost":step["lost"]}))?;
-                after = step["cursor"].as_u64().unwrap_or(after);
-            } else if stream {
-                poll_ms = (poll_ms * 2).min(100);
-            }
-            if stream && step["cursor"].as_u64() < step["latest"].as_u64() {
-                continue;
+                let cursor = step["cursor"]
+                    .as_u64()
+                    .ok_or_else(|| err("protocol", "Missing stream cursor"))?;
+                let latest = step["latest"]
+                    .as_u64()
+                    .ok_or_else(|| err("protocol", "Missing event count"))?;
+                let first = after
+                    .checked_add(gap)
+                    .ok_or_else(|| err("protocol", "Invalid stream gap"))?;
+                if first.checked_add(events.len() as u64) != Some(cursor)
+                    || latest < cursor
+                    || (events.is_empty() && (cursor != latest || gap != 0))
+                    || events
+                        .iter()
+                        .enumerate()
+                        .any(|(i, e)| e["seq"].as_u64() != Some(first + i as u64 + 1))
+                {
+                    return Err(err("protocol", "Inconsistent event sequence"));
+                }
+                if events.is_empty() {
+                    poll_ms = (poll_ms * 2).min(100);
+                } else {
+                    if events.len() as u64 * 3 >= capacity {
+                        poll_ms = (poll_ms / 2).max(3);
+                    } else if events.len() as u64 * 8 < capacity {
+                        poll_ms = (poll_ms + 3).min(100);
+                    }
+                    lost += gap;
+                    let mut line = serde_json::to_vec(&EventBlock {
+                        session: id,
+                        events,
+                        lost: gap,
+                    })
+                    .map_err(|e| err("protocol", e.to_string()))?;
+                    line.push(b'\n');
+                    sink.send(&line)?;
+                    after = cursor;
+                }
+                if cursor < latest {
+                    continue;
+                }
             }
             if step["running"] == false {
                 let mut report =
                     c.call("pilot_monitor", json!({"action":"report","session":id}))?;
                 if stream {
                     report["evidence"]["streamLost"] = json!(lost);
-                    report["evidence"]["streamComplete"] = json!(lost == 0);
-                    require_evidence(&mut report, strict);
+                    report["evidence"]["streamComplete"] =
+                        json!(lost == 0 && report["journal"]["latest"].as_u64() == Some(after));
+                    require_evidence(&mut report, sink.strict);
+                    sink.finish(&mut report)?;
                 }
                 if report["passed"] != true {
                     if let Some(path) = capture {
@@ -363,7 +416,10 @@ fn observe(c: &mut Client, cmd: &str, mut a: Vec<String>) -> Res<Value> {
                 }
                 return Ok(report);
             }
-            c.wait(if stream { poll_ms } else { 200 })?;
+            c.wait(poll_ms)?;
+            if !stream {
+                poll_ms = (poll_ms * 2).min(200);
+            }
         }
     })();
     c.renew(30);
@@ -409,19 +465,6 @@ mod tests {
         assert_eq!(stream_cadence(&plan), (512, 6));
         plan["history"] = json!(24);
         assert_eq!(stream_cadence(&plan), (24, 3));
-    }
-    #[test]
-    fn group_only_independent_builtin_scene_reads() {
-        let status = json!({"tool":"play_mode_status"});
-        let probe = json!({"tool":"inspect_read","args":{"object_path":"/Player"}});
-        assert!(can_group(&[status.clone(), probe.clone()]));
-        for other in [
-            json!({"tool":"gameobject_create"}),
-            json!({"tool":"user_tool"}),
-            json!({"tool":"inspect_read","args":{"asset_path":"Assets/Example.prefab"}}),
-        ] {
-            assert!(!can_group(&[status.clone(), other, probe.clone()]));
-        }
     }
     #[test]
     fn strict_evidence_preserves_original_failure() {

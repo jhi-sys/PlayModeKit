@@ -23,8 +23,8 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
         end(&a)?;
         return tail(Path::new(&p), integer(&n, 1, 5000)? as usize);
     }
-    let strict = flag(&mut a, "--strict-evidence");
-    let stream = flag(&mut a, "--stream") || strict;
+    let mut events = stream::Stream::parse(&mut a)?;
+    let stream = events.enabled;
     let headless = flag(&mut a, "--headless");
     let exe = PathBuf::from(next(&mut a, "Player executable")?)
         .canonicalize()
@@ -36,6 +36,7 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
     if !read_json(&plan)?.is_object() {
         return Err(usage("Scenario must be a JSON object"));
     }
+    events.open(None)?;
     let dir = env::temp_dir().join(format!(
         "rave-player-{}-{}",
         std::process::id(),
@@ -81,7 +82,7 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
     let status = loop {
         if stream
             && event_path.exists()
-            && let Err(e) = drain(&event_path, &mut offset)
+            && let Err(e) = drain(&event_path, &mut offset, &mut events)
         {
             let _ = child.kill();
             let _ = child.wait();
@@ -100,11 +101,22 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
         sleep(Duration::from_millis(60))
     };
     if stream && event_path.exists() {
-        drain(&event_path, &mut offset)?;
+        let end = event_path.metadata().map_err(ioerr)?.len();
+        while offset < end {
+            let before = offset;
+            drain(&event_path, &mut offset, &mut events)?;
+            if before == offset {
+                return Err(err("protocol", "Incomplete player event stream"));
+            }
+        }
     }
     let mut report =
         read_json(&report).unwrap_or_else(|e| json!({"missingReport":e,"tail":tail(&log,15).ok()}));
-    workflow::require_evidence(&mut report, strict);
+    if stream && !event_path.exists() && report["evidence"].is_object() {
+        report["evidence"]["streamComplete"] = json!(false);
+    }
+    workflow::require_evidence(&mut report, events.strict);
+    events.finish(&mut report)?;
     let pass = status.success() && report["passed"] == true;
     let result = json!({"report":report,"exit":status.code(),"log":log});
     if pass {
@@ -115,7 +127,7 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
 }
 
 // Consume complete NDJSON records only, including when a UTF-8 character straddles writes.
-fn drain(path: &Path, offset: &mut u64) -> Res<()> {
+fn drain(path: &Path, offset: &mut u64, events: &mut stream::Stream) -> Res<()> {
     let mut file = fs::File::open(path).map_err(ioerr)?;
     file.seek(SeekFrom::Start(*offset)).map_err(ioerr)?;
     let mut bytes = vec![];
@@ -123,10 +135,7 @@ fn drain(path: &Path, offset: &mut u64) -> Res<()> {
         .read_to_end(&mut bytes)
         .map_err(ioerr)?;
     if let Some(end) = bytes.iter().rposition(|&b| b == b'\n') {
-        io::stdout()
-            .lock()
-            .write_all(&bytes[..=end])
-            .map_err(ioerr)?;
+        events.send(&bytes[..=end])?;
         *offset += end as u64 + 1;
     }
     Ok(())

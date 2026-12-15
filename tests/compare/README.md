@@ -1,3 +1,22 @@
+# RAVE v1.8.0 CLI comparison
+
+[60 paired samples](../../docs/results/agent-1.8.0.json) · [Runner](agent.py) · [검증 기록](../../docs/verification.md)
+
+Use Windows x64, a licensed Unity 6000.6.10f1 Editor and the [source build prerequisites](../../CONTRIBUTING.md). Put the [published Core ZIP](https://github.com/jhi-sys/RAVE/releases/download/v1.7.1/RAVE-Core-win-x64.zip) in `dist/v1.7.1/`. The runner checks the SHA-256 before extracting the old CLI.
+
+```powershell
+.\build.ps1
+$editor = 'C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe'
+python tests/e2e.py --unity $editor --compare-171 --tag First
+python tests/e2e.py --unity $editor --compare-171 --tag Second
+```
+
+Each run creates a disposable Core project and records `agent.json` under `.build/reports/`. Both CLI versions use the same v1.8.0 bridge and grid scene. Each measurement includes one process launch, a 1 MiB output budget and reading stdout. Checking the result happens outside the timed section. Each run uses seed 180, three warm-ups and 30 timed trials per case in shuffled order. Pool the 60 samples per case for the median and nearest-rank p95. Input bytes measure compact JSON on stdin. Output bytes include the newline. The measurements exclude model tokens and Editor HTTP traffic.
+
+- `mixed65` reads 32 coordinates, calls `compile_status`, then reads another 32. `mixed257` repeats the 64-object sequence twice on each side. Every coordinate is checked.
+- `reads64` uses an array of individual operations. `shared64` asks for the same 64 X coordinates in one shared-property object. `tools` searches for `prefab` and compares the names.
+- The earlier MCP measurements below used other releases and workloads. Compare only within each experiment.
+
 # RAVE v1.6.3 and two connected MCP clients
 
 [한국어 비교](../../docs/comparison.md) · [English comparison](../../docs/comparison.en.md) · [Reads](../../docs/results/reads-1.6.3.json) · [Writes](../../docs/results/grid-1.6.3.json)

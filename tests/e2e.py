@@ -11,11 +11,13 @@ parser.add_argument("--tag",default="",help="Optional suffix for a fresh fixture
 parser.add_argument("--soak-seconds",type=int,default=0,help="Add optional profiler and strict-stream checks on a fresh fixture")
 parser.add_argument("--extended","--full",dest="full",action="store_true")
 parser.add_argument("--builds",action="store_true")
+parser.add_argument("--compare-171",action="store_true",help="Benchmark against the published v1.7.1 Core ZIP")
 parser.add_argument("--keep-artifacts",action="store_true",help="Keep the named project and all player builds for manual replay")
 parser.add_argument("--cli",default=ROOT/"target/release/rave.exe",type=Path)
 args=parser.parse_args()
 cli=args.cli.resolve()
 if args.tag and not args.tag.isalnum(): raise SystemExit("Invalid fixture tag")
+if args.compare_171 and (not args.unity or args.full):raise SystemExit("Use --compare-171 with a fresh Core --unity fixture")
 if args.soak_seconds and (not args.unity or not 1<=args.soak_seconds<=3600):
     raise SystemExit("Use --soak-seconds 1..3600 with --unity")
 workspace=Run("e2e") if args.unity and not args.keep_artifacts else None
@@ -36,10 +38,14 @@ def check(t,label):
     passed.append(label)
     print("ok",label,flush=True)
 def invoke(*cmd,expected=0,data=None):
-    res=subprocess.run([cli,"--project",project,*cmd],input=json.dumps(data).encode() if data is not None else None,capture_output=True,timeout=380)
+    # Keep player logs and intermediate reports inside the disposable fixture.
+    env=dict(os.environ,TEMP=str(artifacts),TMP=str(artifacts)) if cmd[0]=="player" else None
+    res=subprocess.run([cli,"--project",project,*cmd],input=json.dumps(data).encode() if data is not None else None,
+                       capture_output=True,timeout=380,env=env)
     if res.returncode!=expected: raise RuntimeError((cmd,res.returncode,res.stdout[-1800:],res.stderr[-500:]))
     lines=[json.loads(x) for x in res.stdout.splitlines()]
     if "--stream" in cmd: check(any(x.get("events") for x in lines[:-1]),"streamed "+str(cmd[0]))
+    if "--stream-out" in cmd: assert len(lines)==1, "stream-out leaked events into stdout"
     result=lines[-1]
     if result.get("ok")!=(expected==0): raise AssertionError(result)
     return result.get("result",result.get("error",result))
@@ -123,6 +129,14 @@ def editing_regressions():
     failure=invoke("batch","-",data=calls,expected=1)
     check(failure["failedIndex"]==35 and len(failure["completed"])==35,"batch stops at exact failure")
     create={"tool":"gameobject_create","args":{"name":"MustNotExist"}}
+    mixed=[calls[0]]*33+[{"tool":"compile_status"}]+calls+[create]
+    problem=invoke("batch","-",data=mixed,expected=1)
+    check(problem["failedIndex"]==69 and len(problem["completed"])==69
+          and invoke("query","--name","MustNotExist")["total"]==0,"mixed batch stops at global failure index")
+    writes=[calls[0]]*2+[{"tool":"inspect_write","args":dict(a,value=18)}]+[calls[0]]*2
+    rows=invoke("batch","-",data=writes)
+    check([rows[i]["property"]["value"] for i in (0,1,3,4)]==[0,0,18,18],"mixed read/write barriers preserve order")
+    invoke("call","inspect_write","--args-file","-",data=dict(a,value=0))
     path=artifacts/"not-created"/"answer.json"
     err=invoke("--out",path,"apply","-",data={"operations":[create]},expected=1)
     check(err["operationStarted"] is False and invoke("query","--name","MustNotExist")["total"]==0,"output preflight prevents mutation")
@@ -162,6 +176,34 @@ def runtime_regressions():
     check(r["passed"] and r["evidence"]["streamLost"]==16 and not r["evidence"]["streamComplete"],"separate scenario and evidence verdicts")
     r=invoke("watch","-","--strict-evidence",data=plan,expected=1)["report"]
     check(not r["passed"] and r["evidence"]["streamLost"]==16,"strict stream loss fails")
+    lost=artifacts/"loss.ndjson"
+    r=invoke("watch","-","--strict-evidence","--stream-out",lost,data=plan,expected=1)["report"]
+    check(r["evidence"]["streamLost"]==16 and not r["passed"] and lost.stat().st_size>0,"file streaming preserves strict loss verdict")
+    check(invoke("verify","--no-compile","--plan","examples/probe.json",expected=1)["code"]=="busy"
+          and invoke("status")["isPlaying"],"verify plan preserves user session")
+
+def agent_reads():
+    paths=[f"/Unit{i}" for i in range(64)]
+    plan=dict(tool="inspect_read",paths=paths,component_type="Transform",property_path="m_LocalPosition.x")
+    result=invoke("batch","-",data=plan)
+    check(result["rows"]==[[p,(i%10)*2] for i,p in enumerate(paths)] and result["type"]=="Float","shared property rows match all 64 coordinates")
+    bad=invoke("batch","-",data=dict(plan,paths=paths[:40]+["/Missing"]+paths[40:]),expected=1)
+    check(bad["failedPath"]=="/Missing" and bad["failedIndex"]==40 and len(bad["completed"])==40,"shared property failure includes path and completed prefix")
+    check(invoke("batch","-",data=dict(plan,tool="inspect_write"),expected=2)["code"]=="usage","shared property form refuses writes")
+    result_file=artifacts/"query.json"
+    res=subprocess.run([cli,"--project",project,"--budget","512","--out",result_file,"query","--name","Unit","--limit","0"],capture_output=True,check=True)
+    preview=json.loads(res.stdout)
+    base=json.loads(result_file.read_bytes())["result"]
+    check(preview["truncated"] and preview["summary"]["snapshotId"]==base["snapshotId"] and preview["summary"]["canDiff"]
+          and len(res.stdout.rstrip())<=512,"small budget retains usable snapshot cursor")
+    delta=invoke("query","--name","Unit","--since",preview["summary"]["snapshotId"])
+    check("sinceExpired" not in delta and delta["canDiff"],"delta from truncated output")
+
+def check_stream(path,report):
+    events=[e for line in path.read_bytes().splitlines() for e in json.loads(line)["events"]]
+    check(events and [e["seq"] for e in events]==list(range(1,report["journal"]["latest"]+1))
+          and report["evidence"]["streamComplete"] and "events" not in report["journal"]
+          and Path(report["evidence"]["streamFile"])==path,"complete stream in "+path.name)
 
 def benchmark():
     def times(cmd):
@@ -190,9 +232,23 @@ def suite():
     check(invoke("tools","fixture_setup")["name"]=="fixture_setup","fixture selected")
     info=invoke("tools")
     check(len(info["matches"])>=100 and not info["errors"],"catalog")
+    check(invoke("tools","prefab")["matches"]==[n for n in info["matches"] if "prefab" in n]
+          and not invoke("tools","missing_tool_keyword")["matches"],"filtered tool discovery")
     check(("execute_code" in info["matches"])==args.full,"variant")
     if args.full:check(invoke("call","execute_code","--code","return 6 * 7;")["returnValue"]==42,"Roslyn")
     check(invoke("call","fixture_setup")["saved"],"scene")
+    trace=artifacts/"verify.ndjson"
+    both=invoke("verify","--test","edit","--filter","PilotEditTest","--plan","examples/probe.json","--strict-evidence","--stream-out",trace)
+    check(both["tests"]["passed"]==1 and both["report"]["passed"] and both["coverage"]["runtime"]=="scenario","verify compile, tests and runtime")
+    check_stream(trace,both["report"])
+    saved=trace.read_bytes()
+    check(invoke("run","examples/probe.json","--stream-out",trace,expected=2)["code"]=="usage"
+          and trace.read_bytes()==saved,"refuse existing stream file")
+    check(invoke("--out",trace,"run","examples/probe.json","--stream-out",trace,expected=2)["code"]=="usage"
+          and trace.read_bytes()==saved,"reject colliding output before writing error JSON")
+    blocked=artifacts/"blocked.ndjson"
+    stopped=invoke("verify","--no-compile","--test","edit","--filter","NoSuchPilotTest","--plan","examples/probe.json","--stream-out",blocked,expected=1)
+    check(stopped["stage"]=="tests" and not blocked.exists() and not invoke("status")["isPlaying"],"failed checks gate runtime")
     check(invoke("verify","--test","edit","--filter","PilotEditTest")["tests"]["passed"]==1,"compile + EditMode")
     check(invoke("verify","--no-compile","--test","play","--filter","PilotPlayTest")["tests"]["passed"]==1,"PlayMode across reload")
     check(invoke("verify","--no-compile","--test","edit","--filter","NoSuchPilotTest",expected=1)["code"]=="test_failed_or_empty","empty selection")
@@ -225,6 +281,10 @@ def suite():
     check(grid["applied"]==200 and invoke("call","inspect_read","--object-path","/Unit99","--component-type","Rigidbody","--property-path","m_Mass")["property"]["value"]==2,"grid and mass")
     change=invoke("query","--name","Unit99","--since",snap["snapshotId"])
     check("sinceExpired" not in change and len(change["added"])==1 and change["canDiff"],"unpaged delta with default CLI args")
+    agent_reads()
+    if args.compare_171:
+        from compare.agent import compare
+        compare(ROOT,project,cli,artifacts,health)
     invoke("call","fixture_setup")
     check(invoke("play","--paused")["isPaused"],"play paused")
     check(invoke("step","--count","3","--changes","--paths","@scene:/PilotTarget/Transform/position")["steppedFrames"]==3,"stepping")
@@ -245,6 +305,8 @@ def suite():
     check(events([{"send":"twice"},moved,moved],0)["passed"],"synchronous duplicate events consumed separately")
     check("history lost" in events([{"send":"overflow"},moved],1)["reason"],"missing event history fails closed")
     check(invoke("run","examples/click.json")["values"]["pressed"],"uGUI")
+    failure=invoke("verify","--no-compile","--plan","examples/invariant.json","--stream-out",artifacts/"fail.ndjson",expected=1)
+    check(failure["stage"]=="runtime" and not failure["report"]["passed"] and not invoke("status")["isPlaying"],"runtime failure stage and cleanup")
     check(invoke("run","-",data={"invalid":True},expected=2)["code"]=="invalid_params","reject invalid plan")
     check(invoke("run","examples/invariant.json","--keep",expected=1)["code"]=="verification_failed" and invoke("status")["isPaused"],"early fail and pause")
     invoke("stop")
@@ -257,6 +319,11 @@ def suite():
     check(verify["code"]=="console_errors" and verify["details"]["errorDelta"]["before"]>=1 and
           verify["details"]["errorDelta"]["newErrors"]==0,"existing console errors remain strict")
     invoke("call","console_clear")
+    # The previous test deliberately leaves an error in the disposable Editor.
+    # Exercise the post-play gate only after checking and clearing that baseline.
+    post=invoke("verify","--no-compile","--plan","-",data={"seconds":0.5,"failOn":"none","steps":[{"send":"error"},{"wait":0.1}]},expected=1)
+    check(post["stage"]=="console_after_play" and post["code"]=="console_errors","verify checks console again after scenario")
+    invoke("call","console_clear")
     if args.builds:
         for dev in (True,False):
             exe=artifacts/("dev" if dev else "release")/"Player.exe"
@@ -264,6 +331,8 @@ def suite():
             check(build["succeeded"] and (exe.parent/"Player_Data/Managed/UnityPilot.Runtime.dll").exists()==dev,"player assembly gate development="+str(dev))
             if dev:
                 check(invoke("player",exe,"examples/probe.json","--headless","--stream")["report"]["passed"],"development player live")
+                trace=artifacts/"player.ndjson"
+                check_stream(trace,invoke("player",exe,"examples/probe.json","--headless","--strict-evidence","--stream-out",trace)["report"])
                 check(invoke("player",exe,"examples/error.json","--headless",expected=1)["details"]["report"]["journal"]["errors"]==1,"development player error")
     result=dict(checks=passed,bench=bench,version=invoke("health")["unity"],cliBytes=cli.stat().st_size)
     (artifacts/"results.json").write_text(json.dumps(result,indent=2))
@@ -290,7 +359,7 @@ if __name__=="__main__":
         inside(ROOT,reports)
         report=reports/(project.name+"-"+workspace.path.name)
         report.mkdir()
-        for name in ("results.json","failure.png","load.json"):
+        for name in ("results.json","failure.png","load.json","agent.json"):
             if (artifacts/name).is_file():
                 shutil.copyfile(artifacts/name,report/name)
         print("Reports",report,flush=True)

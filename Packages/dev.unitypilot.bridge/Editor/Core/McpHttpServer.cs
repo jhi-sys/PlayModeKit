@@ -33,7 +33,7 @@ namespace UnityPilot.Editor.Core
         /// answer for an assembly that is not loaded from a package, and CI checks that it too
         /// stays in step.
         /// </remarks>
-        private const string FallbackVersion = "1.7.1";
+        private const string FallbackVersion = "1.8.0";
 
         internal static string ProtocolVersion
         {
@@ -769,6 +769,30 @@ namespace UnityPilot.Editor.Core
                     null,
                     errorCode: "invalid_params",
                     errorMessage: $"Unknown tool group '{unknownGroups[0]}'. Known: {string.Join(", ", McpToolGroups.Known)}.");
+                return;
+            }
+
+            // The CLI needs either one descriptor or matching names. Reuse
+            // the live catalog (including refreshed user-defined tools).
+            var lookup = request.QueryString["lookup"];
+            if (lookup != null && (groups == null || groups.Count == 0))
+            {
+                JObject result;
+                if (catalog.TryGet(lookup, out var exact))
+                {
+                    result = new JObject { ["entry"] = new JRaw(exact.CatalogEntryJson) };
+                }
+                else
+                {
+                    result = new JObject
+                    {
+                        ["matches"] = new JArray(catalog.Tools.Select(t => t.Name)
+                            .Where(name => name.IndexOf(lookup, StringComparison.Ordinal) >= 0)),
+                        ["errors"] = catalog.Errors.Count > 0
+                            ? (JToken)new JArray(catalog.Errors.Cast<object>().ToArray()) : JValue.CreateNull()
+                    };
+                }
+                this.WriteEnvelope(response, 200, result);
                 return;
             }
 

@@ -118,6 +118,7 @@ if ($plan.canRemove -and $plan.planId) {
 & $u verify
 & $u verify --test edit --filter 'Inventory'
 & $u verify --no-compile --test play --filter 'Movement'
+& $u --timeout 240 --out result.json verify --test edit --plan movement.json --strict-evidence --stream-out events.ndjson
 & $u logs --type 'error,warning' --stack-trace --limit 10
 & $u query --name Player
 & $u inspect --object-path /Player
@@ -129,6 +130,8 @@ if ($plan.canRemove -and $plan.planId) {
 
 `verify`는 실제 컴파일 종료 시점이 갱신될 때까지 기다리고 전체 콘솔의 기존 오류도 실패로 처리합니다. 테스트가 0건이거나 결과가 미확정이면 통과시키지 않습니다. `verify --no-compile`은 컴파일을 요청하지 않습니다. 복잡한 인자는 UTF-8 파일로 작성해 `call TOOL --args-file FILE`로 넘기세요. 표준 입력은 파일명 대신 `-`를 사용합니다. Windows PowerShell에서는 한글을 파일로 전달하는 편이 안전합니다.
 
+`verify --plan FILE`은 Edit Mode에서 기존 `run` 시나리오를 사용합니다. 파일 또는 표준 입력(`-`)으로 JSON 객체를 넘기세요. 컴파일, 선택한 테스트와 콘솔 검사가 통과한 뒤에만 플레이를 시작하고, 플레이를 종료한 후 콘솔을 다시 검사합니다. 시나리오의 세부 조건은 Unity에서 실행을 준비할 때 검증합니다. 성공 시 `result.tests`(선택), `result.report`와 `result.coverage.runtime`을 확인하세요. `observation`은 명시적인 게임 동작 단언이 없다는 뜻입니다. 실패 시 `error.code`와 `error.stage`를 확인하세요. 런타임 판정 실패는 `error.report`에, 플레이 종료 후 콘솔 오류는 `error.details`에 기록됩니다. 기존 플레이 세션에는 `watch`를 사용하세요.
+
 `errorDelta`는 `verify` 시작 직전과 종료 시점의 Console 오류를 비교합니다. 두 시점의 필터 결과가 완전하고 기존 항목이 순서대로 남아 있을 때 추가된 항목을 `newErrors`에 표시합니다. 각각 최신 오류 32개까지 비교하며, 초기화·필터·잘림이 감지되면 `comparison: unknown`, `newErrors: null`입니다. Console은 안정적인 이벤트 ID를 제공하지 않으므로 같은 내용의 오류가 사라졌다 다시 나타난 경우를 구별하지 못합니다. 로그를 지우지 않으며 기존 오류도 계속 실패로 처리합니다.
 
 ## 씬 변경 비교
@@ -136,10 +139,12 @@ if ($plan.canRemove -and $plan.planId) {
 같은 필터와 조회 범위를 유지해야 합니다. 기본 조회 제한은 20개입니다. 아래 예제에서는 필터에 해당하는 전체 결과를 요청합니다.
 
 ```powershell
-$before = (& $u query --name Player --limit 0 | ConvertFrom-Json).result
+$reply = & $u query --name Player --fields name,path,active --limit 0 | ConvertFrom-Json
+if ($LASTEXITCODE) { throw 'Query failed' }
+$before = if ($reply.truncated) { $reply.summary } else { $reply.result }
 # 비교할 작업을 수행한 후
-if ($before.canDiff) {
-    & $u query --name Player --since $before.snapshotId
+if ($before.canDiff -and $before.snapshotId) {
+    & $u query --name Player --fields name,path,active --since $before.snapshotId
 }
 ```
 
@@ -173,6 +178,21 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 
 `smoke.json`은 짧은 시간 동안 수집된 오류만 검사합니다. 나머지 런타임 예제의 PilotTarget, PilotButton과 입력 이벤트는 테스트용입니다. 게임에 맞는 대상과 조건으로 바꿔야 합니다. `--stream`은 실시간 이벤트 묶음과 마지막 결과를 NDJSON으로 출력합니다. `--out`은 마지막 결과만 저장합니다.
 
+## 같은 프로퍼티 일괄 조회
+
+씬 오브젝트 여러 개의 같은 속성을 읽을 때 `batch`에 다음 JSON 객체를 전달합니다. 경로를 실제 씬에 맞게 바꿔 `positions.json`에 저장하고 `& $u batch positions.json`으로 실행하세요.
+
+```json
+{
+  "tool": "inspect_read",
+  "paths": ["/Unit0", "/Unit1"],
+  "component_type": "Transform",
+  "property_path": "m_LocalPosition.x"
+}
+```
+
+`result.rows`는 입력 순서대로 `[경로, 값]`을 반환합니다. `component`, `property`와 `type`은 공통입니다. 경로는 1~500개이며 중복도 유지합니다. 다른 종류의 결과가 필요하면 기존 호출 배열을 사용하세요. 개별 호출 실패 시 `failedIndex`(0부터), `failedPath`, `completed`와 원인을 확인하세요. 서로 다른 속성 형식이 반환되면 `incompatible_rows`로 중단합니다.
+
 ## 일괄 편집
 
 ```powershell
@@ -195,7 +215,7 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 }
 ```
 
-- `batch`는 한 프로세스와 재사용 가능한 연결에서 최대 500개 도구를 순차 호출합니다. v1.5 브리지는 씬 `inspect_read`와 `play_mode_status`로만 구성된 목록을 최대 32건씩 묶어 전달합니다. 약 3ms를 쓴 뒤 다음 호출부터 별도 요청으로 넘기므로 여러 프레임에 걸칠 수 있습니다. 구버전 브리지에서는 순차 호출로 돌아갑니다. 실패 시 앞서 완료된 작업을 반환하며 자동으로 되돌리지 않습니다. 긴 작업의 ID가 남았을 때는 `job ID --wait`로 추적합니다.
+- `batch`는 한 프로세스와 재사용 가능한 연결에서 최대 500개 도구를 순차 호출합니다. v1.8.0부터 다른 호출 사이에서도 연속된 씬 `inspect_read`와 `play_mode_status`를 최대 32건씩 묶어 전달합니다. 쓰기, 에셋 조회, 커스텀 도구를 건너뛰어 묶거나 순서를 바꾸지 않습니다. 약 3ms를 쓴 뒤 다음 호출부터 별도 요청으로 넘기므로 여러 프레임에 걸칠 수 있습니다. 구버전 브리지에서는 순차 호출로 돌아갑니다. 실패 시 앞서 완료된 작업을 반환하며 자동으로 되돌리지 않습니다. 긴 작업의 ID가 남았을 때는 `job ID --wait`로 추적합니다.
 
 ## 오프라인 분석
 
@@ -212,7 +232,7 @@ $base = Join-Path (Split-Path $u) "versions\$($info.bridgeVersion)-$($info.editi
 ## 출력과 운영
 
 - 기본 출력은 UTF-8 JSON 한 줄입니다. 성공은 `ok: true`와 `result`, 실패는 `ok: false`와 `error`입니다. 종료 코드 0은 성공, 1은 검증 또는 작업 실패, 2는 입력 오류, 3은 연결 또는 선택 실패, 4는 시간 제한입니다.
-- 전역 옵션은 명령 앞에 둡니다. `--budget` 기본값은 16384바이트입니다. 큰 결과는 임시 파일에 기록하고 경로와 미리보기를 전달합니다. `--out FILE`은 실행 전에 임시 파일을 같은 폴더에 확보하고 완료 후 대상 파일을 교체합니다. 상위 폴더는 미리 만들어야 합니다. `error.operationStarted: false`는 출력 준비 단계에서 멈춘 경우입니다. `stage: output_delivery`에서 `operationExit: 0`이면 작업 자체는 성공했으므로 재실행하지 마세요. 잘린 결과는 `summary`에 실패 이유, 대상과 실제 값 등 핵심 필드를 예산에 맞게 먼저 담습니다. 스트리밍 이벤트에는 이 크기 제한이 적용되지 않습니다.
+- 전역 옵션은 명령 앞에 둡니다. `--budget` 기본값은 16384바이트입니다. 큰 결과는 임시 파일에 기록하고 경로와 미리보기를 전달합니다. `--out FILE`은 실행 전에 임시 파일을 같은 폴더에 확보하고 완료 후 대상 파일을 교체합니다. 상위 폴더는 미리 만들어야 합니다. `error.operationStarted: false`는 출력 준비 단계에서 멈춘 경우입니다. `stage: output_delivery`에서 `operationExit: 0`이면 작업 자체는 성공했으므로 재실행하지 마세요. 잘린 결과는 `summary`에 실패 이유, 대상과 실제 값 등 핵심 필드를 예산에 맞게 먼저 담습니다. 미리보기 본문은 최대 1,024바이트입니다. 반환된 `file`이 전체 결과입니다. 실시간 이벤트는 이 크기 제한에 포함되지 않으므로 긴 검사에는 `--stream-out`을 권장합니다.
 - `--timeout`의 기본값은 120초입니다. 플레이 정리에는 최대 30초를 추가로 사용합니다. 연결이 끊긴 쓰기 요청은 자동 재전송하지 않습니다. 프로세스를 강제 종료한 경우 `status`, `report`로 남은 상태를 확인하세요.
 - Unity의 **Tools → RAVE** 메뉴에서 로컬 브리지와 시작 시 실행 설정을 관리합니다. 에디터의 루프백 HTTP 서버는 기본 28200~28999 범위를 사용합니다. `%LOCALAPPDATA%\UnityPilot`의 토큰과 인스턴스 파일은 자격 증명입니다. 공유하지 마세요. 로컬 프로젝트와 도구 정의를 신뢰할 수 있을 때만 사용하세요.
 - [에디터 도구](upstream/tools.md) · [입력 기능](upstream/input-tools.md) · [JSON 도구 정의](upstream/defined-tools.md) 문서는 원본 참고용입니다. 실제 사용 가능한 스키마는 `tools NAME`으로 확인합니다. Extended에서 C# 스니펫은 `call execute_code --file snippet.cs`로 실행합니다.
