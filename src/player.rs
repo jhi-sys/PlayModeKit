@@ -79,6 +79,7 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
     let start = Instant::now();
     let event_path = dir.join("report.json.ndjson");
     let mut offset = 0;
+    let mut interval = 15;
     let status = loop {
         if stream
             && event_path.exists()
@@ -98,7 +99,8 @@ pub fn run(cmd: &str, mut a: Vec<String>, timeout: u64) -> Res<Value> {
                 json!({"code":"timeout","message":"Player exceeded timeout. Use a Development Build with RAVE enabled.","log":log}),
             );
         }
-        sleep(Duration::from_millis(60))
+        sleep(Duration::from_millis(interval));
+        interval = (interval * 2).min(60);
     };
     if stream && event_path.exists() {
         let end = event_path.metadata().map_err(ioerr)?.len();

@@ -374,7 +374,13 @@ impl Client {
         self.send(path, None, true)
     }
     pub fn read_batch(&mut self, calls: &[Value]) -> Res<Value> {
-        let mut reply = self.send("/read-batch", Some(&json!({"calls":calls})), false)?;
+        self.read_slice("/read-batch", &json!({"calls":calls}))
+    }
+    pub fn read_column(&mut self, body: &Value) -> Res<Value> {
+        self.read_slice("/read-column", body)
+    }
+    fn read_slice(&mut self, path: &str, body: &Value) -> Res<Value> {
+        let mut reply = self.send(path, Some(body), false)?;
         if reply["state"] == "running"
             && let Some(id) = reply["jobId"].as_str()
         {
@@ -389,6 +395,7 @@ impl Client {
     pub fn job(&mut self, id: &str, follow: bool) -> Res<Value> {
         name(id)?;
         let path = format!("/jobs/{id}");
+        let mut delay = 20;
         loop {
             let mut v = self.get(&path).map_err(|mut e| {
                 e["jobId"] = json!(id);
@@ -398,10 +405,13 @@ impl Client {
                 return Ok(v);
             }
             match v["status"].as_str() {
-                Some("running" | "pending") => self.wait(150).map_err(|mut e| {
-                    e["jobId"] = json!(id);
-                    e
-                })?,
+                Some("running" | "pending") => {
+                    self.wait(delay).map_err(|mut e| {
+                        e["jobId"] = json!(id);
+                        e
+                    })?;
+                    delay = (delay * 2).min(150);
+                }
                 Some("completed") => return Ok(v["result"].take()),
                 _ => return Err(json!({"code":"job_failed","jobId":id,"details":v})),
             }
@@ -420,8 +430,10 @@ impl Client {
         }
         if matches!(tool, "play_mode_play" | "play_mode_stop") && v["deferred"] == true {
             let play = tool == "play_mode_play";
+            let mut delay = 20;
             loop {
-                self.wait(100)?;
+                self.wait(delay)?;
+                delay = (delay * 2).min(100);
                 let s = self.read("play_mode_status", json!({}))?;
                 if !s["refused"].is_null() && s["pending"].is_null() {
                     return Err(json!({"code":"play_refused","details":s}));

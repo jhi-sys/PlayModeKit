@@ -95,7 +95,7 @@ struct Column {
 }
 
 impl Column {
-    fn calls(&self) -> Res<Vec<Value>> {
+    fn validate(&self) -> Res<()> {
         if self.tool != "inspect_read"
             || !(1..=MAX_CALLS).contains(&self.paths.len())
             || [&self.component_type, &self.property_path]
@@ -107,6 +107,85 @@ impl Column {
                 "Expected inspect_read, 1..500 nonempty paths, component_type and property_path (up to 1024 bytes each)",
             ));
         }
+        Ok(())
+    }
+
+    // Only a missing handler on the first request enables the old bridge fallback.
+    // A short reply means the Editor reached its frame budget. Continue at its cursor.
+    fn fetch(&self, mut send: impl FnMut(&Value) -> Res<Value>) -> Res<Option<Value>> {
+        self.validate()?;
+        let mut meta = Value::Null;
+        let mut values = Vec::with_capacity(self.paths.len());
+        while values.len() < self.paths.len() {
+            let start = values.len();
+            let end = (start + 32).min(self.paths.len());
+            let body = json!({"paths": &self.paths[start..end],
+                "component_type": self.component_type, "property_path": self.property_path});
+            let failure = match send(&body) {
+                Err(e) if start == 0 && e["code"] == "handler_not_found" => return Ok(None),
+                Err(e) => e,
+                Ok(mut reply) => {
+                    let failure = reply
+                        .get_mut("failure")
+                        .map(Value::take)
+                        .unwrap_or(Value::Null);
+                    let Some(Value::Array(mut slice)) = reply.get_mut("values").map(Value::take)
+                    else {
+                        return Err(err("protocol", "Missing shared-property values"));
+                    };
+                    if slice.len() > end - start
+                        || (slice.is_empty() && failure.is_null())
+                        || (slice.len() == end - start && !failure.is_null())
+                    {
+                        return Err(err("protocol", "Invalid shared-property cursor"));
+                    }
+                    if !slice.is_empty() {
+                        let fields = ["component", "property", "type"];
+                        if !fields.iter().all(|k| reply[*k].is_string()) {
+                            return Err(err("protocol", "Invalid shared-property metadata"));
+                        }
+                        if meta.is_null() {
+                            meta = json!({"component":reply["component"],"property":reply["property"],"type":reply["type"]});
+                        } else if fields.iter().any(|k| reply[*k] != meta[*k]) {
+                            return Err(self.incompatible(start));
+                        }
+                        values.append(&mut slice);
+                    }
+                    if failure.is_null() {
+                        continue;
+                    }
+                    failure
+                }
+            };
+            let index = values.len();
+            if failure["code"] == "incompatible_rows" {
+                return Err(self.incompatible(index));
+            }
+            let completed: Vec<_> = values.into_iter().map(|value| json!({
+                "component":meta["component"], "property":{"path":meta["property"],"type":meta["type"],"value":value}
+            })).collect();
+            return Err(
+                json!({"code":"batch_failed","failedIndex":index,"failedPath":self.paths[index],
+                "error":failure,"completed":completed}),
+            );
+        }
+        meta["rows"] = Value::Array(
+            self.paths
+                .iter()
+                .zip(values)
+                .map(|(path, value)| Value::Array(vec![json!(path), value]))
+                .collect(),
+        );
+        Ok(Some(meta))
+    }
+
+    fn incompatible(&self, i: usize) -> Value {
+        json!({"code":"incompatible_rows","failedIndex":i,"failedPath":self.paths[i],
+            "message":"Expected one shared property schema. Use an array of calls for heterogeneous results."})
+    }
+
+    fn calls(&self) -> Res<Vec<Value>> {
+        self.validate()?;
         Ok(self.paths.iter().map(|path|json!({"tool":"inspect_read","args":{"object_path":path,"component_type":self.component_type,"property_path":self.property_path}})).collect())
     }
 
@@ -125,9 +204,7 @@ impl Column {
                 || result["property"] != p["path"]
                 || result["type"] != p["type"]
             {
-                return Err(
-                    json!({"code":"incompatible_rows","failedIndex":i,"failedPath":self.paths[i],"message":"Expected one shared property schema. Use an array of calls for heterogeneous results."}),
-                );
+                return Err(self.incompatible(i));
             }
         }
         result["rows"] = Value::Array(
@@ -141,7 +218,7 @@ impl Column {
 }
 
 pub fn run(c: &mut Client, plan: Value) -> Res<Value> {
-    let send = |slice: &[Value]| {
+    let send = |c: &mut Client, slice: &[Value]| {
         if slice.len() > 1 {
             return c.read_batch(slice);
         }
@@ -152,15 +229,18 @@ pub fn run(c: &mut Client, plan: Value) -> Res<Value> {
         )
     };
     if let Value::Array(calls) = plan {
-        return execute(&calls, send).map(Value::Array);
+        return execute(&calls, |s| send(c, s)).map(Value::Array);
     }
     let column: Column = serde_json::from_value(plan).map_err(|e| {
         usage(&format!(
             "Expected an array of calls or a shared inspect_read object: {e}"
         ))
     })?;
+    if let Some(v) = column.fetch(|body| c.read_column(body))? {
+        return Ok(v);
+    }
     let calls = column.calls()?;
-    let rows = execute(&calls, send).map_err(|mut e| {
+    let rows = execute(&calls, |s| send(c, s)).map_err(|mut e| {
         if let Some(path) = e["failedIndex"]
             .as_u64()
             .and_then(|n| column.paths.get(n as usize))
@@ -249,6 +329,63 @@ mod tests {
                 |_| panic!()
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn compact_slices_respect_cursor_and_metadata() {
+        let col = Column {
+            tool: "inspect_read".into(),
+            component_type: "T".into(),
+            property_path: "w".into(),
+            paths: (0..40).map(|i| format!("/{i}")).collect(),
+        };
+        let mut offsets = Vec::new();
+        let result = col
+            .fetch(|body| {
+                assert_eq!(body["component_type"], "T");
+                let paths = body["paths"].as_array().unwrap();
+                offsets.push((paths[0].clone(), paths.len()));
+                Ok(
+                    json!({"component":"T","property":"w","type":"String","values":
+                paths.iter().take(18).collect::<Vec<_>>()}),
+                )
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            offsets,
+            [(json!("/0"), 32), (json!("/18"), 22), (json!("/36"), 4)]
+        );
+        assert_eq!(result["rows"][39], json!(["/39", "/39"]));
+        assert!(col.fetch(|_| Ok(json!({"values":[]}))).is_err());
+        let mut n = 0;
+        let bad = col
+            .fetch(|_| {
+                n += 1;
+                Ok(json!({"component":"T","property":"w","type":n.to_string(),"values":[1]}))
+            })
+            .unwrap_err();
+        assert_eq!(bad["code"], "incompatible_rows");
+        assert_eq!(bad["failedPath"], "/1");
+    }
+
+    #[test]
+    fn old_handler_falls_back_only_before_first_value() {
+        let col: Column = serde_json::from_value(json!({"tool":"inspect_read",
+            "component_type":"T","property_path":"w","paths":["/A","/B"]}))
+        .unwrap();
+        let missing = || err("handler_not_found", "old");
+        assert!(col.fetch(|_| Err(missing())).unwrap().is_none());
+        let bad=col.fetch(|v| if v["paths"][0]=="/A" {
+            Ok(json!({"component":"T","property":"w","type":"ObjectReference","values":[null]}))
+        } else {Err(missing())}).unwrap_err();
+        assert_eq!(bad["failedIndex"], 1);
+        assert_eq!(bad["failedPath"], "/B");
+        assert_eq!(
+            bad["completed"],
+            json!([{"component":"T",
+            "property":{"type":"ObjectReference","path":"w","value":null}}])
         );
     }
 

@@ -33,6 +33,11 @@ namespace UnityPilot.Editor.Handlers
 
                 var since = parameters["since"]?.ToString();
                 var diffing = !string.IsNullOrEmpty(since);
+                var clause = parameters["where"]?.Value<string>();
+                var active = parameters["active"]?.Value<bool?>();
+                if (active.HasValue && (clause == null || activeOnly))
+                    throw new McpToolException("invalid_params", "Use active with where and without active_only.");
+                var filter = clause == null ? null : new PropertyFilter(clause, active, componentFilter, since);
 
                 // Identity is what a diff is built on, and every reply is one a later call can
                 // diff against, so the allowlist never drops it. Left out, each node would fail
@@ -120,19 +125,48 @@ namespace UnityPilot.Editor.Handlers
                 // walk never went that deep".
                 var belowMaxDepth = 0;
 
+                var components = new List<Component>();
+
+                // Reserve the parent's slot in preorder. When neither it nor any descendant
+                // matches, discard that slot. No intermediate tree or second/third traversal.
+                bool Collect(Transform tr, int depth, int si, int parent)
+                {
+                    var go = tr.gameObject;
+                    var count = tr.childCount;
+                    int omitted = 0;
+                    if (depth >= maxDepth)
+                    {
+                        belowMaxDepth += count;
+                        omitted = count;
+                        count = 0;
+                    }
+                    var matched = Matches(go, nameFilter, componentFilter, tagFilter, activeOnly,
+                        missingScriptsOnly, components, out var component);
+                    if (filter != null)
+                    {
+                        if (matched) filter.Consider(go, component);
+                        for (int i = 0; i < count; i++) Collect(tr.GetChild(i), depth + 1, si, -1);
+                        return false;
+                    }
+                    if (!matched && count == 0) return false;
+                    var index = flat.Count;
+                    flat.Add(null);
+                    for (int i = 0; i < count; i++)
+                        if (!Collect(tr.GetChild(i), depth + 1, si, index)) omitted++;
+                    if (!matched && flat.Count == index + 1)
+                    {
+                        flat.RemoveAt(index);
+                        return false;
+                    }
+                    flat[index] = new FlatNode { Go = go, SceneIndex = si, ParentIndex = parent,
+                        ChildrenNotShown = omitted };
+                    return true;
+                }
+
                 void Walk(Transform root, int si)
                 {
-                    if (hasFilter)
-                    {
-                        var tree = BuildTreeNode(root, 0, maxDepth);
-                        belowMaxDepth += BelowDepthIn(tree);
-                        MarkMatches(tree, nameFilter, componentFilter, tagFilter, activeOnly, missingScriptsOnly);
-                        CollectFilteredFlat(tree, si, -1, flat);
-                    }
-                    else
-                    {
-                        CollectFlat(root, 0, maxDepth, si, -1, flat);
-                    }
+                    if (hasFilter) Collect(root, 0, si, -1);
+                    else CollectFlat(root, 0, maxDepth, si, -1, flat);
                 }
 
                 if (!string.IsNullOrEmpty(objectPath))
@@ -159,6 +193,8 @@ namespace UnityPilot.Editor.Handlers
                     }
                 }
 
+                if (filter != null) return filter.Page(offset, limit, fieldsFilter, belowMaxDepth);
+
                 // An unfiltered walk keeps the same number on the nodes themselves, where a
                 // filtered one cannot. Totalled here either way, so the key means one thing.
                 if (!hasFilter)
@@ -175,13 +211,23 @@ namespace UnityPilot.Editor.Handlers
                 JObject page;
                 projecting = flat;
                 var paths = new UnityPilot.Editor.Tools.ObjectResolve.PathBatch();
+                var fields = fieldsFilter == null ? null : new HashSet<string>(fieldsFilter, StringComparer.Ordinal);
+                if (hasFilter && string.IsNullOrEmpty(objectPath) && (fields == null || fields.Contains("path")))
+                {
+                    int end = (int)Math.Min((long)offset + effectiveLimit, total);
+                    for (int i = offset; i < end; i++)
+                        if (flat[i].ParentIndex < 0) paths.IncludeRoot(flat[i].Go.name);
+                    // A page can start inside a tree. Its root may be above the page.
+                    if (offset > 0 && offset < end && flat[offset].ParentIndex >= 0)
+                        paths.IncludeRoot(flat[offset].Go.transform.root.name);
+                }
                 try
                 {
                     page = ListResponseBuilder.Build(
                         flat,
                         offset,
                         effectiveLimit,
-                        node => ProjectFlatNode(node, paths),
+                        node => ProjectFlatNode(node, paths, fields),
                         fieldsFilter,
                         AlwaysKept
                     );
@@ -426,39 +472,6 @@ namespace UnityPilot.Editor.Handlers
             }
         }
 
-        private static void CollectFilteredFlat(
-            TreeNode node,
-            int sceneIndex,
-            int parentIndex,
-            List<FlatNode> flat)
-        {
-            // Only include nodes that are matched themselves or are ancestors
-            // of a matched node.
-            if (!node.Matched && !node.AncestorOfMatch) return;
-
-            var myIndex = flat.Count;
-            var mine = new FlatNode
-            {
-                Go = node.Go,
-                SceneIndex = sceneIndex,
-                ParentIndex = parentIndex,
-                ChildrenNotShown = node.ChildrenBelowDepth
-            };
-
-            flat.Add(mine);
-
-            foreach (var child in node.Children)
-            {
-                if (!child.Matched && !child.AncestorOfMatch)
-                {
-                    mine.ChildrenNotShown++;
-                    continue;
-                }
-
-                CollectFilteredFlat(child, sceneIndex, myIndex, flat);
-            }
-        }
-
         /// <summary>Kept on every node however the caller narrows the reply.</summary>
         /// <remarks>
         /// Identity is what a diff is built on, and completeness is what tells a caller whether
@@ -480,73 +493,39 @@ namespace UnityPilot.Editor.Handlers
         [ThreadStatic]
         private static List<FlatNode> projecting;
 
-        private static JObject ProjectFlatNode(FlatNode n, UnityPilot.Editor.Tools.ObjectResolve.PathBatch paths)
+        private static JObject ProjectFlatNode(FlatNode n, Tools.ObjectResolve.PathBatch paths,
+            HashSet<string> fields)
         {
-            // The nested structure is rebuilt in RebuildScenesFromPage, so we
-            // emit only the node-level keys here. ListResponseBuilder applies
-            // the `fieldsFilter` allowlist after this projection.
+            // Skip Unity boundary crossings for unrequested fields. The order of included
+            // keys must be stable because snapshots compare the serialized projection.
+            bool Wants(string name) => fields == null || fields.Contains(name);
             var go = n.Go;
-            var node = new JObject
+            var node = new JObject();
+            if (Wants("name")) node["name"] = go.name;
+            if (Wants("path")) node["path"] = paths.PathOf(go);
+            node["instanceId"] = EntityIdCompat.WireIdOf(go);
+            if (Wants("siblingIndex")) node["siblingIndex"] = go.transform.GetSiblingIndex();
+            if (Wants("parentInstanceId"))
+                node["parentInstanceId"] = n.ParentIndex >= 0 && projecting != null
+                    ? EntityIdCompat.WireIdOf(projecting[n.ParentIndex].Go) : JValue.CreateNull();
+            if (Wants("scene")) node["scene"] = SceneManager.GetSceneAt(n.SceneIndex).path;
+            if (Wants("active") && !go.activeSelf) node["active"] = false;
+            if (Wants("tag"))
             {
-                ["name"] = go.name,
-                // The identifier every authoring tool takes. Without it a caller who has just
-                // browsed the hierarchy has to guess at the path of the thing they are looking
-                // at, and guesses fail on any name that repeats among siblings.
-                ["path"] = paths.PathOf(go),
-                ["instanceId"] = EntityIdCompat.WireIdOf(go),
-                // A path carries an index only where a sibling name repeats, so without this a
-                // reorder is invisible — and it decides draw order under a Canvas.
-                ["siblingIndex"] = go.transform.GetSiblingIndex(),
-                // A diff arrives flat. Without this the caller can only rebuild the tree by
-                // parsing paths, which is ambiguous when a name contains a slash and says
-                // nothing when a parent is replaced by another of the same name.
-                ["parentInstanceId"] = n.ParentIndex >= 0 && projecting != null
-                    ? EntityIdCompat.WireIdOf(projecting[n.ParentIndex].Go)
-                    : JValue.CreateNull(),
-                // Moving a root from one open scene to another changes nothing else about it.
-                // The path is the stable name; the index shifts as scenes open and close.
-                ["scene"] = SceneManager.GetSceneAt(n.SceneIndex).path,
-            };
-
-            // Keys at their default are left out. On a scene of any size they are most of the
-            // response and they carry nothing: a caller reads an absent key as the default.
-            if (!go.activeSelf)
-            {
-                node["active"] = false;
+                string tag = go.tag;
+                if (tag != "Untagged") node["tag"] = tag;
             }
-
-            if (!string.Equals(go.tag, "Untagged", StringComparison.Ordinal))
+            if (Wants("layer"))
             {
-                node["tag"] = go.tag;
+                string layer = LayerMask.LayerToName(go.layer);
+                if (string.IsNullOrEmpty(layer)) node["layer"] = go.layer;
+                else if (layer != "Default") node["layer"] = layer;
             }
-
-            // An unnamed layer has no name to give, and reporting the empty string tells the
-            // caller only that it is not Default — which is the moment they most need to know
-            // which one it is, because an object on an unnamed layer is usually one nothing draws.
-            var layer = LayerMask.LayerToName(go.layer);
-
-            if (string.IsNullOrEmpty(layer))
-            {
-                node["layer"] = go.layer;
-            }
-            else if (!string.Equals(layer, "Default", StringComparison.Ordinal))
-            {
-                node["layer"] = layer;
-            }
-
-            // Never empty: every GameObject carries a Transform.
-            node["components"] = GetComponentNames(go, out var missing);
-
-            if (n.ChildrenNotShown > 0)
-            {
-                node["childrenNotShown"] = n.ChildrenNotShown;
-            }
-
-            if (missing > 0)
-            {
-                node["missingScripts"] = missing;
-            }
-
+            int missing = 0;
+            if (Wants("components") || Wants("missingScripts"))
+                node["components"] = GetComponentNames(go, out missing);
+            if (n.ChildrenNotShown > 0) node["childrenNotShown"] = n.ChildrenNotShown;
+            if (missing > 0) node["missingScripts"] = missing;
             return node;
         }
 
@@ -642,134 +621,28 @@ namespace UnityPilot.Editor.Handlers
             return scenes;
         }
 
-        private sealed class TreeNode
-        {
-            public GameObject Go;
-            public List<TreeNode> Children;
-            public bool Matched;
-            public bool AncestorOfMatch;
-
-            /// <summary>Children 'max_depth' stopped this walk from building.</summary>
-            /// <remarks>
-            /// Counted here rather than where the reply is assembled, which sees only the
-            /// children that exist and so cannot tell a leaf from a walk that stopped.
-            /// </remarks>
-            public int ChildrenBelowDepth;
-        }
-
-        /// <summary>How many children the depth limit kept this tree from holding.</summary>
-        private static int BelowDepthIn(TreeNode node)
-        {
-            var total = node.ChildrenBelowDepth;
-
-            foreach (var child in node.Children)
-            {
-                total += BelowDepthIn(child);
-            }
-
-            return total;
-        }
-
-        private static TreeNode BuildTreeNode(Transform transform, int depth, int maxDepth)
-        {
-            var node = new TreeNode
-            {
-                Go = transform.gameObject,
-                Children = new List<TreeNode>()
-            };
-
-            if (depth < maxDepth)
-            {
-                for (var i = 0; i < transform.childCount; i++)
-                {
-                    node.Children.Add(BuildTreeNode(transform.GetChild(i), depth + 1, maxDepth));
-                }
-            }
-            else
-            {
-                node.ChildrenBelowDepth = transform.childCount;
-            }
-
-            return node;
-        }
-
         /// <summary>What a component whose script Unity cannot resolve is called in a reply.</summary>
         internal const string MissingScript = "<missing script>";
 
-        private static int MissingScriptCount(GameObject go)
+        private static bool Matches(GameObject go, string name, string component, string tag,
+            bool activeOnly, bool missingOnly, List<Component> buffer, out Component target)
         {
-            var missing = 0;
-
-            foreach (var comp in go.GetComponents<Component>())
+            target = null;
+            if (activeOnly && !go.activeSelf || !string.IsNullOrEmpty(name) &&
+                go.name.IndexOf(name, StringComparison.OrdinalIgnoreCase) < 0) return false;
+            if (missingOnly || !string.IsNullOrEmpty(component))
             {
-                if (comp == null)
+                go.GetComponents(buffer);
+                bool missing = false;
+                foreach (var item in buffer)
                 {
-                    missing++;
+                    if (item == null) missing = true;
+                    else if (target == null && item.GetType().Name == component) target = item;
                 }
+                if (missingOnly && !missing || !string.IsNullOrEmpty(component) && target == null)
+                    return false;
             }
-
-            return missing;
-        }
-
-        private static void MarkMatches(
-            TreeNode node,
-            string nameFilter,
-            string componentFilter,
-            string tagFilter,
-            bool activeOnly,
-            bool missingScriptsOnly)
-        {
-            var go = node.Go;
-            var matches = true;
-
-            if (activeOnly && !go.activeSelf)
-                matches = false;
-
-            if (matches && missingScriptsOnly && MissingScriptCount(go) == 0)
-                matches = false;
-
-            if (matches && !string.IsNullOrEmpty(nameFilter))
-            {
-                if (go.name.IndexOf(nameFilter, StringComparison.OrdinalIgnoreCase) < 0)
-                    matches = false;
-            }
-
-            if (matches && !string.IsNullOrEmpty(componentFilter))
-            {
-                var found = false;
-                foreach (var comp in go.GetComponents<Component>())
-                {
-                    if (comp != null && comp.GetType().Name == componentFilter)
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found)
-                    matches = false;
-            }
-
-            if (matches && !string.IsNullOrEmpty(tagFilter))
-            {
-                if (!go.CompareTag(tagFilter))
-                    matches = false;
-            }
-
-            node.Matched = matches;
-
-            foreach (var child in node.Children)
-            {
-                MarkMatches(child, nameFilter, componentFilter, tagFilter, activeOnly, missingScriptsOnly);
-            }
-
-            foreach (var child in node.Children)
-            {
-                if (child.Matched || child.AncestorOfMatch)
-                {
-                    node.AncestorOfMatch = true;
-                    break;
-                }
-            }
+            return string.IsNullOrEmpty(tag) || go.CompareTag(tag);
         }
 
         private static JArray GetComponentNames(GameObject go, out int missing)

@@ -163,6 +163,7 @@ rave [--project ROOT] [--timeout 120] [--out FILE] [--budget BYTES] COMMAND
   projects | status | health | tools [NAME or keyword] | job ID [--wait]
   call TOOL [--key VALUE ... | --args-file FILE|-]    --values.m_Mass 2
   query [--name TEXT] [--limit 20 | --since ID] | inspect --object-path /Player
+  query --component TYPE --where "health <= 0" [--active true] [--fields path,value]
   logs [--type error,warning --limit 20 --stack-trace] | capture --view game
   play [--paused] | stop | pause | resume | step [--count N --paths PATH --changes]
   verify [--no-compile] [--test edit|play] [--filter REGEX] [--plan SCENARIO.json]

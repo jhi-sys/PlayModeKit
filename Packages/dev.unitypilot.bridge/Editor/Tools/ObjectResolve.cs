@@ -107,7 +107,8 @@ namespace UnityPilot.Editor.Tools
 
             for (var depth = 0; depth < segments.Length; depth++)
             {
-                var match = MatchSegment(level, segments[depth]);
+                var match = reads == null ? MatchSegment(level, segments[depth])
+                    : reads.Find(current, level, segments[depth]);
 
                 if (match == null)
                 {
@@ -172,6 +173,12 @@ namespace UnityPilot.Editor.Tools
             private readonly Dictionary<Transform, string> paths = new();
             private readonly HashSet<Transform> parents = new();
             private bool rootsRead;
+            private HashSet<string> rootNames;
+
+            // Narrow what we index, not what counts as a sibling. A filtered-out
+            // duplicate still determines the [n] suffix in the full hierarchy.
+            internal void IncludeRoot(string name) =>
+                (rootNames ??= new HashSet<string>(StringComparer.Ordinal)).Add(name);
 
             public string PathOf(GameObject go)
             {
@@ -186,7 +193,9 @@ namespace UnityPilot.Editor.Tools
                 if (parent == null && !this.rootsRead)
                 {
                     this.rootsRead = true;
-                    this.Index(SceneRoots().Select(root => root.transform).ToArray());
+                    var roots = SceneRoots();
+                    if (rootNames != null) roots = roots.Where(root => rootNames.Contains(root.name));
+                    this.Index(roots.Select(root => root.transform).ToArray());
                 }
                 else if (parent != null && this.parents.Add(parent))
                 {
@@ -407,6 +416,77 @@ namespace UnityPilot.Editor.Tools
             foreach (Transform child in go.transform)
             {
                 yield return child.gameObject;
+            }
+        }
+
+        // One synchronous, read-only dispatcher slice. Never reuse Unity references across
+        // frames, edits, jobs, scene switches or domain reloads. Both Inspector paths use
+        // Object() so the ordinary fallback and error messages stay identical.
+        [ThreadStatic] private static ReadIndex reads;
+
+        internal sealed class ReadIndex : IDisposable
+        {
+            private readonly ReadIndex outer = reads;
+            private Level roots;
+            private Dictionary<GameObject, Level> children;
+
+            public ReadIndex() => reads = this;
+
+            public GameObject Find(GameObject parent, IEnumerable<GameObject> level, string segment)
+            {
+                if (parent == null)
+                    return (roots ??= new Level(level)).Find(segment);
+                children ??= new Dictionary<GameObject, Level>();
+                if (!children.TryGetValue(parent, out var index))
+                    children[parent] = index = new Level(level);
+                return index.Find(segment);
+            }
+
+            public void Dispose()
+            {
+                reads = outer;
+                roots?.Dispose();
+                if (children != null)
+                    foreach (var level in children.Values) level.Dispose();
+            }
+
+            // Index only the prefix visited so far. Retain duplicate order across scenes.
+            private sealed class Level : IDisposable
+            {
+                private readonly IEnumerator<GameObject> remaining;
+                private readonly Dictionary<string, GameObject> first = new(StringComparer.Ordinal);
+                private Dictionary<string, List<GameObject>> repeated;
+
+                public Level(IEnumerable<GameObject> objects) => remaining = objects.GetEnumerator();
+
+                public GameObject Find(string segment)
+                {
+                    var bracket = IndexBracket(segment, out var wanted);
+                    var name = Unescape(bracket > 0 ? segment.Substring(0, bracket) : segment);
+                    if (wanted == 0 && first.TryGetValue(name, out var hit)) return hit;
+                    if (wanted > 0 && repeated != null && repeated.TryGetValue(name, out var prior) && wanted < prior.Count)
+                        return prior[wanted];
+                    while (remaining.MoveNext())
+                    {
+                        var go = remaining.Current;
+                        var key = go.name;
+                        var ordinal = 0;
+                        if (!first.TryGetValue(key, out var original))
+                            first.Add(key, go);
+                        else
+                        {
+                            repeated ??= new Dictionary<string, List<GameObject>>(StringComparer.Ordinal);
+                            if (!repeated.TryGetValue(key, out var group))
+                                repeated[key] = group = new List<GameObject> { original };
+                            ordinal = group.Count;
+                            group.Add(go);
+                        }
+                        if (key == name && ordinal == wanted) return go;
+                    }
+                    return null;
+                }
+
+                public void Dispose() => remaining.Dispose();
             }
         }
 

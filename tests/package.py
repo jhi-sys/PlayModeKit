@@ -31,6 +31,13 @@ start = struct.unpack("<I", data[:4])[0] + 4
 index = json.loads(data[4:start])
 catalog = (root / "scripts/package-files.txt").read_text("utf-8").splitlines()
 assert len({p.lower() for p in catalog}) == len(catalog)
+for folder in ("Packages/dev.unitypilot.bridge", "extras/extended"):
+    for script in (root / folder).rglob("*.cs"):
+        member = script.relative_to(root).as_posix()
+        # Extended overrides share the Core script GUID.
+        meta = member + ".meta"
+        assert member in catalog and (meta in catalog or
+            meta.replace("extras/extended/", "Packages/dev.unitypilot.bridge/") in catalog), member
 assert not any(
     p.startswith(("tests/", "docs/results/")) or p == "docs/verification.md"
     for p in catalog
